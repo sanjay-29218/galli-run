@@ -1,0 +1,73 @@
+import {readFileSync,statSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
+import {strict as assert} from 'node:assert'
+import {network,field,length,pathTo,walker} from '../src/navigation.js'
+import {newSession} from '../src/session.js'
+const data=JSON.parse(readFileSync('data/kathmandu.json'))
+const graph=network(data.nodes,data.roads), [spawn,shop,goal]=data.stops
+assert.equal(data.buildings.length,8777)
+assert.equal(data.counts.either,388)
+assert.ok(data.buildings.every(([r,f,dm])=>dm>0&&r.length>=6&&f.every(i=>i>=0&&i*2<r.length)))
+const a=field(graph,shop), b=field(graph,goal)
+assert.ok(Math.abs(a.cost[spawn]-633.89)<.1)
+assert.ok(Math.abs(b.cost[shop]-326.53)<.1)
+const route=[...pathTo(a,spawn),...pathTo(b,shop).slice(1)]
+assert.deepEqual(route,data.route)
+assert.equal(route.length,59)
+for(const [i,n] of route.entries()) {
+  if(!i)continue
+  const m=route[i-1]
+  const e=graph.edges[m].get(n)
+  assert.ok(e)
+  assert.ok(data.roads.some(([,,,ns,open])=>open && ns.some((id,j)=>j>0&&(id===n&&ns[j-1]===m||id===m&&ns[j-1]===n))))
+}
+const dead=a.cost.findIndex(d=>!Number.isFinite(d))
+for(const fps of [15,24,30,60,120]){
+ const session=newSession(data)
+ assert.ok(session.stamps.every(Number.isFinite))
+ assert.equal(session.go(-1),false)
+ assert.equal(session.go(dead),false)
+ assert.equal(session.go(spawn),false)
+ session.run()
+ for(let i=0;i<fps;i++)session.step(1/fps)
+ const after=session.state()
+ assert.ok(Math.abs(after.travel-8.75)<.00001)
+ session.run()
+ for(let i=0;i<fps;i++)session.step(1/fps)
+ assert.deepEqual(session.state().pos,after.pos)
+ session.run()
+ for(let i=0;i<80*fps;i++)session.step(1/fps)
+ const pickup=session.state()
+ assert.equal(pickup.phase,1);assert.equal(pickup.auto,false)
+ assert.deepEqual(pickup.pos,data.nodes[shop])
+ session.run()
+ for(let i=0;i<45*fps;i++)session.step(1/fps)
+ const delivered=session.state()
+ assert.equal(delivered.phase,2);assert.equal(delivered.auto,false)
+ assert.equal(delivered.stamps.size,1);assert.ok(Math.abs(delivered.travel-960.426)<.01)
+ assert.deepEqual(delivered.pos,data.nodes[goal])
+ session.run()
+ assert.equal(session.state().phase,0)
+ assert.equal(session.state().travel,0)
+}
+const bonus=newSession(data)
+assert.equal(bonus.go(bonus.stamps[1]),true)
+for(let i=0;i<6000;i++)bonus.step(1/60)
+assert.equal(bonus.state().stamps.size,1)
+assert.equal(bonus.state().auto,false)
+assert.equal(bonus.state().detour,false)
+bonus.run()
+for(let i=0;i<6000;i++)bonus.step(1/60)
+assert.equal(bonus.state().phase,1)
+bonus.run()
+for(let i=0;i<6000;i++)bonus.step(1/60)
+assert.equal(bonus.state().phase,2);assert.equal(bonus.state().stamps.size,0)
+const w=walker(graph,spawn)
+w.advance(4,a);const p1=w.point()
+w.advance(2,field(graph,spawn))
+assert.ok(Math.abs(length(p1,w.point())-2)<.0001)
+w.advance(2,field(graph,spawn));assert.deepEqual(w.point(),data.nodes[spawn])
+const file=readFileSync('dist/Galli-Run.html')
+assert.ok(file.length<1600000 && gzipSync(file,{level:9}).length<800000)
+assert.doesNotMatch(file.toString(),/<script[^>]+src=|<link rel="stylesheet"/)
+console.log('OK — 8,777 rings, graph access, 59 route nodes, movement at 5 rates, reversal, detour, stamps, pickup, reset, size and offline assets')

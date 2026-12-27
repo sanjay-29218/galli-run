@@ -1,0 +1,1196 @@
+[
+  {
+    "slug": "banana-plant",
+    "name": "Banana Plant",
+    "category": "plants",
+    "tags": [
+      "plant",
+      "banana",
+      "musa",
+      "tropical",
+      "jungle",
+      "fruit",
+      "garden",
+      "farm",
+      "nature"
+    ],
+    "description": "Banana plant about 4 m tall with a fruit bunch. A thick false stem of overlapping blotched sheaths carries huge paddle leaves torn into strips along their veins, dead leaves hang down the stem and two young suckers grow at its foot.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 4.986,
+      "y": 4.227,
+      "z": 4.957
+    },
+    "parts": [],
+    "animations": [],
+    "wind": true,
+    "preview": "/models/banana-plant/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/banana-plant/v1/lod0.glb",
+        "bytes": 1667804,
+        "sha256": "4993127b76cd3b658af9890e531f45bc4718bce386b87a56ef18d48d428ca071",
+        "triangles": 17692
+      },
+      {
+        "lod": 1,
+        "path": "/models/banana-plant/v1/lod1.glb",
+        "bytes": 600076,
+        "sha256": "ee35e1b4795a9023e7d5271d60f121a89d1a6935a45ce4eb2d1da0fec26ab603",
+        "triangles": 7834
+      },
+      {
+        "lod": 2,
+        "path": "/models/banana-plant/v1/lod2.glb",
+        "bytes": 216416,
+        "sha256": "4f64b36d76371158d7b81b7c3ab955fdd794afa40182f497bf74b41f652abca3",
+        "triangles": 3396
+      }
+    ]
+  },
+  {
+    "slug": "casual-walker",
+    "name": "Casual Walker",
+    "category": "people",
+    "tags": [
+      "person",
+      "pedestrian",
+      "character",
+      "rigged",
+      "animated",
+      "hoodie",
+      "jeans"
+    ],
+    "description": "Young man in a grey hoodie, jeans and white trainers. Rigged with a 56-bone humanoid skeleton and four looping animations (idle, walk, wave, look_around). Origin on the ground between the feet, facing +Z.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-26",
+    "updated": "2026-10-26",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 1.367,
+      "y": 1.788,
+      "z": 0.38
+    },
+    "parts": [],
+    "animations": [
+      {
+        "name": "idle",
+        "duration": 5.033
+      },
+      {
+        "name": "look_around",
+        "duration": 5.033
+      },
+      {
+        "name": "walk",
+        "duration": 1.033
+      },
+      {
+        "name": "wave",
+        "duration": 3.633
+      }
+    ],
+    "wind": false,
+    "preview": "/models/casual-walker/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/casual-walker/v1/lod0.glb",
+        "bytes": 1789516,
+        "sha256": "60f7fec2c35fc46b848d99da4c67f43213eea6d8464aa05ac683ffacf2a576d7",
+        "triangles": 27997
+      },
+      {
+        "lod": 1,
+        "path": "/models/casual-walker/v1/lod1.glb",
+        "bytes": 671280,
+        "sha256": "ed578eebe688843f684391719158a08bf454665fd63f16df6b4745a57cffda9f",
+        "triangles": 8999
+      },
+      {
+        "lod": 2,
+        "path": "/models/casual-walker/v1/lod2.glb",
+        "bytes": 250212,
+        "sha256": "9ae23cac191eb57ca75750b9af94afb0c909ab257b6868843a4de6cf16004734",
+        "triangles": 1799
+      }
+    ]
+  },
+  {
+    "slug": "city-bicycle",
+    "name": "City Bicycle",
+    "category": "vehicles",
+    "tags": [
+      "bicycle",
+      "bike",
+      "city bike",
+      "step-through",
+      "basket",
+      "commuter",
+      "city",
+      "personal mobility",
+      "vehicle",
+      "cycling"
+    ],
+    "description": "Step-through city bicycle with a front basket, 1.9 m long. Bottle green frame, cream mudguards and chain guard, cream wall tyres, a swept-back bar, sprung brown saddle, rear rack, lamps and a bell.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 0.625,
+      "y": 1.148,
+      "z": 1.871
+    },
+    "parts": [
+      "handlebar",
+      "wheel_F",
+      "wheel_R",
+      "cranks",
+      "pedal_L",
+      "pedal_R",
+      "kickstand"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/city-bicycle/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/city-bicycle/v1/lod0.glb",
+        "bytes": 2952348,
+        "sha256": "12c5a9caca320da7032fc7a76c3fec44cb116a1be3cccd116ee7bb8b4367530f",
+        "triangles": 45924
+      },
+      {
+        "lod": 1,
+        "path": "/models/city-bicycle/v1/lod1.glb",
+        "bytes": 1270480,
+        "sha256": "c3c1a9afbfb5f65d801a18ed9e6948bae265b76ca88d3d22f565431156a000e7",
+        "triangles": 12894
+      },
+      {
+        "lod": 2,
+        "path": "/models/city-bicycle/v1/lod2.glb",
+        "bytes": 217180,
+        "sha256": "5ffad5f80ff1bb0739a9090d5ec4a59bc779cc89574c28406c2163e473e143b1",
+        "triangles": 7148
+      }
+    ]
+  },
+  {
+    "slug": "cloth-merchants-stall",
+    "name": "Cloth Merchant's Stall",
+    "category": "props",
+    "tags": [
+      "medieval",
+      "fantasy",
+      "rpg",
+      "market",
+      "market day",
+      "town",
+      "village",
+      "town square",
+      "vendor",
+      "stall",
+      "cloth",
+      "fabric",
+      "textiles",
+      "bolts",
+      "merchant",
+      "prop"
+    ],
+    "description": "A cloth merchant's stall 2 m wide with bolts of bright dyed cloth on the counter and lengths hanging from a rail.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 1.98,
+      "y": 2.03,
+      "z": 1.072
+    },
+    "parts": [],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/cloth-merchants-stall/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/cloth-merchants-stall/v1/lod0.glb",
+        "bytes": 161952,
+        "sha256": "952a0f1ae75feacad7e5b33bb7caf4e9f07f3a41871749f309970a11e5a59fc2",
+        "triangles": 4584
+      },
+      {
+        "lod": 1,
+        "path": "/models/cloth-merchants-stall/v1/lod1.glb",
+        "bytes": 52944,
+        "sha256": "8e9df246b87e41622e14a94903a8d06644473d0676f7d6b94eedc294f0620666",
+        "triangles": 1724
+      },
+      {
+        "lod": 2,
+        "path": "/models/cloth-merchants-stall/v1/lod2.glb",
+        "bytes": 24344,
+        "sha256": "6acc975875195932ffce71c68d2957d1da144d1a17181af870cef88450915e47",
+        "triangles": 742
+      }
+    ]
+  },
+  {
+    "slug": "crate-of-apples",
+    "name": "Crate of Apples",
+    "category": "props",
+    "tags": [
+      "medieval",
+      "fantasy",
+      "rpg",
+      "market",
+      "market day",
+      "town",
+      "village",
+      "town square",
+      "vendor",
+      "crate",
+      "apples",
+      "fruit",
+      "produce",
+      "food",
+      "box",
+      "wood",
+      "prop"
+    ],
+    "description": "A slatted wooden crate 62 cm long heaped with red and yellow apples.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 0.648,
+      "y": 0.387,
+      "z": 0.448
+    },
+    "parts": [],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/crate-of-apples/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/crate-of-apples/v1/lod0.glb",
+        "bytes": 104624,
+        "sha256": "b3ca92f2bd4786bd825fc5e0457c4c5926dec9381f403dd2fd1c29eabba33469",
+        "triangles": 5146
+      },
+      {
+        "lod": 1,
+        "path": "/models/crate-of-apples/v1/lod1.glb",
+        "bytes": 42504,
+        "sha256": "790efc8c8b5c2615b0b30f3cf9c791dc8f6a0682fd988e49fae14f0c3d959df2",
+        "triangles": 1936
+      },
+      {
+        "lod": 2,
+        "path": "/models/crate-of-apples/v1/lod2.glb",
+        "bytes": 29368,
+        "sha256": "382c81f5b1ada19ab47ac4e90365919b75883985728365f5a51c0c59b7d5f24b",
+        "triangles": 1586
+      }
+    ]
+  },
+  {
+    "slug": "delivery-scooter",
+    "name": "Delivery Scooter",
+    "category": "vehicles",
+    "tags": [
+      "vehicle",
+      "scooter",
+      "motorcycle",
+      "delivery",
+      "courier",
+      "moped",
+      "japan",
+      "asia",
+      "city",
+      "two-wheeler"
+    ],
+    "description": "Small 125 cc delivery scooter, 1.8 m long. White with a dark floor, a tall clear windshield, a single seat and a large blank red delivery box on a flat rear carrier, its lid hinged at the back. Dusty from daily rounds.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-28",
+    "updated": "2026-10-28",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 0.712,
+      "y": 1.582,
+      "z": 1.981
+    },
+    "parts": [
+      "fork",
+      "wheel_F",
+      "wheel_R",
+      "kickstand",
+      "lid"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/delivery-scooter/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/delivery-scooter/v1/lod0.glb",
+        "bytes": 2890716,
+        "sha256": "ab3bd57a502270a66ab9e8a4b7e4ce8b835a2c13ba21c3d4857834eff33fb7ab",
+        "triangles": 32788
+      },
+      {
+        "lod": 1,
+        "path": "/models/delivery-scooter/v1/lod1.glb",
+        "bytes": 974612,
+        "sha256": "79bdc567f58d59446463bf3b51f3b78824b1bba6ffebe9b8c2177affdbc60ebf",
+        "triangles": 12586
+      },
+      {
+        "lod": 2,
+        "path": "/models/delivery-scooter/v1/lod2.glb",
+        "bytes": 219508,
+        "sha256": "6e4c46892f7f02c4a3de11445b322fdcd60e42aeca4b5d501fc26fec445c48be",
+        "triangles": 5258
+      }
+    ]
+  },
+  {
+    "slug": "grey-alder",
+    "name": "Grey Alder",
+    "category": "trees",
+    "tags": [
+      "tree",
+      "alder",
+      "broadleaf",
+      "deciduous",
+      "multi-stemmed",
+      "forest",
+      "nature",
+      "roadside",
+      "wetland"
+    ],
+    "description": "Multi-stemmed grey alder, about 10 m tall: several smooth, pale grey stems from one base, an irregular, open crown of dull dark-green toothed leaves, small woody cones and catkins.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-26",
+    "updated": "2026-10-26",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 10.424,
+      "y": 11.081,
+      "z": 8.613
+    },
+    "parts": [],
+    "animations": [],
+    "wind": true,
+    "preview": "/models/grey-alder/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/grey-alder/v1/lod0.glb",
+        "bytes": 1457660,
+        "sha256": "f671adcce0a062eda7e4abf54a35fda5ca426a6698d944d62059042ae284fbb4",
+        "triangles": 29144
+      },
+      {
+        "lod": 1,
+        "path": "/models/grey-alder/v1/lod1.glb",
+        "bytes": 555484,
+        "sha256": "4a8b6b642fecb5b949791838caa4168b85105588260aec7d638fb534845f5903",
+        "triangles": 7770
+      },
+      {
+        "lod": 2,
+        "path": "/models/grey-alder/v1/lod2.glb",
+        "bytes": 139808,
+        "sha256": "22410fa40b92158cb49cc7558e4114211626c02141ca3d4f58980093e0159422",
+        "triangles": 1980
+      }
+    ]
+  },
+  {
+    "slug": "hiking-backpack",
+    "name": "Hiking Backpack",
+    "category": "props",
+    "tags": [
+      "backpack",
+      "rucksack",
+      "hiking pack",
+      "pack",
+      "camping",
+      "hiking",
+      "survival",
+      "pickup",
+      "sleeping mat",
+      "outdoor",
+      "prop"
+    ],
+    "description": "A 60 litre top loading hiking pack about 0.85 m tall, standing on a rolled foam mat. Faded slate teal nylon over a charcoal base, a stuffed orange lid over the cinched grey collar, mesh pockets with a bottle, compression straps and a padded harness.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 0.584,
+      "y": 0.827,
+      "z": 0.354
+    },
+    "parts": [],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/hiking-backpack/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/hiking-backpack/v1/lod0.glb",
+        "bytes": 784816,
+        "sha256": "9e3f047f0992a6a4ab481623b566ebae44ef3becb6a0a992794b0788cf5f842b",
+        "triangles": 18530
+      },
+      {
+        "lod": 1,
+        "path": "/models/hiking-backpack/v1/lod1.glb",
+        "bytes": 289764,
+        "sha256": "3fe0eed1f28446a84e119902241e5660dc34d85ea93effd50e46602b77dbe9f4",
+        "triangles": 6668
+      },
+      {
+        "lod": 2,
+        "path": "/models/hiking-backpack/v1/lod2.glb",
+        "bytes": 99144,
+        "sha256": "d105e0721073f49bc9b43567ae0b78a03044db5ca9c40cdf8165582eb4dd5571",
+        "triangles": 1668
+      }
+    ]
+  },
+  {
+    "slug": "market-stall",
+    "name": "Christmas Market Stall",
+    "category": "seasonal",
+    "tags": [
+      "christmas",
+      "winter",
+      "christmas market",
+      "market stall",
+      "stall",
+      "booth",
+      "hut",
+      "kiosk",
+      "timber",
+      "snow",
+      "garland",
+      "string lights",
+      "glow",
+      "emissive",
+      "seasonal",
+      "building"
+    ],
+    "description": "Wooden Christmas market stall, 3 m wide, 2 m deep and 2.8 m tall, with snow on its roof. A dark stained board hut with a wide sales window, a fold-down counter, empty shelves and a spruce garland with warm white lights that read lit at night.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-27",
+    "updated": "2026-10-27",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 3.846,
+      "y": 2.804,
+      "z": 3.06
+    },
+    "parts": [
+      "counter_flap"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/market-stall/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/market-stall/v1/lod0.glb",
+        "bytes": 1474648,
+        "sha256": "e37ede1cfebeb7f5187e10aecfbba5b25abc71c1be9a0069eca26a2b381745cf",
+        "triangles": 10088
+      },
+      {
+        "lod": 1,
+        "path": "/models/market-stall/v1/lod1.glb",
+        "bytes": 474044,
+        "sha256": "45a0c3440ac32df6b5cb4d7ef44c6ee40139db5fe5ced3ec4884ed44aa5f63a4",
+        "triangles": 3544
+      },
+      {
+        "lod": 2,
+        "path": "/models/market-stall/v1/lod2.glb",
+        "bytes": 187340,
+        "sha256": "01bd28c6f28b48f17a2de8a9c5a688c2c0f299504ee423a0df7131805aa94a79",
+        "triangles": 1106
+      }
+    ]
+  },
+  {
+    "slug": "motor-scooter",
+    "name": "Motor Scooter",
+    "category": "vehicles",
+    "tags": [
+      "vehicle",
+      "motorcycle",
+      "scooter",
+      "moped",
+      "city",
+      "two-wheeler",
+      "commuter",
+      "step-through"
+    ],
+    "description": "Generic 125 cc city scooter, 1.8 m long. Coral red with cream trim, a rounded leg-shield apron, flat ribbed floorboard, two-up seat, 12-inch wheels and a top box whose lid opens, with light everyday wear.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-28",
+    "updated": "2026-10-28",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 0.712,
+      "y": 1.299,
+      "z": 1.849
+    },
+    "parts": [
+      "fork",
+      "wheel_F",
+      "wheel_R",
+      "kickstand",
+      "lid"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/motor-scooter/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/motor-scooter/v1/lod0.glb",
+        "bytes": 2882664,
+        "sha256": "577141deb588dec63d0440582cfdc130ace5f834ad24a7d39576e916ffc1450f",
+        "triangles": 31464
+      },
+      {
+        "lod": 1,
+        "path": "/models/motor-scooter/v1/lod1.glb",
+        "bytes": 957120,
+        "sha256": "411c8e0fa824983a9cbf89c4d416665f2c782382c3d2a49fdce51d0d9233e82d",
+        "triangles": 12072
+      },
+      {
+        "lod": 2,
+        "path": "/models/motor-scooter/v1/lod2.glb",
+        "bytes": 217064,
+        "sha256": "5a82ace8e1359d6712be4ec6a4dd7900c4a1968dfc522361957120a91e8f266b",
+        "triangles": 5174
+      }
+    ]
+  },
+  {
+    "slug": "potted-alley-plants",
+    "name": "Potted Alley Plants",
+    "category": "props",
+    "tags": [
+      "potted plants",
+      "plant pots",
+      "bonsai",
+      "pine",
+      "foam box",
+      "geranium",
+      "watering can",
+      "flower pots",
+      "alley",
+      "house",
+      "japan",
+      "korea",
+      "asia",
+      "street",
+      "garden"
+    ],
+    "description": "Potted plants for the front of a city house, up to 0.9 m tall, as ten separate pieces. Pruned pines in glazed pots, foam boxes of spring onions and herbs, a red geranium, broad-leaf greenery, nursery pots, a plank shelf on blocks, stacked clay pots and a watering can.",
+    "deprecated": true,
+    "replacedBy": [
+      "potted-aspidistra",
+      "foam-box-herb-planter",
+      "foam-box-spring-onion-planter",
+      "potted-red-geranium",
+      "nursery-pots-with-seedlings",
+      "potted-pruned-pine-large",
+      "potted-pruned-pine-small",
+      "plank-plant-shelf",
+      "stacked-terracotta-pots",
+      "green-plastic-watering-can"
+    ],
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-28",
+    "updated": "2026-11-06",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 3.718,
+      "y": 0.933,
+      "z": 1.093
+    },
+    "parts": [],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/potted-alley-plants/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/potted-alley-plants/v1/lod0.glb",
+        "bytes": 1084660,
+        "sha256": "e53d627cf77e54fb6210c8577f3f30dbd635f89e058db3e3fe03889bf9cc2d9e",
+        "triangles": 9624
+      },
+      {
+        "lod": 1,
+        "path": "/models/potted-alley-plants/v1/lod1.glb",
+        "bytes": 389428,
+        "sha256": "2d17df587744cf09fe0e6cf90a6a83e38578d07278655843180f6ada13a4ae47",
+        "triangles": 4878
+      },
+      {
+        "lod": 2,
+        "path": "/models/potted-alley-plants/v1/lod2.glb",
+        "bytes": 154452,
+        "sha256": "724b5696f50f74fe53cd60bc3dbe2021580c5d44bb5a34e699d808e45ab38e6a",
+        "triangles": 2818
+      }
+    ]
+  },
+  {
+    "slug": "potted-red-geranium",
+    "name": "Potted Red Geranium",
+    "category": "props",
+    "tags": [
+      "potted plant",
+      "geranium",
+      "flower",
+      "terracotta",
+      "pot",
+      "plant",
+      "house",
+      "alley",
+      "garden"
+    ],
+    "description": "A red flowering geranium in a terracotta pot, about 0.5 m tall. Bright red flower heads over round green leaves, for a doorstep, shelf or windowsill.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 0.479,
+      "y": 0.538,
+      "z": 0.627
+    },
+    "parts": [],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/potted-red-geranium/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/potted-red-geranium/v1/lod0.glb",
+        "bytes": 111676,
+        "sha256": "2cb7bc59d16efc8f8bf4169f3e9c2c41177ec4b467beb5d9d6ed55054610726d",
+        "triangles": 414
+      },
+      {
+        "lod": 1,
+        "path": "/models/potted-red-geranium/v1/lod1.glb",
+        "bytes": 49272,
+        "sha256": "7431ceeb283bab90a7d3419c5ccb9e3f61ea1a5cb6811d7d0acde29abda341e2",
+        "triangles": 206
+      },
+      {
+        "lod": 2,
+        "path": "/models/potted-red-geranium/v1/lod2.glb",
+        "bytes": 28276,
+        "sha256": "4fbeda799d0d65b22fb4081a544652b51ed8312c0e892d18380144125723c752",
+        "triangles": 140
+      }
+    ]
+  },
+  {
+    "slug": "pottery-stall",
+    "name": "Pottery Stall",
+    "category": "props",
+    "tags": [
+      "medieval",
+      "fantasy",
+      "rpg",
+      "market",
+      "market day",
+      "town",
+      "village",
+      "town square",
+      "vendor",
+      "stall",
+      "pottery",
+      "ceramics",
+      "jugs",
+      "jars",
+      "bowls",
+      "crockery",
+      "prop"
+    ],
+    "description": "A market stall 1.9 m wide stacked with glazed jugs, jars and bowls in earthy greens, browns and blues.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 1.9,
+      "y": 1.249,
+      "z": 1.305
+    },
+    "parts": [],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/pottery-stall/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/pottery-stall/v1/lod0.glb",
+        "bytes": 529424,
+        "sha256": "c6a088f2e17ac31027518d7aceab9ba0c4583e2931c4409826b4b9bff31e20df",
+        "triangles": 59160
+      },
+      {
+        "lod": 1,
+        "path": "/models/pottery-stall/v1/lod1.glb",
+        "bytes": 158888,
+        "sha256": "32d062a3bed172ebb74e8d83e11fc5794bb9b2255dfa820dafb026b9932740f2",
+        "triangles": 15144
+      },
+      {
+        "lod": 2,
+        "path": "/models/pottery-stall/v1/lod2.glb",
+        "bytes": 47236,
+        "sha256": "7a0c44b9cb6e2b260f8b0a37596768167b8df6977414f6fb33a828dff7c96d95",
+        "triangles": 3272
+      }
+    ]
+  },
+  {
+    "slug": "sport-motorcycle",
+    "name": "Sport Motorcycle",
+    "category": "vehicles",
+    "tags": [
+      "vehicle",
+      "motorcycle",
+      "sport bike",
+      "superbike",
+      "motorbike",
+      "two-wheeler",
+      "road",
+      "fairing"
+    ],
+    "description": "Generic full-fairing 1000 cc-class sport motorcycle, 2.05 m long. Pearl white with graphite and copper accents, a twin-lamp nose, clip-on bars, an alloy beam frame, braced swingarm, twin drilled front discs and an underseat exhaust, lightly road-dusted.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-10-28",
+    "updated": "2026-10-28",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 0.703,
+      "y": 1.091,
+      "z": 2.047
+    },
+    "parts": [
+      "fork",
+      "wheel_F",
+      "wheel_R",
+      "kickstand"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/sport-motorcycle/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/sport-motorcycle/v1/lod0.glb",
+        "bytes": 2755884,
+        "sha256": "4dad743176abd8a32cec49b4753944d0e2dd0edb09a64ea33b89605017422957",
+        "triangles": 53948
+      },
+      {
+        "lod": 1,
+        "path": "/models/sport-motorcycle/v1/lod1.glb",
+        "bytes": 1232956,
+        "sha256": "7274c101c9e7c105d15d2c718c8493a4d125a0093a0a640f7083fc93167d347b",
+        "triangles": 20412
+      },
+      {
+        "lod": 2,
+        "path": "/models/sport-motorcycle/v1/lod2.glb",
+        "bytes": 259092,
+        "sha256": "ed1736e6d4db273d8cdc7f53ebb9405a63c3bdf4ffafc500c094067259bf02d5",
+        "triangles": 5704
+      }
+    ]
+  },
+  {
+    "slug": "step-through-shopping-bicycle",
+    "name": "Step-Through Shopping Bicycle",
+    "category": "props",
+    "tags": [
+      "bicycle",
+      "bike",
+      "city bike",
+      "shopping bike",
+      "basket",
+      "step-through",
+      "japan",
+      "city",
+      "street"
+    ],
+    "description": "Step-through city shopping bicycle about 1.8 m long on a two-leg stand, with a wire front basket, mudguards, a chain case and a rear carrier.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 1.833,
+      "y": 1.105,
+      "z": 0.644
+    },
+    "parts": [],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/step-through-shopping-bicycle/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/step-through-shopping-bicycle/v1/lod0.glb",
+        "bytes": 405296,
+        "sha256": "e960152fe53a7dff3d8edda42002bc84a5375e599e48178170bc3a51d6b871da",
+        "triangles": 3750
+      },
+      {
+        "lod": 1,
+        "path": "/models/step-through-shopping-bicycle/v1/lod1.glb",
+        "bytes": 155340,
+        "sha256": "5e94b38f4b2004c434d4e94b86d86eefaa2307a31be88927e2b07abf6436398a",
+        "triangles": 1702
+      },
+      {
+        "lod": 2,
+        "path": "/models/step-through-shopping-bicycle/v1/lod2.glb",
+        "bytes": 31320,
+        "sha256": "f38e7d2b293107cc84cf2835655924e6b05b8717c3915bc963fb7d4a4396b6ac",
+        "triangles": 526
+      }
+    ]
+  },
+  {
+    "slug": "strangler-fig",
+    "name": "Strangler Fig",
+    "category": "trees",
+    "tags": [
+      "aerial roots",
+      "banyan",
+      "buttress roots",
+      "fig",
+      "giant",
+      "jungle",
+      "nature",
+      "rainforest",
+      "strangler fig",
+      "tree",
+      "tropical"
+    ],
+    "description": "Giant strangler fig about 19 m tall with a crown 27 m across, for jungle scenes. Its grey trunk is a net of fused roots flaring into plank buttresses, braided pillar roots prop the great limbs, and curtains of aerial roots hang under a broad, dense crown of glossy leaves and small figs.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 26.969,
+      "y": 19.307,
+      "z": 27.68
+    },
+    "parts": [],
+    "animations": [],
+    "wind": true,
+    "preview": "/models/strangler-fig/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/strangler-fig/v1/lod0.glb",
+        "bytes": 4024668,
+        "sha256": "f2fa40334fe07166fb4b29124119ebb8b3872a09c5126e5a671b8b861b70ae4c",
+        "triangles": 107252
+      },
+      {
+        "lod": 1,
+        "path": "/models/strangler-fig/v1/lod1.glb",
+        "bytes": 1419024,
+        "sha256": "950573ff7b917d49b13f4c61e4f4b03f7544c3cccb472ced5f280d3be7141aed",
+        "triangles": 30560
+      },
+      {
+        "lod": 2,
+        "path": "/models/strangler-fig/v1/lod2.glb",
+        "bytes": 470564,
+        "sha256": "8867c5cfa752f5684cc5168bf3ceff4d497fac707bba7f687219c6eaeb633b10",
+        "triangles": 5480
+      }
+    ]
+  },
+  {
+    "slug": "street-food-stall-cart",
+    "name": "Street Food Stall Cart",
+    "category": "props",
+    "tags": [
+      "food stall",
+      "food cart",
+      "yatai",
+      "street food",
+      "vendor",
+      "lantern",
+      "grill",
+      "japan",
+      "night",
+      "emissive"
+    ],
+    "description": "Wheeled street food stall about 2.3 m long with a red cloth canopy, a charcoal grill counter, a wooden customer counter and an indigo cloth banner. A big paper lantern, a bulb and the embers glow at night.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 3.179,
+      "y": 2.37,
+      "z": 1.7
+    },
+    "parts": [
+      "wheel_front",
+      "wheel_back"
+    ],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/street-food-stall-cart/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/street-food-stall-cart/v1/lod0.glb",
+        "bytes": 348360,
+        "sha256": "0008da1f38c976b2497d6b58f4c2c764c229c85cbb8075404a7f60ff5c215c64",
+        "triangles": 5776
+      },
+      {
+        "lod": 1,
+        "path": "/models/street-food-stall-cart/v1/lod1.glb",
+        "bytes": 222712,
+        "sha256": "00ac93ba8c4d981e6393d019ed607af990f80e18428fa811d28243fc855ea0d9",
+        "triangles": 2472
+      },
+      {
+        "lod": 2,
+        "path": "/models/street-food-stall-cart/v1/lod2.glb",
+        "bytes": 86604,
+        "sha256": "1977513262dd3bb05a0d8533fc529b82b5be5aab1c6c2e2d0c89be142e81da90",
+        "triangles": 1390
+      }
+    ]
+  },
+  {
+    "slug": "tied-burlap-sack",
+    "name": "Tied Burlap Sack",
+    "category": "props",
+    "tags": [
+      "fantasy",
+      "rpg",
+      "medieval",
+      "loot",
+      "travel",
+      "camp",
+      "pickup",
+      "prop",
+      "sack",
+      "burlap sack",
+      "bag",
+      "grain",
+      "rope",
+      "storage"
+    ],
+    "description": "A full burlap sack 63 cm tall, its neck gathered and tied with rope. The coarse weave sags into soft folds.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-07",
+    "updated": "2026-11-07",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 0.457,
+      "y": 0.632,
+      "z": 0.335
+    },
+    "parts": [],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/tied-burlap-sack/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/tied-burlap-sack/v1/lod0.glb",
+        "bytes": 3465672,
+        "sha256": "2500260984688fd7a6bfef811222223099c557f2d9bb796570d81e118989d040",
+        "triangles": 4296
+      },
+      {
+        "lod": 1,
+        "path": "/models/tied-burlap-sack/v1/lod1.glb",
+        "bytes": 1011328,
+        "sha256": "5423fa532cf88a42af4eec3c554bd5ca595f4adf8a502d1ad21e9d8e560a2fdc",
+        "triangles": 1416
+      },
+      {
+        "lod": 2,
+        "path": "/models/tied-burlap-sack/v1/lod2.glb",
+        "bytes": 279712,
+        "sha256": "afb677b50e5fade8dba662ce774cb8dd4f7c651aa7e0ad2a25387cafdb085942",
+        "triangles": 428
+      }
+    ]
+  },
+  {
+    "slug": "transformer-utility-pole",
+    "name": "Wooden Utility Pole with Transformer",
+    "category": "road",
+    "tags": [
+      "utility pole",
+      "power pole",
+      "telephone pole",
+      "transformer",
+      "electricity",
+      "power line",
+      "insulator",
+      "fuse cutout",
+      "guy wire",
+      "crossarm",
+      "wood",
+      "creosote",
+      "road",
+      "roadside",
+      "rural",
+      "countryside"
+    ],
+    "description": "A 10.4 m creosoted wooden power pole at the end of a rural line, with a pole mounted transformer. Weathered, checked timber carries double crossarms, porcelain insulators, fuse cutouts and a guy wire to a ground anchor.",
+    "license": "CC0-1.0",
+    "version": 1,
+    "changes": "First release.",
+    "created": "2026-11-08",
+    "updated": "2026-11-08",
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z",
+    "dimensions": {
+      "x": 2.44,
+      "y": 10.723,
+      "z": 7.47
+    },
+    "parts": [],
+    "animations": [],
+    "wind": false,
+    "preview": "/models/transformer-utility-pole/v1/preview.webp",
+    "files": [
+      {
+        "lod": 0,
+        "path": "/models/transformer-utility-pole/v1/lod0.glb",
+        "bytes": 12114004,
+        "sha256": "aa5b76f9af7141fa4ff68b26ef731ec985eb4c62afa69edea3d525c5a13370fc",
+        "triangles": 59094
+      },
+      {
+        "lod": 1,
+        "path": "/models/transformer-utility-pole/v1/lod1.glb",
+        "bytes": 2668316,
+        "sha256": "6ae604260d1c674621ef3cc1a44a7ba787bea4e558a8b5b6dfd6df44a5492e7f",
+        "triangles": 22584
+      },
+      {
+        "lod": 2,
+        "path": "/models/transformer-utility-pole/v1/lod2.glb",
+        "bytes": 775832,
+        "sha256": "ec4962761b2ae20881e5848b361a1c59a96b01a3189b5c1c0aff4ed570896290",
+        "triangles": 5105
+      }
+    ]
+  }
+]

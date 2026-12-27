@@ -1,0 +1,1 @@
+[out:json][timeout:30];(nwr["amenity"="place_of_worship"](27.7066,85.3116,27.7083,85.3133);nwr["historic"](27.7066,85.3116,27.7083,85.3133);nwr["religion"](27.7066,85.3116,27.7083,85.3133););out geom;

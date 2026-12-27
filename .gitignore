@@ -1,0 +1,13 @@
+node_modules/
+dist/
+checks/
+research/valley.tif
+research/core.json
+research/green.json
+*.html.tmp
+.DS_Store
+# Large downloads and reference-only photos. Kept on disk, not in git.
+assets/source/rb-*.zip
+research/*.jpg
+research/*.tmp
+research/*.html

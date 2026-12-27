@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#142a32">
+<title>Galli Run · Kathmandu</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg width="0" height="0" class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3Zm7-3v15m6 3V6"/></symbol>
+<symbol id="view" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5v10l-10 5-10-5Zm0 0 10 5 10-5m-10 5v10"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 2v11q0 2-2 2H4q-2 0-2-2V8q0-2 1-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1.5 6M4 4v7h7"/></symbol>
+<symbol id="go" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 3.7A1.5 1.5 0 0 1 7.27 2.4L21 10.68a1.56 1.56 0 0 1 0 2.64L7.27 21.6A1.5 1.5 0 0 1 5 20.3Z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M7 4v16M17 4v16" stroke-width="5"/></symbol>
+<symbol id="stats" viewBox="0 0 24 24"><path d="M3 17a10 10 0 1 1 18 0M12 13l5-5"/><circle cx="12" cy="13" r="1.8"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1.2.6-1.5 1.1-1.5 2.1M12 17h.01"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="rain" viewBox="0 0 24 24"><path d="M5 15a5 5 0 0 1 1-10 7 7 0 0 1 13 3 4 4 0 0 1 0 7M9 13l-2 5m7-5-3 8m7-4-1 3"/></symbol>
+<symbol id="live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.3 6.3 0 0 0 0 9m9-9a6.3 6.3 0 0 1 0 9M5 4a10.6 10.6 0 0 0 0 16M19 4a10.6 10.6 0 0 1 0 16"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="M2 7 12 2l10 5-10 5ZM2 7v10l10 5 10-5V7M12 12v10M7 4.5l10 5V14"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M12 21V3M4 11l8-8 8 8"/></symbol>
+</svg>
+<main id="stage" aria-label="Galli Run, a Kathmandu route game">
+<canvas id="world" aria-hidden="true"></canvas>
+<canvas id="overlay" aria-label="Drag to look around. Tap a lane to run there." tabindex="0"></canvas>
+<div id="wash"></div>
+<header>
+ <div class="brand">
+  <svg class="pagoda" viewBox="0 0 48 46" fill="currentColor"><path d="M23 0h2l1 6c4 4 8 6 13 6l-2 3H11l-2-3c6 0 10-2 13-6ZM17 16h14c4 4 9 6 14 6l-3 3H6l-3-3c5 0 10-2 14-6ZM14 26h20c4 4 9 6 14 6l-3 3H3l-3-3c6 0 10-2 14-6ZM8 37h5v5h6v-5h10v5h6v-5h5v5h4v3H4v-3h4Z"/></svg>
+  <div><h1>GALLI <em>RUN</em></h1><strong>KATHMANDU</strong></div>
+ </div>
+ <div class="tools">
+   <div class="weather tool">
+     <button data-weather="sun" aria-label="Sunny" title="Sunny preview" aria-pressed="true"><svg><use href="#sun"/></svg></button>
+     <button data-weather="rain" aria-label="Rain" title="Rain preview" aria-pressed="false"><svg><use href="#rain"/></svg></button>
+     <button data-weather="now" aria-label="Kathmandu now" title="Kathmandu time and weather from Open-Meteo" aria-pressed="false"><svg><use href="#live"/></svg><b>Now</b></button>
+   </div>
+   <button id="meter" class="tool" title="Performance (P)" aria-label="Performance" aria-pressed="false"><svg><use href="#stats"/></svg></button>
+   <button id="info" class="tool" title="How to play and sources" aria-label="How to play and sources"><svg><use href="#help"/></svg></button>
+ </div>
+</header>
+<div id="weatherLabel" hidden></div>
+<div id="perf" hidden></div>
+<div id="toast" role="status" hidden></div>
+<div id="mapLegend" hidden>
+ <b>Building heights</b>
+ <span><i></i>Mapped height or floors</span><span><i></i>Estimated or stylized</span>
+</div>
+<div id="where"><svg><use href="#pin"/></svg><span>Kasthamandap</span></div>
+<div id="stamps" aria-label="Collected stamps"><span>★</span><span>★</span><span>★</span></div>
+<div id="minigroup">
+ <button id="minibtn" aria-label="Open route map" title="Map (M)"><canvas id="mini"></canvas></button>
+</div>
+<div id="mission">
+ <div id="package"><svg><use href="#box"/></svg></div>
+ <div class="dispatch">
+  <div class="kicker"><span id="step">PICKUP · 1 / 2</span><span id="distance">634 m</span></div>
+  <h2 id="target">Indra Chowk</h2>
+  <div id="track"><div id="progress"></div></div>
+ </div>
+ <button id="action"><svg><use href="#go"/></svg><span>Run</span></button>
+</div>
+<div id="hint">Tap a lane to explore · Drag to look around</div>
+<div id="modes">
+ <button id="mapBtn" class="tool" title="Toggle map (M)" aria-label="Toggle map" aria-pressed="false"><svg><use href="#map"/></svg><span>Map</span></button>
+ <button id="camera" class="tool" title="Change camera (C)" aria-label="Change camera"><svg><use href="#cam"/></svg><span>View</span></button>
+ <button id="resetBtn" class="tool" title="Restart route (R)" aria-label="Restart route"><svg><use href="#reset"/></svg></button>
+</div>
+<div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span> · </span><button id="credits">Data &amp; art</button></div>
+<div id="loading"><span>Loading Kathmandu…</span></div>
+<dialog id="guide">
+ <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
+ <small>GALLI RUN &nbsp; / &nbsp; KATHMANDU</small>
+ <h2>One last delivery</h2>
+ <p>Start at Kasthamandap. Pick up a parcel at Indra Chowk, then deliver it to Asan. Collect all three gold stamps along the way.</p>
+ <div class="keys">
+  <p><b>Run / Space</b> Follow the route or pause</p>
+  <p><b>Tap a lane</b> Take a detour on the street network</p>
+  <p><b>Drag / scroll</b> Look around and zoom</p>
+  <p><b>WASD / arrows</b> Choose a street direction</p>
+  <p><b>M / C / P / R</b> Map, camera, performance, restart</p>
+ </div>
+ <p>Try the overhead map to see the whole run. The gold line is your guide. Return to the delivery with <b>Run</b> after a detour.</p>
+ <h3>Where the city comes from</h3>
+ <p>Old Kathmandu, 27 December 2026. The map contains 8,777 closed building outlines. 388 had a height or floor tag. Many heights are estimates. The ground is flat and the buildings, signs, stalls and temples are artistic interpretations. This is a game, not navigation guidance.</p>
+ <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. <button id="download">Save the derived map data</button>.</p>
+ <p>Neighborhood height estimates adapted from <a href="https://doi.org/10.2905/85005901-3A49-48DD-9D19-6261354F56FE" target="_blank" rel="noopener">GHS-BUILT-H R2023A</a> (2018), Pesaresi and Politis, European Commission JRC, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+ <p>Sun and rain are previews. Now requests model conditions from <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> for central Kathmandu, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, translated into game lighting and rain. No device location is used.</p>
+ <p>Horizon produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. <a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf" target="_blank" rel="noopener">Licence</a>.</p>
+ <details><summary>Software &amp; font licenses</summary><pre id="licences"></pre></details>
+</dialog>
+</main>
+<script>/*APP*/</script>
+</body>
+</html>

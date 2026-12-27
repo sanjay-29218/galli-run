@@ -1,0 +1,17 @@
+{
+  "motor-scooter": "scooter",
+  "sport-motorcycle": "moto",
+  "city-bicycle": "cycle",
+  "delivery-scooter": "cargo",
+  "potted-alley-plants": "pots",
+  "potted-red-geranium": "flowers",
+  "hiking-backpack": "bag",
+  "pottery-stall": "pottery",
+  "street-food-stall-cart": "cart",
+  "cloth-merchants-stall": "cloth",
+  "crate-of-apples": "fruit",
+  "tied-burlap-sack": "sack",
+  "strangler-fig": "fig",
+  "grey-alder": "alder",
+  "banana-plant": "palm"
+}
