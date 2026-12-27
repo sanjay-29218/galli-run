@@ -1,4 +1,5 @@
 import {BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Mesh, Sphere, Vector3, Frustum, Matrix4, ShapeUtils, Vector2} from 'three'
+import {landmark,sites} from './landmarks/index.js'
 const SIZE=64, WHITE=0xffffff
 const tint=(c,f)=>((Math.min(255,(c>>16)*f)<<16)|(Math.min(255,((c>>8)&255)*f)<<8)|Math.min(255,(c&255)*f))
 const rot=(x,z,a)=>[x*Math.cos(a)-z*Math.sin(a),x*Math.sin(a)+z*Math.cos(a)]
@@ -171,13 +172,15 @@ const paints=[0xfff2df,0xe6ded3,0xf4f3f2,0xffe6c9,0xf5f6f3,0xdbe6d8,0xffedca,0xf
 const traditional=[0,4,8,25,4,0]
 const modern=[1,2,3,5,6,7,24,26,3,6,2,8]
 const shopfront=[9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]
-const trim=[0x7a4334,0x453732,0x304446,0x44483c,0x862c20,0x63534b]
+const trim=[0x5f4136,0x453732,0x344446,0x44483c,0x5d352c,0x63534b]
 function building(batch,b,detail,index){
   const [ring,faces,dm,type,source,seed]=b
   const pts=ringPoints(ring), [x,z]=center(pts)
-  const h=Math.max(2.4,dm*.1+((!type&&!source)?[0,2.4,-2.6,0,1.35,-.7,.2][seed%7]:0))
-  if(type) {mandir(batch,pts,type,h,seed);return}
+  if(landmark(batch,b,detail))return
   const area=pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+p[0]*q[1]-q[0]*p[1]},0)
+  // Heights are mostly estimates. A footprint too small for a house is a kiosk or shrine.
+  const h=Math.abs(area)<24&&!source?2.5:Math.max(2.4,dm*.1+((!type&&!source)?[0,2.4,-2.6,0,1.35,-.7,.2][seed%7]:0))
+  if(type) {mandir(batch,pts,type,h,seed);return}
   const historic=seed%11<4
   const ground=h<4.8?h:Math.min(3.18,h*.5)
   const floors=Math.max(1,Math.round((h-ground)/3.04)),floorH=(h-ground)/floors
@@ -277,7 +280,7 @@ function building(batch,b,detail,index){
     }
   }
   const y=h+.24
-  batch.flat(pts,y,roof===41?0x789294:0xcaaf94,roof,faces,2.9)
+  batch.flat(pts,y,roof===41?0x789294:roof===39?0xb09c8c:0xa9a5a0,roof,faces,2.9)
   if(detail&&h>5&&seed%3!==1){
     const [p,q]=pts,a=Math.atan2(q[1]-p[1],q[0]-p[0])
     const w=Math.min(3.56,Math.hypot(p[0]-q[0],p[1]-q[1])*.52)
@@ -327,50 +330,59 @@ function flags(b,p,q,h){
     b.quad([[[a[0]+s,a[1]+s],curve(u)-.33-s],[[d[0]+s,d[1]+s],curve(v)-.34+s],[d,curve(v)],[a,curve(u)]],color,42)
   }
 }
-function landmarks(g){
-  flags(g,[-306,224],[-286.8,217.5],6.14)
-  flags(g,[-312,210],[-292,206],6.06)
-  flags(g,[43,5],[58,0],6.8)
-  flags(g,[314,-167],[325,-155],6.47)
-  for(const p of [[-286.8,217.5],[-292,206],[58,0],[325,-155],[-312,210],[-306,224]]){
-    g.drum(...p,.02,.066,6.77,0x50453c,40,.051,6)
-  }
-  for(const [u,v,h,k] of [[[-290,236],[-286.8,217.5],7,7.53],[[-286.8,217.5],[-292,206],7.53,8.27],[[-292,206],[-315,195],8.27,7.4],[[38,24],[58,0],7.5,8.4],[[301,-156],[325,-155],7,7.3]]){
-    g.drum(...u,0,.12,h+.4,0x989381,40,.095)
-    g.drum(...v,0,.11,k+.45,0x85847f,40,.085)
-    for(let i=0;i<7;i++)wire(g,u,v,h-.13*i,k-.14*i,.6+Math.sin(i*14)*.27,.022+(i%2)*.016,0x2d2b29)
-  }
-}
+// Poles stand against the mapped walls, never in the lane. Where no wall is near,
+// the cable run simply ends.
 function localWires(batch,cell,index){
   for(const lane of cell.lanes){
     const {a,b,dx,dz,w,d2,id}=lane,d=Math.sqrt(d2)
-    if(d<11||w<3.6)continue
+    if(d<9||w<2)continue
+    const ux=dx/d,uz=dz/d
+    // First wall reached walking sideways from the centre line.
+    const wall=(f,side,room)=>{
+      for(let o=w*.5-.1;o<6;o+=.2){
+        const x=a[0]+dx*f+uz*side*o,z=a[1]+dz*f-ux*side*o
+        if(!index.inside(x,z,room))continue
+        const x0=x-uz*side*.2,z0=z+ux*side*.2,near=index.nearest(x0,z0)
+        return near&&near.d>=Math.max(.8,near.lane.w*.5-.35)?[x0,z0]:null
+      }
+      return null
+    }
     const side=id%2?1:-1
-    const offset=(f,extra=0)=>[a[0]+dx*f+dz/d*(w*.5+.22+extra)*side,a[1]+dz*f-dx/d*(w*.5+.22+extra)*side]
-    const segments=Math.ceil(d/34)
-    for(let n=0;n<segments;n++){
-      const p=offset((n+.07)/segments),q=offset((n+.935)/segments)
-      const y=6.7+id%4*.52
-      for(const site of [p,q]){
-        if(index.inside(...site))continue
-        batch.drum(...site,.01,.105,y+.46,0x908b84,40,.081,8)
-        const angle=Math.atan2(dz,dx)
-        batch.box(...site,.12,1.46,y,.089,0x373636,angle)
-        batch.box(...site,.36,.32,3.81,.53,0x595854,angle)
-        for(const y0 of [2.4,4.72,y-.55])batch.drum(...site,y0,.123,.068,0x34322c,40,.125,8)
+    if(w>=3&&id%3!==0){
+      const n=Math.max(1,Math.round(d/26)),posts=[]
+      for(let i=0;i<=n;i++)posts.push(wall((i+.12)/(n+.24),side,.2))
+      const y=6.9+id%4*.4
+      for(const site of posts){
+        if(!site)continue
+        batch.drum(...site,.01,.092,y+.4,0xb9b2a6,34,.066,8)
+        batch.box(...site,.09,1.15,y,.08,0x55504a,Math.atan2(dz,dx),30)
+        if(id%4===1)batch.box(...site,.27,.24,3.9,.42,0x6f6d67,Math.atan2(dz,dx),42)
       }
-      for(let j=0;j<6;j++){
-        const k=j===0?-.51:j===1?.5:0
-        wire(batch,offset((n+.07)/segments,k),offset((n+.935)/segments,k),y-.145*j,y-.145*j,d/segments*(.027+.028*Math.abs(Math.sin(j*7.67+id))),j<4?.03:.045,0x252626)
+      for(let i=0;i<n;i++){
+        const p=posts[i],q=posts[i+1]
+        if(!p||!q)continue
+        const span=Math.hypot(p[0]-q[0],p[1]-q[1])
+        for(let j=0;j<6;j++)wire(batch,p,q,y-.12*j,y-.12*j-.1*(j%2),span*(.022+.022*Math.abs(Math.sin(j*7.67+id))),j<4?.02:.032,0x262525)
       }
+    }
+    // Prayer flags and cables strung from house to house across the lane.
+    if(id%4===1&&d>14){
+      const p=wall(.38,1,.05),q=wall(.6,-1,.05)
+      if(p&&q)flags(batch,p,q,6.1+id%3*.5)
+    }
+    if(id%3===0&&w<8)for(const f of [.25,.72]){
+      const p=wall(f,1,.05),q=wall(f+.06,-1,.05)
+      if(p&&q)for(let j=0;j<3;j++)wire(batch,p,q,5.2+j*.6+id%3*.2,5.6+j*.45,.35+j*.12,.022,0x242323)
     }
   }
 }
-export function createCity(scene,material,data,index) {
+// `small` trims how far full detail and distant blocks reach on phones.
+export function createCity(scene,material,data,index,small=false) {
+  const nearby=small?7:17,famous=small?42:70,far=small?128:172
   const blocks=new Map()
   function block(x,z){
     const i=Math.floor(x/SIZE),j=Math.floor(z/SIZE),key=i+','+j
-    if(!blocks.has(key))blocks.set(key,{i,j,key,list:[],lanes:[],cx:(i+.5)*SIZE,cz:(j+.5)*SIZE,mesh:null,lod:-1,last:0,rad:47})
+    if(!blocks.has(key))blocks.set(key,{i,j,key,list:[],lanes:[],cx:(i+.5)*SIZE,cz:(j+.5)*SIZE,mesh:null,lod:-1,last:0,rad:47,near:sites.some(s=>Math.floor(s[0]/SIZE)===i&&Math.floor(s[1]/SIZE)===j)?famous:nearby})
     return blocks.get(key)
   }
   for(const b of data.buildings) {
@@ -388,7 +400,6 @@ export function createCity(scene,material,data,index) {
   for(const [w,name,k,ns,open] of data.roads) {
     for(let i=1;i<ns.length;i++)roadway(ground,data.nodes[ns[i-1]],data.nodes[ns[i]],w,k,open)
   }
-  landmarks(ground)
   scene.add(ground.finish(material))
   const frustum=new Frustum(),m=new Matrix4(),sphere=new Sphere(new Vector3())
   let tick=0,visible=0,built=0,peak=0,active=0
@@ -402,12 +413,12 @@ export function createCity(scene,material,data,index) {
     for (const cell of blocks.values()){
       const r=Math.hypot(cell.cx-p[0],cell.cz-p[1])
       sphere.center.set(cell.cx,12,cell.cz);sphere.radius=cell.rad+7
-      const seen=cell.list.length&&(r<cell.rad+21||r<cell.rad+172&&frustum.intersectsSphere(sphere))
+      const seen=cell.list.length&&(r<cell.rad+21||r<cell.rad+far&&frustum.intersectsSphere(sphere))
       if(cell.mesh)cell.mesh.visible=seen
       if(!seen)continue
       visible++
       cell.last=tick
-      const lod=+(r<cell.rad+(cell.lod===1?25:17))
+      const lod=+(r<cell.near+cell.rad+(cell.lod===1?8:0))
       if (cell.lod!==lod)queue.push({cell,lod,score:r+(cell.mesh?94:0)})
     }
     queue.sort((a,b)=>a.score-b.score)

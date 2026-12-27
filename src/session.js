@@ -1,4 +1,6 @@
 import {network,field,walker,nearest,length,pathTo} from './navigation.js'
+// Running pace in metres per second. An easy run leaves time to see the street.
+export const PACE=4.2
 export function newSession(data) {
   const graph=network(data.nodes,data.roads)
   const [start,shop,end]=data.stops
@@ -39,9 +41,11 @@ export function newSession(data) {
   function step(dt,direction){
     if(direction){auto=false;goal=normal()}
     if(!(auto||direction)||phase===2){moving=false;return}
-    moving=walkerState.advance(dt*8.75,goal,direction,arrived)>0
+    moving=walkerState.advance(dt*PACE,goal,direction,arrived)>0
     if(moving)time+=dt
     if(!moving&&!direction)auto=false
+    // Arriving stops the run partway through this step.
+    if(!auto&&!direction)moving=false
   }
   function state(){
     const w=walkerState, pos=w.point(), front=w.front(goal)

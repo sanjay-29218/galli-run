@@ -94,7 +94,7 @@ function updateMeter(now,state){
   times.length=0;meterTime=now
   if(!runningMeter)return
   const stats=world?.stats()
-  const text=[state.moving||wet||world?.pending?(fps?fps+' FPS · p95 '+slow.toFixed(1)+' ms':'Measuring…'):'Idle · redraw on demand']
+  const text=[state.moving?(fps?fps+' FPS · p95 '+slow.toFixed(1)+' ms':'Measuring…'):'Idle · redraw on demand']
   if(stats&&!topView)text.push(stats.calls+' draws · '+Math.round(stats.tris/1000)+'k tris',stats.visible+' visible · '+stats.active+' cached',canvas.width+' × '+canvas.height+' px')
   else text.push('2D map · '+data.counts.closed.toLocaleString('en')+' outlines')
   $('perf').textContent=text.join('\n')
@@ -148,6 +148,9 @@ function hud(s){
 $('where').querySelector('span').id='streetName'
 function events(){
   for(const [kind,value,count] of session.events.splice(0)){
+    const at=session.state().pos
+    if(kind==='pickup')world?.face(at,[42.1,-.4])
+    if(kind==='done')world?.face(at,[318,-151.4])
     if(kind==='stamp')notify('Gold stamp collected · '+value+' / 3',1600)
     if(kind==='pickup')notify('Parcel collected! Press Run to deliver it to Asan.',4800)
     if(kind==='detour')notify('Press Run to return to the delivery.')
@@ -202,7 +205,7 @@ overlay.addEventListener('pointermove',e=>{
   if(old>0&&span()>0){
     if(topView)map.zoom(span()/old);else world.adjustZoom(old/span())
   }else if(p.total>4){
-    if(topView)map.pan(dx,dy);else world.orbit(dx*-.008)
+    if(topView)map.pan(dx,dy);else world.orbit(dx*-.006,dy*.004)
   }
   needsDraw=true
 })
@@ -229,7 +232,7 @@ overlay.addEventListener('wheel',e=>{
   if(topView)map.zoom(1/amount,e.clientX,e.clientY);else world.adjustZoom(amount)
   needsDraw=true
 },{passive:false})
-let lastFrame=0,acc=0,lastPaint=0,wasMoving=false
+let lastDraw=0,idle=false,lastFrame=0,acc=0,lastPaint=0,wasMoving=false
 function frame(now){
   const delta=lastFrame?Math.max(0,(now-lastFrame)/1000):step
   lastFrame=now
@@ -240,12 +243,15 @@ function frame(now){
   while(acc>=step){session.step(step,dir);acc-=step}
   const s=session.state();s.map=topView
   events()
-  const painting=needsDraw||s.moving||wasMoving||(!topView&&(wet>0||world.pending))
+  // The street stays alive while you stand still, at half rate to save battery.
+  idle=!s.moving&&!wasMoving&&!needsDraw
+  const painting=needsDraw||s.moving||wasMoving||(!topView&&world.pending&&now-lastDraw>30)
   if(painting){
     needsDraw=false
-    if(!topView)world.draw(s,dt)
+    if(!topView)world.draw(s,Math.min(.18,(now-lastDraw)/1000||step))
+    lastDraw=now
     map.draw(s,world);hud(s)
-    if(lastPaint&&now>lastPaint)times.push(now-lastPaint)
+    if(lastPaint&&now>lastPaint&&!idle)times.push(now-lastPaint)
     lastPaint=now;wasMoving=s.moving
   }else lastPaint=0
   updateMeter(now,s)
@@ -263,12 +269,12 @@ if(location.hash==='#qa')window.__probe={
     let s=session.state(),i=0
     // Accelerate only the simulation for deterministic camera sampling.
     // Frame timing and load tests run separately in real time.
-    while(s.auto&&s.travel<at&&i<8000){
+    while(s.auto&&s.travel<at&&i<20000){
       session.step(step);i++
       s=session.state()
     }
     events()
-    if(s.dir!=null)world?.recenter(s.dir)
+    if(s.auto&&s.dir!=null)world?.recenter(s.dir)
     s.map=topView
     for(let j=0;j<4;j++)if(!topView)world?.draw(s,.17)
     hud(s);map.draw(s,world)
@@ -276,7 +282,20 @@ if(location.hash==='#qa')window.__probe={
     return window.__probe.info()
   },
   stampScreen:()=>map.mapPt(data.nodes[session.stamps[1]]),
-  visit:(n)=>session.go(n)
+  visit:(n)=>session.go(n),
+  // Uncapped cost of a frame: CPU submit time, and time until the GPU is done.
+  bench:n=>{
+    const gl=canvas.getContext('webgl2'),px=new Uint8Array(4),s=session.state();let cpu=0,all=0
+    for(let i=0;i<n;i++){
+      const a=performance.now();world.draw(s,1/60);const b=performance.now()
+      gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);cpu+=b-a;all+=performance.now()-a
+    }
+    return {cpuMs:+(cpu/n).toFixed(2),frameMs:+(all/n).toFixed(2)}
+  },
+  light:(night,wet,cloud=0)=>{world.light(night,wet,cloud);needsDraw=true},
+  pose:()=>{const s=session.state();return {pos:s.pos,heading:s.heading,yaw:world?.yaw,moving:s.moving}},
+  // Fixed camera for screenshots: eye and target as [x, height, z] in metres.
+  look:(eye,at)=>{topView=false;canvas.hidden=false;world.inspect(eye,at);for(let j=0;j<8;j++)world.draw(session.state(),.12);return window.__probe.info()}
 }
 requestAnimationFrame(tick)
 }

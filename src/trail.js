@@ -1,31 +1,35 @@
-import { BufferGeometry, BufferAttribute, Mesh, MeshBasicMaterial, DoubleSide, DynamicDrawUsage } from 'three'
-import { length } from './navigation.js'
+import {BufferGeometry,BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,DynamicDrawUsage} from 'three'
+import {length} from './navigation.js'
 
-// Ground-level chevrons are depth tested with the buildings and the runner.
+const MARKS=14,GAP=2.3,REACH=34
+// Small painted arrows on the paving, hidden by anything in front of them. They
+// follow the mapped lane and fade out with distance.
 export function trail(scene,nodes){
-  const array=new Float32Array(12*12*3)
-  const g=new BufferGeometry(),attribute=new BufferAttribute(array,3).setUsage(DynamicDrawUsage)
-  g.setAttribute('position',attribute)
-  const mesh=new Mesh(g,new MeshBasicMaterial({color:0xffcf29,side:DoubleSide}))
+  const place=new Float32Array(MARKS*12*3),paint=new Float32Array(MARKS*12*4)
+  const g=new BufferGeometry()
+  const position=new BufferAttribute(place,3).setUsage(DynamicDrawUsage),color=new BufferAttribute(paint,4).setUsage(DynamicDrawUsage)
+  g.setAttribute('position',position);g.setAttribute('color',color)
+  const mesh=new Mesh(g,new MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:DoubleSide}))
   mesh.frustumCulled=false;scene.add(mesh)
   return s=>{
-    let i=0,p=s.pos,n=s.front,meters=0,next=2.4+(3.1-s.travel%3.1)
-    const vertex=(x,z)=>{array[i++]=x;array[i++]=.096;array[i++]=z}
-    while(n!==-1&&meters<34&&i<array.length){
+    let i=0,p=s.pos,n=s.front,metres=0,next=1.5+(GAP-s.travel%GAP)
+    while(n!==-1&&metres<REACH&&i<MARKS*12){
       const q=nodes[n],d=length(p,q)
       if(d>.01){
         const dx=(q[0]-p[0])/d,dz=(q[1]-p[1])/d
-        while(next<=meters+d&&next<34&&i<array.length){
-          const x=p[0]+(next-meters)*dx,z=p[1]+(next-meters)*dz
-          const pt=(u,v)=>vertex(x+dx*u-dz*v,z+dz*u+dx*v)
-          for(const side of [-.59,.59]){
-            pt(.39,0);pt(0,side);pt(-.31,side);pt(-.31,side);pt(.08,0);pt(.39,0)
+        while(next<=metres+d&&next<REACH&&i<MARKS*12){
+          const x=p[0]+(next-metres)*dx,z=p[1]+(next-metres)*dz
+          const fade=Math.min(1,(next-1.5)/1.2)*(1-(next/REACH)**2)
+          const pt=(u,v)=>{
+            place[i*3]=x+dx*u-dz*v;place[i*3+1]=.1;place[i*3+2]=z+dz*u+dx*v
+            paint[i*4]=1;paint[i*4+1]=.62;paint[i*4+2]=.08;paint[i*4+3]=fade;i++
           }
-          next+=3.1
+          for(const v of [-.27,.27]){pt(.24,0);pt(-.06,v);pt(-.24,v);pt(-.24,v);pt(.06,0);pt(.24,0)}
+          next+=GAP
         }
       }
-      meters+=d;p=q;n=s.field.next[n]
+      metres+=d;p=q;n=s.field.next[n]
     }
-    g.setDrawRange(0,i/3);attribute.needsUpdate=true
+    g.setDrawRange(0,i);position.needsUpdate=color.needsUpdate=true
   }
 }

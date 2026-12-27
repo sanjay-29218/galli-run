@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#142a32">
+<meta name="theme-color" content="#16110e">
 <title>Galli Run · Kathmandu</title>
 <style>/*STYLE*/</style>
 </head>
@@ -32,8 +32,8 @@
 <div id="wash"></div>
 <header>
  <div class="brand">
-  <svg class="pagoda" viewBox="0 0 48 46" fill="currentColor"><path d="M23 0h2l1 6c4 4 8 6 13 6l-2 3H11l-2-3c6 0 10-2 13-6ZM17 16h14c4 4 9 6 14 6l-3 3H6l-3-3c5 0 10-2 14-6ZM14 26h20c4 4 9 6 14 6l-3 3H3l-3-3c6 0 10-2 14-6ZM8 37h5v5h6v-5h10v5h6v-5h5v5h4v3H4v-3h4Z"/></svg>
-  <div><h1>GALLI <em>RUN</em></h1><strong>KATHMANDU</strong></div>
+  <h1>GALLI <em>RUN</em></h1>
+  <strong><i lang="ne">काठमाडौँ</i> KATHMANDU</strong>
  </div>
  <div class="tools">
    <div class="weather tool">
@@ -53,7 +53,8 @@
  <span><i></i>Mapped height or floors</span><span><i></i>Estimated or stylized</span>
 </div>
 <div id="where"><svg><use href="#pin"/></svg><span>Kasthamandap</span></div>
-<div id="stamps" aria-label="Collected stamps"><span>★</span><span>★</span><span>★</span></div>
+<div id="stamps" aria-label="Collected stamps"><span lang="ne">१</span><span lang="ne">२</span><span lang="ne">३</span></div>
+<div id="streetMoment" aria-hidden="true"><i lang="ne"></i><b></b></div>
 <div id="minigroup">
  <button id="minibtn" aria-label="Open route map" title="Map (M)"><canvas id="mini"></canvas></button>
 </div>
@@ -73,10 +74,37 @@
  <button id="resetBtn" class="tool" title="Restart route (R)" aria-label="Restart route"><svg><use href="#reset"/></svg></button>
 </div>
 <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span> · </span><button id="credits">Data &amp; art</button></div>
-<div id="loading"><span>Loading Kathmandu…</span></div>
+<div id="loading">
+ <div class="shutter">
+  <div class="poster">
+   <p class="over" lang="ne">पुरानो सहर · एक दिन · एक पार्सल</p>
+   <p class="title" lang="ne">गल्ली रन</p>
+   <div class="scene" aria-hidden="true">
+    <i class="rays"></i>
+    <svg viewBox="0 0 600 250" preserveAspectRatio="xMidYMax meet">
+     <defs>
+      <g id="temple">
+       <path class="solid" d="M-3 0h6l1 12h5v5H-9v-5h5ZM-12 19h24q14 16 40 22l-5 7h-94l-5-7q26-6 40-22ZM-30 48h60v21h-60ZM-33 69h66q18 17 52 24l-6 8h-158l-6-8q34-7 52-24ZM-48 101h96v24h-96ZM-52 125h104q22 20 66 27l-7 9h-222l-7-9q44-7 66-27ZM-66 161h132v46h-132ZM-78 207h156v10h-156ZM-92 217h184v11h-184ZM-108 228h216v22h-216Z"/>
+       <path class="cut" d="M-10 24l-22 19M-3 23l-8 22M4 23l8 22M11 24l22 19M-33 75l-31 22M-18 74l-13 24M0 74v24M18 74l13 24M33 75l31 22M-54 131l-41 26M-32 130l-20 28M-11 130l-6 28M11 130l6 28M32 130l20 28M54 131l41 26M-20 50v17M0 50v17M20 50v17M-32 104v19M-11 104v19M11 104v19M32 104v19M-50 168v39M-30 168v39M30 168v39M50 168v39M-100 234h200M-100 242h200"/>
+       <path class="door" d="M-14 207v-30q14-18 28 0v30Z"/>
+      </g>
+     </defs>
+     <use href="#temple" transform="translate(92 110) scale(.56)"/>
+     <use href="#temple" transform="translate(508 98) scale(.61)"/>
+     <use href="#temple" transform="translate(178 140) scale(.44)"/>
+     <use href="#temple" transform="translate(426 145) scale(.42)"/>
+     <use href="#temple" transform="translate(300 0)"/>
+    </svg>
+   </div>
+   <p class="latin">GALLI <em>RUN</em></p>
+   <div class="status"><span role="status">Loading Kathmandu…</span><i></i></div>
+   <p class="small">Map data © OpenStreetMap contributors</p>
+  </div>
+ </div>
+</div>
 <dialog id="guide">
  <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
- <small>GALLI RUN &nbsp; / &nbsp; KATHMANDU</small>
+ <small>GALLI RUN &nbsp;·&nbsp; <span lang="ne">काठमाडौँ</span></small>
  <h2>One last delivery</h2>
  <p>Start at Kasthamandap. Pick up a parcel at Indra Chowk, then deliver it to Asan. Collect all three gold stamps along the way.</p>
  <div class="keys">
@@ -93,6 +121,7 @@
  <p>Neighborhood height estimates adapted from <a href="https://doi.org/10.2905/85005901-3A49-48DD-9D19-6261354F56FE" target="_blank" rel="noopener">GHS-BUILT-H R2023A</a> (2018), Pesaresi and Politis, European Commission JRC, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
  <p>Sun and rain are previews. Now requests model conditions from <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a> for central Kathmandu, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, translated into game lighting and rain. No device location is used.</p>
  <p>Horizon produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. <a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf" target="_blank" rel="noopener">Licence</a>.</p>
+ <p>People and their movement come from the Microsoft Rocketbox library (MIT). Scooters, stalls, pots and trees come from tevy.dev (CC0). Building textures are original AI-generated images, not photos of the real shops.</p>
  <details><summary>Software &amp; font licenses</summary><pre id="licences"></pre></details>
 </dialog>
 </main>

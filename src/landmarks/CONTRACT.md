@@ -1,6 +1,6 @@
 # Galli Run landmark convention
 
-The task is to create beautiful realistic geometry for the actual landmark at its OSM site, using original geometry in JavaScript. Look at real photos as reference and describe assumptions. No copied game assets, external fetch at runtime, attribution-free images scraped from the web, or use of another artist's model unless the license allows this distribution. This is a shared workspace. Each contributor owns only their assigned module and any notes in their own matching directory under research/landmarks/ or checks/landmarks/. Do not edit shared world, rendering, scripts or data files. Do not start GUI/server, commit, or delegate. Prefix ALL TypeChecks, builds, tests, lint and gates with ~/.local/bin/heavy. No need to run shared build. Parent will integrate and render results in game. Keep costs reasonable and complete a focused pass. Use 3D geometry, not an image backdrop. First priority is recognizable architecture, plausible colour and material, relief and good silhouettes. Art is a careful interpretation, no claim of as-built survey.
+The task is to create beautiful realistic geometry for the actual landmark at its OSM site, using original geometry in JavaScript. Look at real photos as reference and describe assumptions. No copied game assets, external fetch at runtime, attribution-free images scraped from the web, or use of another artist's model unless the license allows this distribution. This is a shared workspace. Each contributor owns only their assigned module and any notes in their own matching directory under research/landmarks/ or checks/landmarks/. Do not edit shared world, rendering, scripts or data files. Do not start a server, commit, or delegate. Prefix ALL TypeChecks, builds, tests, lint and gates with ~/.local/bin/heavy.  Keep costs reasonable and complete a focused pass. Use 3D geometry, not an image backdrop. First priority is recognizable architecture, plausible colour and material, relief and good silhouettes. Art is a careful interpretation, no claim of as-built survey.
 
 ## Public contract
 
@@ -20,3 +20,14 @@ Read originals in assets/source for visual reference. Each 3×3 sheet arranged l
 For 33–39 alternating mirrored texture wrapping is enabled. Avoid flat toy color, respect diffuse materials. Use a visible 3D architectural element for defining features. No fake buildings to fill gaps or rerouting road centerlines.
 
 Data in data/kathmandu.json includes roads, nodes, buildings. Sample projection for the core area uses x=(lon-85.309)*98627.5 and z=(27.706-lat)*110814.7. Source research/core.json raw OSM if needed. Roads are authoritative. Parent handles changes to badges, camera and UI. Cite the actual reference URLs in short comments or matching research directory note, plus one suggested viewing point [x,z] and target for QA. Do not pack reference photos into the game.
+
+## See it in the real game
+
+Your module is already imported by `src/landmarks/index.js`; just replace the stub. Build to your own file and screenshot it headless:
+
+    export GALLI_OUT=checks/landmarks/<name>/game.html
+    ~/.local/bin/heavy sh -c "node scripts/build.mjs && node scripts/shot.mjs checks/landmarks/<name>/a.png eyeX,eyeY,eyeZ atX,atY,atZ"
+
+`shot.mjs` takes several `out eye at` triples in one run (`--size 1280x800`). Metres: x east, y up, z south. Look at your own screenshots next to the photos and fix what is wrong before finishing. Budget: about 3 look-and-fix rounds. Shared files may change while you work; if the build breaks in a file that isn't yours, wait a minute and retry. Delete game.html when done, keep 2 good screenshots.
+
+Quality bar: realistic, a local would recognise it at once. Correct proportions and roof curves first, then brick/timber/tile/metal texture at believable scale, then carved doors, struts, cornices, finials, bells, banners. No floating parts, no z-fighting (offset overlaid faces by 2 cm or more), no gaps in roofs, no flat single-colour walls. Texture repeats should be about 1.6–2.5 m for brick (37), 2.5 m for tile (39).

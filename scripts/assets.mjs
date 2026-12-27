@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import {createRequire} from 'node:module'
 import {NodeIO, Logger} from '@gltf-transform/core'
 import {ALL_EXTENSIONS,EXTTextureWebP,EXTMeshoptCompression} from '@gltf-transform/extensions'
-import {prune,dedup} from '@gltf-transform/functions'
-import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
+import {prune,dedup,weld,simplify} from '@gltf-transform/functions'
+import {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier} from 'meshoptimizer'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {FloatType} from 'three'
 import sharp from 'sharp'
@@ -27,11 +27,11 @@ function decode(texture) {
     return sharp(buf,{raw:{width,height,channels:4}})
   }finally{file.close();file.delete()}
 }
-await Promise.all([MeshoptDecoder.ready,MeshoptEncoder.ready])
+await Promise.all([MeshoptDecoder.ready,MeshoptEncoder.ready,MeshoptSimplifier.ready])
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder,'meshopt.encoder':MeshoptEncoder})
 const quiet=new Logger(Logger.Verbosity.ERROR)
 io.setLogger(quiet)
-async function processModel(from,name,width,hero=false){
+async function processModel(from,name,width,hero=false,limit=Infinity){
   const gltf=await io.read(src+from+'.glb'),root=gltf.getRoot()
   gltf.setLogger(quiet)
   for(const mesh of root.listMeshes()){
@@ -66,6 +66,9 @@ async function processModel(from,name,width,hero=false){
     for (const ext of mat.listExtensions())ext.dispose()
   }
   await gltf.transform(prune({keepLeaves:true,keepAttributes:true}),dedup())
+  // Dozens of props stand along a street, so heavy source models are thinned out.
+  const triangles=root.listMeshes().reduce((n,m)=>n+m.listPrimitives().reduce((s,p)=>s+p.getIndices().getCount()/3,0),0)
+  if(triangles>limit)await gltf.transform(weld(),simplify({simplifier:MeshoptSimplifier,ratio:limit/triangles,error:.02}))
   for(const tex of root.listTextures()){
     const max=hero&&root.listMaterials().some(m=>m.getNormalTexture()===tex)?512:width
     const data=await decode(tex).resize({width:max,height:max,fit:'inside',withoutEnlargement:true}).webp({quality:hero?88:80,effort:5}).toBuffer()
@@ -106,7 +109,7 @@ if(wants('people')){
 if(wants('props')){
  const props={'motor-scooter':'scooter','sport-motorcycle':'moto','city-bicycle':'cycle','delivery-scooter':'cargo','potted-alley-plants':'pots','potted-red-geranium':'flowers','hiking-backpack':'bag','pottery-stall':'pottery','street-food-stall-cart':'cart','cloth-merchants-stall':'cloth','crate-of-apples':'fruit','tied-burlap-sack':'sack','strangler-fig':'fig','grey-alder':'alder','banana-plant':'palm'}
  for(const [id,name] of Object.entries(props)){
-   await processModel('props/'+id,name,['bag','fig','scooter','moto','pots','cart','cycle'].includes(name)?512:256)
+   await processModel('props/'+id,name,['bag','fig','scooter','moto','pots','cart','cycle'].includes(name)?512:256,false,{fig:5500,alder:2000,palm:2200}[name]??3600)
  }
  fs.writeFileSync('assets/props.json',JSON.stringify(props,null,2))
 }

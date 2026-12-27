@@ -16,38 +16,31 @@ Earlier discussion: T3 thread `e248c648-3fae-4fcd-ada2-fb92fea92d9d`.
 
 Design targets proposed to the user, not yet measured: 30 FPS on a budget Android phone, 60 FPS midrange.
 
-## State: the realistic build DOES NOT COMPILE
+## State: the realistic build works
 
-`npm run build` fails: `No matching export in "src/surfaces.js" for import "surfaces"`.
-The rewrite stopped halfway. `src/world.js` is still the old blocky scene; the modules around it are new.
-`npm test` passes, but it only covers data, routing and movement, not rendering.
-`dist/Galli-Run.html` is the OLD rejected build. Don't show it as progress.
+`npm run build` writes `dist/Galli-Run.html`, one offline file. `npm test` covers data, routing and movement, not rendering.
 
-New and not connected yet:
+- `src/world.js`: scene, camera (follow, street, rooftop) with wall collision, landmark extras merged into the data.
+- `src/people.js`: rigged hero with an authored run cycle, and the crowd on the lane graph. `src/props.js`: stalls, bikes, pots, trees. `src/sky.js`: photo sky and hill ridgeline.
+- `src/surfaces.js`, `src/sunlight.js`: city material, shadows, haze. `src/blocks.js`: ordinary buildings, Kasthamandap, levels of detail, cables and flags.
+- `src/landmarks/`: one module per place, wired in `index.js`. Rules for new ones are in `CONTRACT.md`.
+- HUD, map and loading screen: `src/index.html`, `src/style.css`, `src/atlas.js`.
+- Movement is 4.2 m/s (`PACE` in `src/session.js`).
 
-- `src/assets.js`: `loadAssets()` returns `{textures, models}`. `main.js` already passes it as a fourth argument to `createWorld`, which ignores it.
-- `src/surfaces.js`: exports `occlusion(data)`, `vertex`, `fragment`. The shader wants `living, shops, lanes, heritage, materials, density` samplers plus `cutaway` and the sunlight uniforms, instead of the old single `atlas`.
-- `src/spatial.js`: `cityIndex(data)`. `createCity(scene, material, data, index)` in `blocks.js` needs it as its fourth argument.
-- `src/sunlight.js`: `sunlight(renderer, small)`; `refresh(city, people, p, fresh, animate)` now has separate building and people shadow passes. `receiveCityShadows(mat, uniforms)` is for people and props.
+Speed: see `checks/perf.json`, written by `scripts/perf.mjs`.
 
-Still to write in `world.js`: the rigged hero with idle/walk animation (replacing the box `courier`), pedestrians, props, the photo sky, and camera collision.
+## Known limits
 
-Other known points:
-
-- Movement is 8.75 m/s, which is too fast to take in the streets. It was going to be slowed. `scripts/check.mjs` asserts 8.75 and the resulting timings, so update both together.
-- The walk clip has forward root motion on `Bip01_Pelvis.position` (z). Remove it or match it to travel speed.
-- `checks/perf.json` (about 60 FPS on an M4 Mac) is for the old build. Measure again.
-- Street terrain is flat. Hills are only on the horizon.
+- Never run on a real phone. The phone case is a phone-sized window with the processor slowed 4x; the graphics chip is still the Mac's.
+- Landmark proportions, carvings and the sides not seen in the reference photos are approximate.
 - Only 388 of 8,777 building footprints have a mapped height or floor count. The rest are estimates.
+- Street ground is flat. Hills are only on the horizon.
+- Ordinary shopfronts are AI-generated illustrations, not the real shops.
 
 ## Next steps
 
-1. Finish `world.js` until the build compiles, then look at it in a real browser and fix what looks wrong. Do this before starting landmark agents.
-2. Landmarks. The brief for each agent is `src/landmarks/CONTRACT.md`. No landmark modules exist yet. Kasthamandap has a first model in `blocks.js`.
-   - First batch: Taleju Temple (Opus), Akash Bhairav at Indra Chowk (Opus), Maju Dega (Astra medium).
-   - Second batch, once the first looks right in game: Gaddi Baithak (Opus), Shiva Parvati (Astra medium), Annapurna Temple at Asan (Astra medium).
-   - The parent wires each module into `building()` in `blocks.js` and checks it in game against photos.
-3. Give the user a new playable build with screenshots, and measure performance on it.
+1. Try it on a real budget Android phone and an iPhone.
+2. More Kathmandu landmarks, then Lalitpur and Bhaktapur.
 
 | Landmark | OSM id | seed (id % 65521) | centre x, z (m) |
 |---|---|---|---|
@@ -59,13 +52,14 @@ Other known points:
 | Shiva Parvati | 185882281 | 64725 | -247.4, 175.9 |
 | Annapurna Temple | point only, 27.7073663, 85.3122240 | none | about 318, -151 |
 
-Seed 46237 is shared with an unrelated building, so check position as well. Annapurna is only a map point, so its building footprint still has to be identified. Recheck the Taleju position too: it is a large outline, probably the platform or compound.
+Seed 46237 is shared with an unrelated building, so `akash-bhairav.js` checks position as well. Annapurna is only a map point, so its 5 x 5 m footprint is ours, added through `extras`. `durbar-shrines.js` also holds Kal Bhairav, the Taleju Bell and smaller Durbar Square shrines.
 
 ## Working here
 
 - Three.js, bundled by esbuild into one offline HTML file. `npm run build`, `npm test`.
 - Prefix builds, tests and checks with `~/.local/bin/heavy`.
-- `scripts/route-qa.mjs`, `inspect.mjs`, `perf.mjs` drive a headless browser and were written for the old build.
+- Looking at it: `scripts/shot.mjs` (fixed camera), `scripts/tour.mjs` (player's view along the route), `scripts/montage.mjs`, `scripts/perf.mjs`. Set `GALLI_OUT` to build and shoot a private copy.
+- `scripts/route-qa.mjs` was written for the old build and hasn't been run on this one.
 - `data/kathmandu.json` is generated by `scripts/prepare.mjs` from `research/core.json`. Projection: `x=(lon-85.309)*98627.5`, `z=(27.706-lat)*110814.7`.
 - Some big inputs (`rb-*.zip`, `core.json`, `green.json`, `valley.tif`) and the reference photos are on disk but ignored by git, so a new worktree won't have them.
 
@@ -73,6 +67,6 @@ Seed 46237 is shared with an unrelated building, so check position as well. Anna
 
 - OpenStreetMap needs visible credit.
 - Avatars: Microsoft Rocketbox, MIT, licence in `assets/LICENSE-ROCKETBOX.md`.
-- Props: tevy.dev, fetch script only accepts items listed as CC0-1.0. They are not mentioned in `assets/CREDITS.md` yet.
-- `assets/CREDITS.md` ends with text copied from the Rocketbox package that refers to a `LICENSE` file this project doesn't have.
+- Props, fonts and textures are listed in `assets/CREDITS.md`.
+- The source of `sky.hdr` isn't recorded. Confirm it or replace it before publishing.
 - Façade textures are original AI-generated images, prompts in `assets/PROMPTS.md`. They are illustrative, not the real shopfronts.
