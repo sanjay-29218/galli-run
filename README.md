@@ -35,3 +35,7 @@ Then open `dist/Galli-Run.html` in a browser. `npm test` runs the quick checks.
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. People, props, textures, sounds, terrain and voices are listed with their licences in [assets/CREDITS.md](assets/CREDITS.md).
 
 [HANDOFF.md](HANDOFF.md) and [ENGINE.md](ENGINE.md) explain how the code works.
+
+## Licence
+
+The code is under the [MIT License](LICENSE). Map data, terrain, building heights, models, sounds, fonts and voices from other sources keep their own licences, listed in [assets/CREDITS.md](assets/CREDITS.md).
