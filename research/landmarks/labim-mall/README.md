@@ -1,0 +1,1 @@
+[Image Ark project photographs](https://image-ark.com/labim-mall/), 0–7 in order: exterior brass disc wall, two ground floor signs, floor directories 1 and 2, first-floor wayfinding, floor plan detail and wall art. Reference only. Footprint and five levels from OSM 134726867.

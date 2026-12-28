@@ -11,6 +11,7 @@ import { places } from './places/index.js'
 import { extras,sites } from './landmarks/index.js'
 import {label as vehicleLabel,typeOf} from './vehicles.js'
 import {metres} from './atlas-places.js'
+import {flying,flyMode} from './fly.js'
 import {studio} from './atlas-photo.js'
 import {mouseLook} from './mouse-look.js'
 import {preferences} from './atlas-settings.js'
@@ -24,6 +25,7 @@ import { atlas } from './atlas.js'
 import { presets,timeLabel } from './weather.js'
 import {loadAssets,breathe} from './assets.js'
 import {WebGLRenderer} from 'three'
+import {NET_SERVER} from './net/config.js'
 import {startTextureUploads} from './open-gpu.js'
 async function boot(opening){
 const $=id=>document.getElementById(id)
@@ -69,7 +71,7 @@ performance.mark('open:session')
 await breathe()
 const overlay=$('overlay'),stage=$('stage'),canvas=$('world'),guide=$('guide')
 const map=atlas(overlay,$('mini'),data,index,session,{invalidate:()=>needsDraw=true,notify,travel})
-let mouse,welcoming=opening.welcome,travelling=false,tapTimer,tapAt
+let mouse,friends,fly,welcoming=opening.welcome,travelling=false,tapTimer,tapAt
 const flightEye=[-333,16,268],reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
 function travel(stop,heading,name){
   if(travelling)return
@@ -180,6 +182,7 @@ $('welcome').onclose=()=>{if(welcoming)$('play').click()}
 $('play').onclick=()=>{
   welcoming=false;$('welcome').close();stage.classList.remove('welcoming');tasks.firstTime()
   world?.inspect(null);world?.happened();overlay.focus();lastFrame=0;needsDraw=true;mouse?.capture()
+  if(location.hash==='#fly')fly?.start()
 }
 $('jumpBtn').onclick=()=>{if(!fight?.incapacitated()&&session.jump()){hint=false;showHint();needsDraw=true}}
 function view(){
@@ -475,12 +478,16 @@ window.addEventListener('keydown',e=>{
 },true)
 const dirs={KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1],KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]}
 window.addEventListener('keydown',e=>{
-  if(welcoming||travelling||fight?.down||e.ctrlKey||e.metaKey||e.altKey)return
+  if(welcoming||travelling||friends?.open||fight?.down||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.code==='KeyO'&&world){
     if(!e.repeat)photo.active?photo.close():photo.open()
     e.preventDefault();return
   }
   if(guide.open||photo?.active)return
+  if(e.code==='Enter'&&!topView&&friends?.online&&!(e.target instanceof HTMLButtonElement)){
+    if(!e.repeat)friends.chat()
+    e.preventDefault();return
+  }
   if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible')&&e.target.id!=='action')return
   if(topView&&world&&dirs[e.code]){
     const [x,y]=dirs[e.code];map.pan(-x*48,-y*48);e.preventDefault();return
@@ -495,7 +502,7 @@ window.addEventListener('keydown',e=>{
   }
   if(fight?.incapacitated()&&['KeyE','KeyF','KeyT','Space'].includes(e.code))return
   if(e.code==='Space'&&session.state().ride){sliding=true;e.preventDefault();return}
-  const action={KeyE:()=>session.state().ride?getOff():getOn(),KeyF:()=>{if(!topView)jobs.begin()},KeyH:honk,KeyG:tuneRadio,KeyN:setMute,KeyP:perf,KeyM:()=>setMap(!topView),KeyV:()=>mouse?.toggle(),KeyC:view,KeyR:restart,KeyT:run,Space:()=>{if(!topView&&session.jump()){hint=false;showHint();needsDraw=true}},Escape:()=>{if(topView&&map.panel){map.close();overlay.focus()}else if(topView&&world)setMap(false);else openGuide();needsDraw=true}}[e.code]
+  const action={KeyE:()=>session.state().ride?getOff():getOn(),KeyF:()=>{if(!topView)jobs.begin()},KeyH:honk,KeyG:tuneRadio,KeyN:setMute,KeyP:perf,KeyX:()=>{if(!fight?.incapacitated())fly?.start()},KeyM:()=>setMap(!topView),KeyV:()=>mouse?.toggle(),KeyC:view,KeyR:restart,KeyT:run,Space:()=>{if(!topView&&session.jump()){hint=false;showHint();needsDraw=true}},Escape:()=>{if(topView&&map.panel){map.close();overlay.focus()}else if(topView&&world)setMap(false);else openGuide();needsDraw=true}}[e.code]
   if(action){action();e.preventDefault()}
 })
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.key==='Shift')sprinting=false;if(e.code==='Space')sliding=false;needsDraw=true})
@@ -635,25 +642,42 @@ const photo=world&&studio({world,session,index,prefs,weather:()=>weatherMode,pla
 if(world&&fight){
   mouse=mouseLook({overlay,stage,world,fight,keys,notify,pause:openGuide,riding:()=>!!session.state().ride,
     // The title, the map, menus and photos need the cursor.
-    busy:()=>welcoming||topView||guide.open||!!photo?.active||!!document.querySelector('#skyControls:popover-open'),
+    busy:()=>welcoming||topView||guide.open||friends?.open||fly?.active||!!photo?.active||!!document.querySelector('#skyControls:popover-open'),
     changed(){needsDraw=true},enabled:()=>$('mouseLook').checked,speed:()=>+$('mouseSpeed').value/100})
   guide.addEventListener('close',()=>mouse.capture())
   $('mouseLook').addEventListener('change',mouse.chosen);mouse.chosen()
 }
 $('photoBtn').disabled=!world
 $('photoBtn').onclick=()=>photo?.open()
+if(world&&flying){
+  fly=flyMode({stage,world,index,bounds:data.bounds,session,weather:selectWeather,stats:()=>world.stats(),
+    opened(){if(guide.open)guide.close();if(topView)setMap(false);release();mouse?.free()},
+    closed(){lastFrame=0;lastPaint=0;needsDraw=true;overlay.focus();mouse?.capture()},
+    walk(at,heading){session.visit(at,heading);world.recenter(heading)}})
+  $('flyBtn').hidden=false;$('flyBtn').onclick=()=>fly.start()
+}
 const coarse=matchMedia('(pointer:coarse)').matches
 let lastDraw=0,idle=false,lastFrame=0,lastPaint=0,wasMoving=false
 function frame(now,skipDraw=false){
   const delta=lastFrame?Math.max(0,(now-lastFrame)/1000):step
   lastFrame=now
-  const quiet=document.hidden||guide.open
+  const quiet=document.hidden||guide.open||!!friends?.open
   const covered=topView&&!!world&&!welcoming&&!photo?.active
-  const silent=quiet||covered||!!photo?.active
+  if(friends?.active){
+    const state=session.state()
+    friends.tick(state,quiet||covered||welcoming||!!photo?.active)
+    if(!document.hidden&&friends.online){
+      if(quiet&&!topView&&!welcoming&&!skipDraw&&now-lastPaint>=32){
+        world?.draw(state,0);map.draw(state,world);lastPaint=now
+      }else if(covered&&now-(last.friendMap??0)>80){last.friendMap=now;needsDraw=true}
+    }
+  }
+  const silent=quiet||covered||!!photo?.active||!!fly?.active
   if(silent!==last.quiet){audio.pause(silent);last.quiet=silent}
-  if(quiet||covered&&!needsDraw){lastPaint=0;lastDraw=now;return}
+  if(quiet||covered&&!needsDraw){if(!friends?.online)lastPaint=0;lastDraw=now;return}
   const dt=Math.min(delta,.18)
   if(photo?.active){photo.draw(dt);return}
+  if(fly?.active){fly.tick(dt);return}
   if(welcoming&&world){
     audio.update({dt:0,menu:true})
     const t=reduceMotion?0:(now-startTime)/1000*.11
@@ -718,6 +742,17 @@ performance.mark('open:drawn')
 if(!opening.context)setTimeout(()=>opening.requested?audio.start():audio.open(),250)
 const fastQa=!opening.welcome&&location.hash==='#qa'
 const hydrated=world?.hydrate?.(fastQa)??Promise.resolve()
+if(NET_SERVER){
+  const open=async()=>{
+    const {friendsMenu}=await import('./net/ui.js')
+    friends??=friendsMenu({server:NET_SERVER,world,map,notify,weather:()=>weatherMode,selectWeather,
+      pause(){release();mouse?.free();pointers.clear();clearTimeout(tapTimer);tapAt=null},
+      resume(){needsDraw=true;lastPaint=0;mouse?.capture()}})
+    friends.show()
+  }
+  for(const id of ['playFriends','pauseFriends']){$(id).hidden=false;$(id).onclick=open}
+  if(location.hash.startsWith('#room='))open()
+}
 hydrated.then(()=>{if(world)map.warm();if(welcoming)requestAnimationFrame(prefs.portraits)})
 const ready=performance.now()
 requestAnimationFrame(tick)
@@ -726,6 +761,7 @@ if(fastQa){
   if(world)world.draw(session.state(),step)
 }
 if(location.hash==='#qa')window.__probe={
+  fly:()=>fly,friends:()=>friends,fighter:()=>world?.combat.hero,
   walkers:()=>world.people(),clearAt:(x,z,r)=>!index.inside(x,z,r)&&!index.wet(x,z),
   manualFrames:on=>{manualFrames=on;lastFrame=lastDraw=performance.now()},
   combat:fight?.inspect,opponent:(d=1.08)=>!!fight.spawn(session.state().pos,session.state().heading,d),

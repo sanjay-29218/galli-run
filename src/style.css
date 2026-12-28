@@ -621,3 +621,50 @@ header{justify-content:flex-end}
 .unconscious #curtain{pointer-events:auto;transition:opacity .66s}
 .blackout #curtain{opacity:1;display:grid;place-items:center}
 .blackout #curtain:after{content:'Knocked out';color:var(--lokta);font:400 36px var(--sign)}
+
+/* Private rooms */
+#playFriends,#pauseFriends,#friends button{min-height:44px;padding:6px 12px;border-radius:4px;background:var(--lac);color:var(--chuna);font-size:15px}
+#playFriends{box-shadow:var(--plate);margin:12px 0 0 4px;width:188px}
+#pauseFriends{width:100%;margin-bottom:10px;background:var(--leaf)}
+#friends h2{font:400 clamp(25px,6.2vw,38px)/1.25 var(--sign);text-shadow:none}
+#friends #friendsBack{float:right;position:sticky;top:0;z-index:1;margin:-13px -9px 0 0}
+#friends :is(#connectRoom,#enterRoom,#wave){background:var(--sindoor-deep);width:100%;min-height:48px}
+#friends input{display:block;margin:6px 0 14px;font:600 16px DM,sans-serif;width:100%;padding:10px;color:var(--lac);background:var(--chuna);border:1px solid var(--brass);border-radius:4px;user-select:text}
+#friends label,#netStatus{font-weight:700}
+#friends #leaveRoom{width:100%;margin-top:10px;background:transparent;color:var(--lac);border:1px solid #17110e77}
+#friends #copyRoom{background:var(--leaf);width:100%}
+#friendsHere{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;padding:0}
+#friendsHere li::before{content:"";display:inline-block;border-radius:50%;background:var(--leaf);width:9px;height:9px;margin-inline-end:6px}
+#headcount{float:right;color:var(--leaf)}
+#quickChat div{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
+#quickChat div button{flex-direction:column;gap:1px;font-size:12px;padding:7px 3px;touch-action:pan-y}
+#quickChat [lang]{font:400 18px/1.4 var(--sign);color:var(--haldi)}
+#chatBtn{position:absolute;top:36px;left:calc(100% + 10px);font-size:13px;padding:0 10px;min-height:44px}
+.friendTag{position:absolute;top:0;left:0;color:white;pointer-events:none;white-space:nowrap;font:800 14px/1.4 DM,sans-serif;background:#103b38eb;box-shadow:0 1px 4px #0007;border-radius:6px;padding:3px 10px}
+.friendTag:before{content:"";display:inline-block;width:8px;height:8px;background:#49ebbc;border-radius:50%;margin-inline-end:6px}
+.atlas .friendTag,.shooting .friendTag{display:none}
+#stage:has(.friendChat:not([hidden])) #streetMoment{opacity:0!important}
+@media(max-width:470px){
+ #playFriends{display:flex;width:220px;margin-left:0}
+ #quickChat div{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-height:510px){
+ #playFriends{width:auto;margin:0;font-size:13px}
+ #welcome:has(#playFriends:not([hidden])) #play{width:120px}
+}
+
+/* Test flight */
+.flying>:not(#world,#fly,#flyPad){visibility:hidden!important}
+#flyPad{position:absolute;inset:0;z-index:40;cursor:crosshair;touch-action:none}
+#fly{position:absolute;z-index:41;top:14px;left:14px;width:270px;max-height:calc(100% - 28px);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:6px;background:#17110ee6;color:var(--chuna);font:600 13px/1.4 DM,sans-serif}
+#fly header,#fly>div{display:flex;gap:6px}
+#fly header{position:static;justify-content:space-between;align-items:center;font-size:16px}
+#fly p{margin:0;min-height:55px;font-variant-numeric:tabular-nums;user-select:text}
+#fly small{font-weight:500;opacity:.8}
+#fly button{min-height:34px;padding:4px 9px;border-radius:4px;background:#ffffff1f;color:inherit;font:inherit;justify-content:center}
+#fly>div button{flex:1}
+#fly button:hover,#fly [aria-current],#fly [aria-pressed=true]{background:var(--haldi);color:var(--lac)}
+#fly kbd{font:inherit;opacity:.65;margin-inline:3px}
+#flyFind{font:inherit;padding:8px;border-radius:4px;border:0;background:var(--chuna);color:var(--lac);user-select:text}
+#flyList{list-style:none;margin:0;padding:0;overflow:auto;min-height:90px;flex:1}
+#flyList button{width:100%;justify-content:start;text-align:start;margin-bottom:3px;min-height:30px}

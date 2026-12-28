@@ -93,7 +93,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
   const simCamera={position:new T.Vector3()}
   const guides=new T.Group();guides.matrixAutoUpdate=guides.matrixWorldAutoUpdate=false;scene.add(guides)
   const route=trail(guides,data.nodes,index)
-  let paint,planes=[],jobs=null
+  let paint,planes=[],jobs=null,friends
   // Tier 2 actors arrive in small slices right after frame 1.
   const crowdList=[]
   let furnish=null,green=null,forest=null,crowd=null,silhouettes=null,traffic=null,air=null,animals=null,signs=null,famous=null,markers=null,rain=null
@@ -440,6 +440,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     hero.show?.(!aboard)
     if(!aboard){
       hero(p,Math.max(state.y,index.level(...p)),heading,speed,dt,sprung(ride),yaw,index.level,state.airborne,ride?null:combat.hero,combat.shoulder)
+      friends?.gesture(runner.root)
       runner.root.updateMatrixWorld()
     }
     traffic?.player(!photo?.hide&&ride?.type==='car'?{...sprung(ride),colour:paint}:null)
@@ -448,7 +449,8 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       trafficPlayer.kind=ride?ride.kind:'walk';trafficPlayer.pos=p;trafficPlayer.heading=heading;trafficPlayer.speed=speed;trafficPlayer.back=!!ride&&ride.v<-.02
       who=trafficPlayer
     }
-    traffic?.update(focus,yaw,dt,who)
+    friends?.draw(focus)
+    traffic?.update(focus,yaw,dt,who,friends?.cars)
     air?.fly(!photo?.hide&&ride?.type==='air'?ride:null,dt)
     planes=air?.traffic(dt,focus,elapsed,camera)??[]
     const {hour}=lighting.clock()
@@ -466,7 +468,8 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     }
     const refreshLights=moved||hadLoad&&!load
     pools.update(buildings,focus,refreshLights,uniforms.night.value)
-    beams.follow(traffic?.inspect()??[],focus,photo?.hide?null:ride,state.y,ride?.type==='car'?spec(ride.kind).length*.5:.82,uniforms.night.value)
+    const lamps=traffic?.inspect()??[]
+    beams.follow(friends?.lights.length?lamps.concat(friends.lights):lamps,focus,photo?.hide?null:ride,state.y,ride?.type==='car'?spec(ride.kind).length*.5:.82,uniforms.night.value)
     post.mark()
     shadow.refresh(buildings,people,focus,refreshLights,true,silhouettes,quality)
     post.mark('shadows')
@@ -480,6 +483,11 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
   }
   return {
     scene,draw,resize,project,unproject,combat,crowd:crowdApi,cars:()=>traffic?.inspect()??[],hydrate,hasHero,ensureHero,
+    setFriends(view){
+      friends=view
+      view?.attach({people,models,lit,camera,level:index.level,project,plane:kind=>air?.model(kind),
+        warm:root=>warmSubtree(renderer,scene,camera,root,g=>shadow.warm(null,g),new Set(warmup.known))})
+    },
     quality(level){quality=level;post.resize(level)},
     setTihar(on){
       if(on)festival??=tihar(scene,data,index,uniforms,small)
@@ -535,6 +543,11 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     reset(){first=true;yaw=base=-1.07;orbit=pitch=0;zoom=1;mode=0;load=true;resize(width,height,ratio)},
     // Free camera for checks: fixed eye and target in metres.
     inspect(eye,at){hold=eye?{eye,at}:null;first=true;load=true},
+    // The same camera in motion. Only taking off and landing start the view afresh.
+    fly(eye,at,turned){
+      if(!eye||!hold?.eye){hold=eye?{eye,at}:null;first=load=true;return}
+      hold.eye=eye;hold.at=at;if(turned)load=true
+    },
     get yaw(){return yaw},get mode(){return mode},
     get pending(){return true},
     stats:()=>({...city.stats(),calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,programs:renderer.info.programs.length,scale:ratio})

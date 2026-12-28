@@ -15,4 +15,27 @@ I used the [Nepal Tourism Board's Cultural Treasures of Nepal](https://trade.ntb
 - [West gate](https://commons.wikimedia.org/wiki/File:Western_entrance_of_Pasupatinath_Temple,_Front_Gate-IMG_3466.jpg) for the cream portal, painted panels and shallow gilded canopy.
 - [Courtyard and Nandi](https://1.bp.blogspot.com/-nZOrXrsAVho/WiXc9XunVmI/AAAAAAAA1TM/ADlwKzsnJwUcmCcPx4jS_aHru6knjjfbQCLcBGAs/s1600/Nepal.jpg) for the folded legs, tail, roof overhangs and gilded seams.
 
-The terrace and hillside elevations, stair pitches, shrine mouldings, platform spacing, and the grouped rest houses are approximations. The portal uses decorative sun and trident panels in place of the paintings. The low rail keeps the inner court view-only. Cremation platforms are empty.
+## Second study
+
+The gate and stall inscriptions for both sites use short text runs drawn at 23 px with Devanagari Sangam MN at authoring time. The module stores the painted strokes as rectangles and ships no font or texture.
+
+The stepped east bank in photographs 04 and 08 rises in two stages behind the water steps. Photograph 05 shows the slim square shikharas with flared caps and the gap behind them. Photographs 00, 01 and 03 show the black roofs, staining and arcades of the west side. Photograph 09 shows the red stripe on the white bridge parapet. Photograph 06 informed the red and white tower at Gorakhnath (way 112664329). That shrine sits within footway 80913709, reached via ways 32911668 and 80913706.
+
+The terrace heights, stair pitches, shrine mouldings, wood platforms and grouped rest houses are approximations. The west portal uses stylised painted panels with gilded relief and a trident. The low rail leaves the court view-only. The wood stacks are unoccupied and the smoke is static. All photographs below are local study copies, never game assets.
+
+- [Study 00](https://commons.wikimedia.org/wiki/File:Aryaghat,_Bagmati_river_and_Pashupatinath_temple_-_panoramio.jpg)
+- [Study 01](https://commons.wikimedia.org/wiki/File:Pashupatinath.Overview.jpg)
+- [Study 02](https://commons.wikimedia.org/wiki/File:Western_entrance_of_Pasupatinath_Temple,_Front_Gate-IMG_3466.jpg)
+- [Study 03](https://commons.wikimedia.org/wiki/File:Pashupatinath_Temple-2020.jpg)
+- [Study 04](https://commons.wikimedia.org/wiki/File:Shivalaya_Pashupatinath_Kathmandu_Nepal_Rajesh_Dhungana_%285%29.jpg)
+- [Study 05](https://commons.wikimedia.org/wiki/File:The_Pashupatinath_Temple_27.jpg)
+- [Study 06](https://commons.wikimedia.org/wiki/File:Gorakhnath_or_Goraksanath_Temple_Mrigasthali_Pasupati_Kathmandu_Nepal_Rajesh_Dhungana_%284%29.jpg)
+- [Study 07](https://commons.wikimedia.org/wiki/File:Pashupatinath_temple_at_night_time.jpg)
+- [Study 08](https://commons.wikimedia.org/wiki/File:Shivalaya_Pashupatinath_Kathmandu_Nepal_Rajesh_Dhungana_%2818%29.jpg)
+- [Study 09](https://commons.wikimedia.org/wiki/File:Pashupatinath_%2817804565536%29.jpg)
+
+## West entrance and walking survey
+
+Study 02 shows a nearly level entry with darker carved wood framing pale painted walls, small figures over the niches and a raised central gable. Study 00 shows the much longer stairway down to Arya Ghat. In game, the paved approach rises 3.81 m in 34 m and levels out before three 176 mm risers. The court is 4.40 m above the street and 15 risers above the 1.76 m river terrace. The square tapers down to street height on the side paths, before the neighbouring buildings. The north bay ends at a brass rail so that the offset view of Nandi is accessible from way 185567049.
+
+An idle pedestrian was sampled at local (40.88, 48.20), outside the ghat mesh at the foot of the bridge. Idle walkers use a wider offset than moving pedestrians. Their shared obstacle test ignores water. The site now supplies the exposed channel and wet treads as solid strips with cutouts along both bridge rails. This limits the player to the upper five steps of the main ghats too.

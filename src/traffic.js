@@ -370,7 +370,7 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
     add(car)
   }
   const playerObj=shape('scooter',0,0,0,0)
-  function frame(p,yaw,dt,who){
+  function frame(p,yaw,dt,who,friends){
     const first=!origin||Math.hypot(p[0]-origin[0],p[1]-origin[1])>160
     if(!origin||Math.hypot(p[0]-origin[0],p[1]-origin[1])>48)refresh(p)
     let player=null
@@ -440,7 +440,8 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
       signals.update(clock,who?.kind==='walk'?null:player,events)
       for(const car of cars)if(!car.parked)move(car,dt/n,player,who,p,yaw)
     }
-    render?.update(cars,p)
+    // Friends' cars are only drawn: traffic neither sees nor steers them.
+    render?.update(friends?.length?cars.concat(friends):cars,p)
     post?.(p)
   }
   const probe={},other={},neighbours=[]

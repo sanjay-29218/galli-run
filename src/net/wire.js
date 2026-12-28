@@ -1,0 +1,54 @@
+// v1. Use action and vehicle names in the game, null on foot. All game
+// angles are radians. Only the wire uses turns and signed whole degrees.
+import {margin} from '../survey.js'
+import {presets} from '../weather.js'
+
+export const VERSION=1, MOVE_BYTES=22, MAX_BYTES=256, CAPACITY=8
+export const ACTIONS=['idle','walk','run','jump','fall','wave','punch','kick','block','down',
+  'right','dodge','hit','stagger','tumble'] // append only; 15–255 reserved
+export const RIDES=[null,'cycle','scooter','cargo','moto','taxi','hatch','jeep','micro','bus',
+  'private','tempo','tipper','pickup','van','police','heli','plane']
+export const LOOKS=['hero','heroHood','heroDenim']
+export const ALPHABET='abcdefghijkmnpqrstuvwxyz23456789'
+export const validRoom=s=>typeof s==='string'&&/^[a-km-np-z2-9]{10}$/.test(s)
+// Count Unicode code points. Keep combining marks on their base letters
+// so names in Devanagari and other scripts can include vowel signs.
+export const validName=s=>typeof s==='string'&&s.trim().length>0&&[...s].length<=16&&/^(?:\p{L}\p{M}*|[\p{Nd} ._-])+$/u.test(s)
+export const validLook=v=>LOOKS.includes(v)||(Number.isInteger(v)&&v>=0&&v<LOOKS.length)
+export const validSay=n=>Number.isInteger(n)&&n>=0&&n<12
+export const validSky=({hour,weather})=>Number.isFinite(hour)&&hour>=0&&hour<24&&typeof weather==='string'&&Object.hasOwn(presets,weather)
+
+const tau=2*Math.PI,degree=Math.PI/180
+// data/valley.bin header, including the eastern extension. No map download.
+const survey={bounds:[-3649,-4876,13216,6206],wing:[6805,1219,5430]}
+const inMap=(x,z,y)=>margin(survey,x,z)>=0&&y>=-500&&y<=1200
+
+export function encode({x,z,y,heading,speed=0,pitch=0,roll=0,action='idle',ride=null},seq=0){
+  const a=ACTIONS.indexOf(action),r=RIDES.indexOf(ride)
+  if(a<0||r<0||![x,z,y,heading,speed,pitch,roll].every(Number.isFinite)||!inMap(x,z,y)||
+    Math.abs(speed)>327.67||Math.abs(pitch)>127*degree||Math.abs(roll)>127*degree)return null
+  const v=new DataView(new ArrayBuffer(MOVE_BYTES))
+  v.setUint16(0,seq,true)
+  v.setInt32(2,Math.round(x*100),true)
+  v.setInt32(6,Math.round(z*100),true)
+  v.setInt32(10,Math.round(y*100),true)
+  v.setUint16(14,Math.round(heading/tau*65536),true)
+  v.setInt16(16,Math.round(speed*100),true)
+  v.setInt8(18,Math.round(pitch/degree))
+  v.setInt8(19,Math.round(roll/degree))
+  v.setUint8(20,a)
+  v.setUint8(21,r)
+  return v.buffer
+}
+
+export function decode(buffer,withId=false){
+  const offset=withId?1:0
+  if(!(buffer instanceof ArrayBuffer)||buffer.byteLength!==MOVE_BYTES+offset)return null
+  const v=new DataView(buffer,offset)
+  const x=v.getInt32(2,true)/100,z=v.getInt32(6,true)/100,y=v.getInt32(10,true)/100
+  const action=ACTIONS[v.getUint8(20)],ride=RIDES[v.getUint8(21)]
+  if(!action||ride===undefined||!inMap(x,z,y))return null
+  return {id:withId?new Uint8Array(buffer)[0]:undefined,seq:v.getUint16(0,true),x,z,y,
+    heading:v.getUint16(14,true)*tau/65536,speed:v.getInt16(16,true)/100,
+    pitch:v.getInt8(18)*degree,roll:v.getInt8(19)*degree,action,ride}
+}

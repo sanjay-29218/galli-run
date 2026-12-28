@@ -81,6 +81,7 @@
 <div id="stamps" aria-label="Collected stamps"><span lang="ne">१</span><span lang="ne">२</span><span lang="ne">३</span></div>
 <div id="streetMoment" aria-hidden="true"><i lang="ne"></i><b></b></div>
 <div id="minigroup">
+ <button id="chatBtn" class="tool" title="Quick chat (Enter)" hidden><svg viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 9h8m-8 4h5"/></svg>Chat</button>
  <button class="tool" id="rotateMap" title="Rotate minimap" aria-label="Rotate minimap" aria-pressed="false"><svg><use href="#arrow"/></svg></button>
  <button id="minibtn" aria-label="Open route map" title="Map (M)"><canvas id="mini"></canvas></button>
  <div id="vital" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><svg viewBox="0 0 18 18"><path d="M6 1h6v5h5v6h-5v5H6v-5H1V6h5Z"/></svg><i><b id="vitalFill"></b></i><span id="hp">100</span></div>
@@ -171,6 +172,7 @@
    <span id="outfit" aria-live="polite"></span>
   </div>
   <button id="play" autofocus><svg><use href="#go"/></svg>Play</button>
+  <button id="playFriends" hidden>Play with friends</button>
   <details id="options"><summary>Settings</summary>
     <label>Quality<select id="quality"><option value="auto">Adaptive</option><option value="high">High</option><option value="low">Low</option></select></label>
     <label>Sound<input id="soundOn" type="checkbox" checked></label>
@@ -213,8 +215,10 @@
  <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
  <small>GALLI RUN &nbsp;·&nbsp; <span lang="ne">काठमाडौँ</span></small>
  <h2 id="pauseTitle">Paused <span id="pauseMoney"></span></h2>
+ <button id="pauseFriends" hidden>Play with friends</button>
  <div id="pauseTools">
   <button id="photoBtn"><svg><use href="#cam"/></svg>Photo mode</button>
+  <button id="flyBtn" hidden><svg><use href="#view"/></svg>Test flight (X)</button>
   <button id="controlsBtn" aria-expanded="false" aria-controls="controls"><svg><use href="#help"/></svg>Controls</button>
  </div>
  <div id="pauseSettings"></div>

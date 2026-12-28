@@ -115,7 +115,7 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel})
   let width,height,mw,mh,d,scale,minimum,mid,targets=[],rotates=false,selected=null
   let miniMs=0,draws=0,miniMax=0,miniOver=0,zone,streetAt,small=false
   const announce=announcer()
-  let jobs,groups=[],badges=[],origin
+  let jobs,groups=[],badges=[],origin,friends
   function setJobs(value){
     jobs=value;groups=jobGroups(value.list());badges=groups.flatMap(([,list])=>list)
   }
@@ -171,6 +171,7 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel})
     close();selected=p
     if(focus){mid=p.at.slice();scale=Math.max(scale,.55)}
     $('placeName').textContent=p.name;$('placeNe').textContent=p.ne
+    $('travel').textContent=p.friend?'Go to friend':'Go there'
     $('placeNe').lang=p.job?'en':'ne'
     if(p.job)$('placeFact').textContent=[p.detail,p.fact,p.record].filter(Boolean).join(' · ')
     else if(p.fact)$('placeFact').textContent=p.fact
@@ -403,6 +404,8 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel})
     labels(s)
     if(s.waypoint){const pt=mapPt(s.waypoint);dot(c,...pt,10,ink);dot(c,...pt,8,gold);dot(c,...pt,5,red)}
     mark(c,...mapPt(s.pos),10,s.heading)
+    friends?.markers(c,mapPt,width,height,targets)
+    if(selected?.friend&&!friends?.has(selected))close()
     c.textBaseline='alphabetic'
     const lift=width<520?48:0
     if(height>510)compass(54,height-107-lift,small?17:22)
@@ -466,6 +469,7 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel})
     m.beginPath();m.moveTo(0,0);m.arc(0,0,34,-Math.PI/2-.5,-Math.PI/2+.5);m.closePath()
     m.fillStyle='#10467a30';m.fill();m.restore()
     mark(m,cx,cy,7,s.heading+a)
+    friends?.markers(m,project,mw,mh)
     const [x,y]=project(s.waypoint??data.nodes[s.goal])
     const dx=x-cx,dy=y-cy,reach=Math.min(1,1/Math.hypot(dx/(cx-9),dy/(cy-9)))
     const gx=cx+dx*reach,gy=cy+dy*reach
@@ -511,6 +515,7 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel})
     tiles.paint(m,mw/2,mh/2,session.state().pos,mw/134,r,r,d,true)
   }
   return {draw,resize,resizeMini,point,mapPt,setJobs,reset,pan,zoom,tap,close,way,location,warm,park,depart,
+    setFriends(view){friends=view;invalidate()},
     get panel(){return !!selected||!$('placeList').hidden},
     stats:()=>({...tiles.stats(),scale,mid,miniMs:miniMs/(draws||1),miniMax,miniOver,draws,targets:targets.map(([x,y,,,p])=>[p.name,x,y])})}
 }

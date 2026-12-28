@@ -2,7 +2,7 @@
 
 An open-world browser game set in the real Kathmandu Valley. Streets and building footprints come from OpenStreetMap, with detailed models of famous places such as Swayambhunath, Boudhanath, Pashupatinath and the Durbar Squares.
 
-Walk, ride, drive or fly, take jobs, and explore the city by day or at night. The whole game builds into one HTML file that works offline.
+Walk, ride, drive or fly, take jobs, and explore the city by day or at night, alone or with up to seven friends through a private link. The whole game builds into one HTML file that works offline.
 
 **Content note:** the game has fighting, blood and Nepali swearing. Blood and voices can be turned off in Settings.
 
@@ -31,6 +31,7 @@ Then open `dist/Galli-Run.html` in a browser. `npm test` runs the quick checks.
 | J / K / L / Q | Punch / kick / block / dodge |
 | H / G | Horn / radio |
 | M / T / O | Map / auto-run / photo mode |
+| X | Test flight (local copy only) |
 
 ## Credits
 

@@ -9,12 +9,12 @@ Open-world browser game set in the real Kathmandu Valley. Moved from
 - Streets, bends, junctions and building footprints stay exactly as OpenStreetMap has them.
 - The whole valley inside and around the Ring Road, all of it on the map, with famous places as detailed models.
 - Good characters, vehicles that are easy to steer, traffic, aircraft, jobs, sound, different light and weather.
-- Runs well on a wide range of devices. Multiplayer may come later, so keep it possible.
+- Runs well on a wide range of devices. Friends can play together through a private link (see "Playing with friends").
 - The GitHub repo is public (asked for on 28 Dec 2026). Every push to `main` also puts the game online at https://sanjay-29218.github.io/galli-run/ (`.github/workflows/pages.yml`), so do not push unless they ask. Keep other people's reference photos out of git.
 
 ## Where things are
 
-`npm run build` writes `dist/Galli-Run.html`, one offline file. `npm test` checks data, routes, movement, walls, riding and the 33 famous places without a browser (about 8 s).
+`npm run build` writes `dist/Galli-Run.html`, one offline file. `npm test` checks data, routes, movement, walls, riding and the hand-built places without a browser (about 8 s).
 
 `ENGINE.md` explains every module, the coordinates, the texture ids, the budgets and the rules for several people working at once. Read it first. `src/places/CONTRACT.md` and `src/landmarks/CONTRACT.md` explain how a famous place is built.
 
@@ -32,6 +32,14 @@ Adults at zero health leave the fight immediately and stay down. Walkers give th
 
 People see a vehicle coming (`dodge` and `reflex` in `src/people.js`). Below about 18 km/h they step aside; faster, many freeze or leap too late and are run over. The horn (H) warns them early enough to get away. Children, monks and everyone else `vulnerable` excludes always escape. Hitting someone costs a car 5 % of its speed and a motorcycle 14 %.
 
+## Playing with friends
+
+Up to eight people share a private `#room=` link: they see each other walk, ride and fight, wave, and pick from 12 fixed messages. No accounts, no free text, nothing stored. `src/net/` is the game side, `server/` the Cloudflare Worker that passes the messages on (`server/README.md` has deployment and the free daily limits). Without the server the game plays as before.
+
+## Test flight
+
+In a local copy (or online with `#fly` at the end of the address) X, or Pause and then "Test flight", frees the camera: a list of places, hours, rain, "From above", "Walk here", and "Copy this spot" for reporting a fault. `src/fly.js`.
+
 ## Tests
 
 | Command | What it does |
@@ -39,6 +47,8 @@ People see a vehicle coming (`dodge` and `reflex` in `src/people.js`). Below abo
 | `node scripts/check.mjs` | Data, walking, riding, places. Must always pass. |
 | `node scripts/drive.mjs [kind…\|extra]` | Drives every vehicle at random through real streets, tight parking, getting out by water, being set down inside a block. No browser. |
 | `node scripts/lanes-check.mjs` | Walks every mapped street near the famous places both ways; nothing may block one. |
+| `node scripts/play-fly.mjs out` | Test flight over every built place; `PICTURES=1` saves a picture of each, `PLACES=0,8` picks some. |
+| `node scripts/net-check.mjs`, `play-friends.mjs out` | Rooms, limits and messages against a local Worker; two players in the page. |
 | `node scripts/passages-check.mjs` | Archways where a lane runs under a building: walk and drive each both ways. |
 | `node scripts/places-check.mjs` | Famous places stream in one step per picture without a gap. |
 | `node scripts/air.mjs`, `flight-check.mjs` | Random flights, take-off, landing, stalls. |

@@ -65,7 +65,9 @@ const feeding=[
   [[-240,190],[-232,195],[-254,203]],
   [[5224,-1671],[5237,-1669],[5269,-1708],[5182,-1729]],
   [[1579,3647],[1577,3659],[1584,3614],[1585,3600]],
-  [pashu(-58,1),pashu(-65,4),pashu(59,23),pashu(30,41)]
+  [pashu(-58,1),pashu(-65,4),pashu(59,23),pashu(30,41)],
+  // Up on the stupa court; the birds take the height of the raised floor.
+  [sway(18,6),sway(-8,-16),sway(21,9)]
 ]
 function individual(kind,x,y,z,yaw,id){
   const seed=hash(id)*30

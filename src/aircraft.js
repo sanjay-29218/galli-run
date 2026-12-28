@@ -708,5 +708,5 @@ export function createAircraft(scene,uniforms,assets,small){
       }
     }
   }
-  return {place,placeAsync,warmTraffic,near,take,park,fly,traffic}
+  return {place,placeAsync,warmTraffic,near,take,park,fly,traffic,model}
 }

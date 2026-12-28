@@ -17,3 +17,19 @@ individual shop uses, entrance details and wall bends are estimates.
 - [Bodnath on Wikimedia Commons](https://upload.wikimedia.org/wikipedia/commons/a/ad/IMG_0361_Kathmandu_Bodnath.jpg) and [Zenpaku's close view](https://assets.st-note.com/production/uploads/images/24601314/picture_pc_258959bcc405a654ce884e17d4cbabee.jpg?fit=bounds&height=2000&quality=85&width=2000) show the eyes, cloth edging, gilded steps and parasol.
 - [Wall and prayer wheels](https://www.thegrandindianroute.com/wp-content/uploads/2025/05/WhatsApp-Image-2025-05-06-at-23.27.10_adb6f194-edited-scaled.jpg) and [saffron lotus decoration](https://media.app.holykailashtours.com/uploads/package/7unesco-thumb.webp).
 - [Ma Ajima shrine](https://cdn.shopify.com/s/files/1/0529/6517/9590/files/media-dfdbd2c5-1747813034.jpg?v=1763545647) shows the gold roof, fringed valance, dark front and white side portals.
+
+## Additional views on Wikimedia Commons
+
+The 2017 views informed the post-reconstruction canopy, stepped copper
+courses, painted eyes and flag lines. The road gate follows the three
+entrance photographs. The dome has 108 small niches. The 108 outer wall
+bays and 238 working drums are an interpretation of the available wall
+lengths. The larger Ajima drum is fixed. The ring retains the mapped
+footprints. Its painted facades and rooftop awnings are representative.
+
+- 1 https://commons.wikimedia.org/wiki/File:IMG_0361_Kathmandu_Bodnath.jpg
+- 6 https://commons.wikimedia.org/wiki/File:Boudhanath_entrance_gate_and_its_premises.jpg
+- 7 https://commons.wikimedia.org/wiki/File:Boudhanath_entrance_gate.jpg
+- 8 https://commons.wikimedia.org/wiki/File:Boudhanath_stupa_entrance_gate.jpg
+- 9 https://commons.wikimedia.org/wiki/File:A_view_of_Boudhanath_Premises_2017_17.jpg
+- 10 https://commons.wikimedia.org/wiki/File:A_view_of_Boudhanath_Premises_2017_22.jpg
