@@ -112,8 +112,11 @@ function setMap(on){
   overlay.setAttribute('aria-label',topView?'Kathmandu Valley map. Drag to pan, scroll to zoom, tap a place or street.':'Move with W A S D or the thumb stick. Move the mouse or drag to look around.')
   clearTimeout(tapTimer);tapAt=null;map.close()
   $('mapBtn').setAttribute('aria-pressed',String(topView));$('mapBtn').disabled=!world&&!lost
-  icon('mapBtn',topView?'view':'map')
-  $('mapBtn').querySelector('span').textContent=topView?'3D':'Map'
+  // Without a 3D city there is nothing to close the map to; after a lost picture the button brings 3D back.
+  icon('mapBtn',!topView?'map':lost?'view':'close');$('mapBtn').hidden=!world&&!lost
+  $('mapBtn').querySelector('span').textContent=!topView?'Map':lost?'3D':'Close'
+  $('mapBtn').title=topView&&world?'Close the map (M or Esc)':'Toggle map (M)'
+  $('mapBtn').setAttribute('aria-label',topView&&world?'Close the map':'Toggle map')
   if(topView)mouse?.free();else mouse?.capture()
   if(topView&&width){release();map.reset();$('toast').hidden=true;$('jobFinish').hidden=true}
   else if(!topView)map.resizeMini()

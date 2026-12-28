@@ -82,7 +82,8 @@ const domReady=document.readyState==='loading'?new Promise(r=>document.addEventL
 const blobCache={}
 function takeTag(name){
   const el=document.getElementById('p-'+name)
-  if(!el)return null
+  // Over the internet a tag can be there with only part of its text; the next one shows it is whole.
+  if(!el||!el.nextSibling&&document.readyState==='loading')return null
   const text=el.textContent
   el.remove()
   return text

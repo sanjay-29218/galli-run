@@ -99,7 +99,8 @@ for(const n of files.sort((a,b)=>a.endsWith('.glb')-b.endsWith('.glb'))){
 }
 const carvingsSrc=read('assets/runtime/carvings.js')
 const carvingsJson=carvingsSrc.slice(carvingsSrc.indexOf('{'))
-tier2.push(lazy('carvings',gzipSync(Buffer.from(carvingsJson),{level:9}).toString('base64')))
+// Tiles are built with these at once, so they must be on the page before the game starts.
+tier1.push(lazy('carvings',gzipSync(Buffer.from(carvingsJson),{level:9}).toString('base64')))
 tier2.push(lazy('foley',readFileSync('assets/runtime/foley.mp3').toString('base64')))
 const sounds=readdirSync('assets/runtime')
 if(sounds.includes('voices.mp3')&&sounds.includes('voices.json')){

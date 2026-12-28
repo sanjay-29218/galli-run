@@ -9,6 +9,7 @@ try{
   await Promise.all([['desktop',false],['phone',true]].map(async([name,phone])=>{
     const errors=[],c=await b.newContext({viewport:phone?{width:390,height:844}:{width:1200,height:750},hasTouch:phone,isMobile:phone}),p=await c.newPage()
     p.on('pageerror',e=>errors.push(e.message))
+    p.on('console',m=>{if(/map mode/.test(m.text()))errors.push(m.text().slice(0,300))})
     p.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url())})
     const t0=Date.now()
     const r=await p.goto(url+'?welcome#qa',{waitUntil:'commit'})
@@ -18,11 +19,11 @@ try{
     await p.evaluate(()=>document.getElementById('play').click())
     await p.waitForFunction(()=>window.__probe&&!document.getElementById('welcome').open,null,{polling:50,timeout:60000})
     await p.waitForTimeout(3000)
-    const at=()=>p.evaluate(()=>({people:window.__probe.people().length,vehicles:window.__probe.cars().length}))
+    const at=()=>p.evaluate(()=>({flat:document.getElementById('mapBtn').disabled,people:window.__probe.people().length,vehicles:window.__probe.cars().length}))
     if(!phone){await p.keyboard.down('w');await p.waitForTimeout(1500);await p.keyboard.up('w')}
     const s=await at();await p.screenshot({path:`${out}/${name}-street.png`})
-    if(errors.length||!s.people)bad++
-    console.log(errors.length||!s.people?'BAD':'ok ',name,'title after',ready,'ms',JSON.stringify(s),[...new Set(errors)].slice(0,4).join(' | '))
+    if(errors.length||(s.flat||!s.people))bad++
+    console.log(errors.length||(s.flat||!s.people)?'BAD':'ok ',name,'title after',ready,'ms',JSON.stringify(s),[...new Set(errors)].slice(0,4).join(' | '))
     await c.close()
   }))
 }finally{await b.close()}

@@ -101,3 +101,7 @@ Browser checks use `GALLI_OUT` to pick the build to test.
 - `sky.hdr` is Poly Haven's Table Mountain 1 (Pure Sky), CC0 (matched by MD5).
 - Some façade textures are AI-generated images, prompts in `assets/PROMPTS.md`.
 - Some big inputs (`rb-*.zip`, `research/osm/`, `valley.tif`) and the reference photos are on disk but ignored by git, so a new worktree won't have them.
+
+## Loading over the internet
+
+Online the one HTML file arrives a piece at a time, and the game starts before the end of it is there. Anything read synchronously (`galliBlobSync`) must be in the first tier of `scripts/build.mjs`, before `galliOpen.start()`. `node scripts/stream-check.mjs` serves a build at four speeds and checks that the 3D city starts; `node scripts/live-check.mjs` plays the public page. Opening the file from disk never shows this kind of fault, so run stream-check before every push.
