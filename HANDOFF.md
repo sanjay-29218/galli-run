@@ -10,7 +10,7 @@ Open-world browser game set in the real Kathmandu Valley. Moved from
 - The whole valley inside and around the Ring Road, all of it on the map, with famous places as detailed models.
 - Good characters, vehicles that are easy to steer, traffic, aircraft, jobs, sound, different light and weather.
 - Runs well on a wide range of devices. Multiplayer may come later, so keep it possible.
-- The GitHub repo is public (asked for on 28 Dec 2026). Do not push or publish unless they ask. Keep other people's reference photos out of git.
+- The GitHub repo is public (asked for on 28 Dec 2026). Every push to `main` also puts the game online at https://sanjay-29218.github.io/galli-run/ (`.github/workflows/pages.yml`), so do not push unless they ask. Keep other people's reference photos out of git.
 
 ## Where things are
 

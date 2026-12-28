@@ -8,7 +8,9 @@ Walk, ride, drive or fly, take jobs, and explore the city by day or at night. Th
 
 ## Play
 
-You need [Node.js](https://nodejs.org).
+**[Play in your browser](https://sanjay-29218.github.io/galli-run/)** (about 25 MB to load, best on a computer).
+
+To build it yourself, you need [Node.js](https://nodejs.org).
 
 ```sh
 npm ci
