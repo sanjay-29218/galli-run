@@ -19,7 +19,7 @@ Read originals in assets/source for visual reference. Each 3×3 sheet arranged l
 - 40 solid color only. 41 ribbed sheet, 42 softly mottled solid, 43 grass.
 For 33–39 alternating mirrored texture wrapping is enabled. Avoid flat toy color, respect diffuse materials. Use a visible 3D architectural element for defining features. No fake buildings to fill gaps or rerouting road centerlines.
 
-Data in data/kathmandu.json includes roads, nodes, buildings. Sample projection for the core area uses x=(lon-85.309)*98627.5 and z=(27.706-lat)*110814.7. Source research/core.json raw OSM if needed. Roads are authoritative. Parent handles changes to badges, camera and UI. Cite the actual reference URLs in short comments or matching research directory note, plus one suggested viewing point [x,z] and target for QA. Do not pack reference photos into the game.
+Data in data/valley.bin (read through src/valley.js) includes roads, nodes, buildings. Sample projection for the core area uses x=(lon-85.309)*98627.5 and z=(27.706-lat)*110814.7. Source research/core.json raw OSM if needed. Roads are authoritative. Parent handles changes to badges, camera and UI. Cite the actual reference URLs in short comments or matching research directory note, plus one suggested viewing point [x,z] and target for QA. Do not pack reference photos into the game.
 
 ## See it in the real game
 
@@ -31,3 +31,18 @@ Your module is already imported by `src/landmarks/index.js`; just replace the st
 `shot.mjs` takes several `out eye at` triples in one run (`--size 1280x800`). Metres: x east, y up, z south. Look at your own screenshots next to the photos and fix what is wrong before finishing. Budget: about 3 look-and-fix rounds. Shared files may change while you work; if the build breaks in a file that isn't yours, wait a minute and retry. Delete game.html when done, keep 2 good screenshots.
 
 Quality bar: realistic, a local would recognise it at once. Correct proportions and roof curves first, then brick/timber/tile/metal texture at believable scale, then carved doors, struts, cornices, finials, bells, banners. No floating parts, no z-fighting (offset overlaid faces by 2 cm or more), no gaps in roofs, no flat single-colour walls. Texture repeats should be about 1.6–2.5 m for brick (37), 2.5 m for tile (39).
+
+## Old-town landmarks in this folder
+
+| Landmark | OSM id | seed (id % 65521) | centre x, z (m) |
+|---|---|---|---|
+| Kasthamandap | 183558418 | 34097 | -317.7, 229.0 |
+| Taleju Temple | 1414600808 | 2418 | -102.7, 121.7 |
+| Akash Bhairav | 136526480 | 46237 | 42.1, -0.4 |
+| Maju Dega | 183562980 | 38659 | -278.8, 192.4 |
+| Gaddi Baithak | 247501389 | 28572 | -221.2, 216.8 |
+| Shiva Parvati | 185882281 | 64725 | -247.4, 175.9 |
+| Annapurna Temple | point only, 27.7073663, 85.3122240 | none | about 318, -151 |
+
+Seed 46237 is shared with an unrelated building, so `akash-bhairav.js` checks position as well. Annapurna is only a map point, so its 5 x 5 m footprint is ours, added through `extras`. `durbar-shrines.js` also holds Kal Bhairav, the Taleju Bell and smaller Durbar Square shrines.
+

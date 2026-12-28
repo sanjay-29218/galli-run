@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import {advance,attack,defend,fighter,hitAdult,nearestTarget,react,strikes,vulnerable} from '../src/fight.js'
+import {health,fallDamage,recovery} from '../src/health.js'
+import {severity,sprung} from '../src/crash.js'
+import {streetFights} from '../src/fight-game.js'
+import {begin,advance as drive} from '../src/vehicles.js'
+import {valley} from './load.mjs'
+import {newSession} from '../src/session.js'
+import {cityIndex} from '../src/spatial.js'
+import {places} from '../src/places/index.js'
+import {createMissions} from '../src/missions.js'
+
+const hp=health()
+assert.equal(hp.hp,100)
+hp.hurt(21);hp.tick(7);assert.equal(hp.hp,79)
+hp.tick(2);assert.equal(hp.hp,87)
+hp.hurt(101);assert.equal(hp.hp,0);assert(!hp.hurt(1))
+assert(!hp.tick(3));assert(hp.tick(.7));assert.equal(hp.hp,100)
+assert.equal(fallDamage(6),0);assert(fallDamage(13)>10)
+assert(recovery([430,90],places).name)
+assert(places.some(p=>p.name===recovery([12000,3300],places).name))
+const h=fighter(),hits=[]
+for(let i=0;i<3;i++)attack(h,'punch')
+for(let i=0;i<129;i++)advance(h,1/60,k=>{assert.equal(h.t,strikes[k].contact);hits.push(k)})
+assert.deepEqual(hits,['left','right','kick'])
+h.guard=true;assert.equal(defend(h,'left'),'block')
+assert.equal(defend(h,'left',false),'hit')
+react(h,'dodge',.43);assert.equal(defend(h,'right'),'miss')
+const adult={kind:'M02',fight:{...fighter(true),hp:59},live:true,at:[0,-1]}
+for(const data of [{child:true},{monk:true},{worshipper:true},{animal:true},{kind:'C01'},{kind:'M14'},{kind:'dog'},{job:{type:'offer'}},{task:'wheel'},{task:'touch'},{task:'pray'}]){
+  const w={...adult,...data}
+  assert(!vulnerable(w));assert.equal(hitAdult(w,'kick'),'miss');assert.equal(w.fight.hp,59)
+}
+assert.equal(nearestTarget([adult], [0,0],0,1.5,()=>true),adult)
+assert(!nearestTarget([adult],[0,0],Math.PI,1.5,()=>true))
+assert(!nearestTarget([adult],[0,0],0,1.5,()=>false))
+for(const k of hits)assert.equal(hitAdult(adult,k),'hit')
+assert.equal(adult.fight.hp,0);assert.equal(adult.fight.action,'dead')
+assert.equal(severity('bike',8.3).thrown,false)
+assert.equal(severity('bike',8.34).thrown,true)
+assert.equal(severity('car',25).thrown,false)
+for(const kind of ['taxi','moto','scooter','cargo','cycle','bus']){
+  const r=begin(kind,[0,0],.18);r.v=11
+  let peak=0
+  for(let i=0;i<40;i++){
+    const res=drive(r,1/60,{},(x,z,radius)=>[x,Math.max(z,-6+radius)])
+    peak=Math.max(peak,res.crash)
+  }
+  assert(peak>8.33,kind+' impact '+peak);assert(r.v<0&&r.shock)
+  assert.notEqual(sprung(r),r)
+}
+const data=valley(),index=cityIndex(data,places),session=newSession(data,index)
+// Walk off a six-metre ledge, including the last 45 cm where a step used
+// to cancel vertical velocity before an impact could be emitted.
+let ledge=6
+const drop=newSession(data,{...index,raised:()=>ledge},session.graph)
+drop.visit([-254,205]);ledge=0
+for(let i=0;i<90;i++)drop.step(1/60)
+const landings=drop.events.filter(([event])=>event==='land')
+assert.equal(landings.length,1)
+assert(fallDamage(landings[0][1])>18)
+assert.equal(drop.state().y,0)
+const saved={money:41},jobs=createMissions({data,index,graph:session.graph,places,save:{get:()=>saved,set:x=>Object.assign(saved,x)}})
+assert(jobs.start('thieves'))
+assert.equal(jobs.knockout(),25);assert(!jobs.state());assert.equal(saved.money,16)
+const ui={style:{},classList:{add(){},remove(){},toggle(){}},setAttribute(){}}
+globalThis.document={getElementById:()=>ui}
+let parked
+const pool=[],calls=[]
+const world={combat:{fx:{burst(){}}},crowd:{all:()=>pool,play(){}},cars:()=>[],park:(...args)=>parked=args}
+const fights=streetFights({session,world,index,jobs,audio:{play:name=>calls.push(name)},notify(){},places})
+session.mount('moto',[-254,205],0)
+fights.crash(15)
+assert.equal(session.state().ride,null);assert.equal(fights.inspect().hero.action,'tumble')
+assert.equal(parked[0],'moto');assert(parked[5])
+for(let i=0;i<150;i++)fights.tick(1/60,session.state())
+assert(!fights.incapacitated());assert(fights.inspect().hp<100)
+const [kind,x,z,turn]=parked
+assert(Math.hypot(session.state().pos[0]-x,session.state().pos[1]-z)<2)
+session.mount(kind,[x,z],Math.PI-turn)
+assert.equal(session.state().ride.kind,'moto')
+fights.reset()
+const car={speed:11,kind:'taxi',heading:Math.PI}
+fights.crash(11,car)
+assert.equal(car.speed,0);assert(car.stunned>0&&calls.includes('horn'))
+for(let i=0;i<100;i++)fights.tick(1/60,session.state())
+assert(!car.stunned&&!car.roll)
+session.abandon();session.visit([-254,205])
+fights.reset()
+const protectedAdult={live:true,kind:'M14',at:[-254,204],pos:[-254,204],root:{}}
+pool.push(protectedAdult)
+fights.input('kick')
+for(let i=0;i<50;i++)fights.tick(1/60,session.state())
+assert(protectedAdult.jump&&!protectedAdult.fight)
+session.mount('taxi',[-254,205],0)
+fights.tick(1/60,{...session.state(),speed:11})
+assert(!protectedAdult.fight)
+console.log('Health, knockout and fee, combo, defence, protected roles, 6 vehicles, ejection and remount passed.')

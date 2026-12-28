@@ -1,0 +1,135 @@
+// Plays one job of each kind from start to finish in the real page. The player
+// is set down at each target, so this checks the wiring, not the driving.
+//   node scripts/play-jobs.mjs outDir [kind,kind,…]
+process.env.GALLI_GPU??='metal'
+const {openBrowser,capturePage,gameURL}=await import('./headless.mjs')
+const {mkdirSync}=await import('node:fs')
+const out=process.argv[2]??'checks/jobs';mkdirSync(out,{recursive:true})
+const b=await openBrowser()
+// In --wave mode exercise both versions of the welcome sheet, then all
+// stories and at least one job of every kind. Advance the session between
+// checkpoints. Road lengths, grades and flight controls are tested in Node.
+async function wave(b,touch){
+  const p=await b.newPage({viewport:touch?{width:390,height:844}:{width:1280,height:800},hasTouch:touch,isMobile:touch})
+  const screen=touch?await p.context().newCDPSession(p):null
+  const finger=(type,y)=>screen.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:68,y}]:[]})
+  const errors=[],device=touch?'phone':'keys'
+  p.on('pageerror',e=>errors.push(e.message))
+  await p.goto(gameURL+'?welcome#qa')
+  await p.waitForFunction(()=>window.__probe)
+  await p.evaluate(()=>document.fonts.ready)
+  const press=async(id,key)=>touch?p.locator('#'+id).tap():key?p.keyboard.press(key):p.locator('#'+id).click()
+  await press('play')
+  const intro=['firstWalk','firstRide','firstDrive']
+  const ids=touch?intro:intro.concat('climb','descent','kora','kopan','tihar','night','bus','pickup','dawn','square','chariot','lost','helper','spouts','ridge','north','dash-0','taxi','wonders','flags')
+  const kinds=new Set()
+  for(const id of ids){
+    const m=await p.evaluate(id=>{
+      const g=window.__probe,m=g.jobs.list().find(t=>t.id===id)
+      if(!m.unlocked)throw Error('Locked '+id)
+      if(!m.intro){
+        g.goto(m.at,0)
+        if(g.pose().ride)window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',key:'e'}))
+        g.goto(m.at,0)
+      }
+      return {id,kind:m.kind,vehicle:m.vehicle,hour:m.hour,at:m.at,atStart:g.jobs.money}
+    },id)
+    kinds.add(m.kind)
+    if(intro.includes(id)){
+      await p.waitForFunction(id=>window.__probe.jobs.offer?.id===id,id,{timeout:5000})
+      await p.screenshot({path:out+'/'+device+'-'+id+'-offer.png'})
+      await press('jobOffer','f')
+    }else await p.evaluate(id=>{
+      const g=window.__probe
+      if(!g.jobs.begin(id))throw Error('Could not start '+id)
+    },id)
+    await p.waitForFunction(id=>window.__probe.jobs.state()?.id===id,id,{timeout:3500})
+    if(intro.includes(id)||m.hour!=null){
+      await p.waitForFunction(()=>!document.getElementById('taskHUD').hidden&&document.getElementById('jobFinish').hidden)
+      await p.waitForTimeout(550)
+      await p.screenshot({path:out+'/'+device+'-'+id+'.png'})
+    }
+    if(intro.includes(id)){
+      const start=await p.evaluate(()=>window.__probe.pose().pos)
+      if(touch){await finger('touchStart',674);await finger('touchMove',617)}
+      else await p.keyboard.down('w')
+      await p.waitForFunction(start=>{
+        const pos=window.__probe.pose().pos
+        return Math.hypot(pos[0]-start[0],pos[1]-start[1])>.05
+      },start,{timeout:4500})
+      if(touch)await finger('touchEnd')
+      else await p.keyboard.up('w')
+    }
+    const result=await p.evaluate(m=>{
+      const g=window.__probe,j=g.jobs,job=j.list().find(t=>t.id===m.id)
+      if((g.pose().ride?.kind??null)!==m.vehicle)throw Error('Wrong vehicle '+m.id)
+      if(m.hour!=null&&Math.abs(g.clock().hour-m.hour)>.01)throw Error('Wrong time '+m.id)
+      if(job.tihar&&document.getElementById('tihar').getAttribute('aria-pressed')!=='true')throw Error('Festival off')
+      let n=0
+      while(j.state()&&n++<=job.steps.length){
+        const {target,heading=0}=j.state()
+        if(m.vehicle)g.mount(m.vehicle,target.slice(0,2),heading,target[2])
+        else g.goto(target.slice(0,2),heading)
+        g.step(1)
+        for(let k=0;k<50&&j.state()?.target===target;k++)j.update(.1,g.pose())
+        if(j.state()?.target===target)throw Error(m.id+' stuck at '+target+' pose '+g.pose().pos+' step '+j.state()?.step)
+      }
+      if(j.state()||!job.done||j.money<=m.atStart)throw Error('Incomplete '+m.id)
+      if(job.tihar&&document.getElementById('tihar').getAttribute('aria-pressed')==='true')throw Error('Festival left on')
+      if(m.hour!=null&&g.clock().mode!=='cycle')throw Error('Time not restored')
+      return n+' stops, Rs '+(j.money-m.atStart)
+    },m)
+    console.log(device,id,m.vehicle??'foot',result)
+  }
+  if(!touch){
+    const all=await p.evaluate(()=>window.__probe.jobs.list().map(m=>m.kind))
+    for(const k of all)if(!kinds.has(k))throw Error('Missed '+k)
+    await press('mapBtn','m');await press('placesBtn')
+    const album=await p.locator('#placeList h3').first().textContent()
+    if(!album.includes('24 / 24'))throw Error(album)
+    console.log(album)
+    await p.screenshot({path:out+'/album.png'})
+  }
+  if(errors.length)throw Error(errors.join('\n'))
+  await p.close()
+}
+
+try{
+  if(process.argv.includes('--wave')){
+    await wave(b,true)
+    await wave(b,false)
+  }else await sample()
+}finally{await b.close()}
+async function sample(){
+  const p=await capturePage(b,1280,800),errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  const list=await p.evaluate(()=>window.__probe.jobs.list().map(m=>({id:m.id,kind:m.kind,title:m.title,at:m.at,unlocked:m.unlocked})))
+  const kinds=[...new Set(list.map(m=>m.kind))];console.log(list.length,'jobs:',kinds.join(', '))
+  const selection=process.argv[3]?.split(',')
+  for(const kind of kinds){
+    if(selection&&!selection.includes(kind))continue
+    const m=list.find(m=>m.kind===kind&&m.unlocked);if(!m){console.log(kind,'- all locked');continue}
+    const money=await p.evaluate(()=>window.__probe.jobs.money)
+    await p.evaluate(at=>window.__probe.goto(at.slice(0,2),0),m.at);await p.waitForTimeout(700)
+    const offer=await p.evaluate(()=>window.__probe.jobs.offer?.id??null)
+    await p.screenshot({path:`${out}/${kind}-1-offer.png`})
+    await p.keyboard.press('f');await p.waitForTimeout(500)
+    let s=await p.evaluate(()=>window.__probe.jobs.state()&&{...window.__probe.jobs.state()}),steps=0
+    if(!s){await p.evaluate(id=>window.__probe.jobs.begin(id),m.id);await p.waitForTimeout(400);s=await p.evaluate(()=>window.__probe.jobs.state())}
+    if(!s){console.log(kind,m.id,'DID NOT START, offer',offer);continue}
+    await p.screenshot({path:`${out}/${kind}-2-start.png`})
+    const vehicle=await p.evaluate(()=>window.__probe.pose().ride?.kind??null)
+    for(;steps<85&&s;steps++){
+      if(s.target)await p.evaluate(([t,v,h])=>{const g=window.__probe;if(v)g.mount(v,t.slice(0,2),h,t[2]);else g.goto(t.slice(0,2),h)},[s.target,vehicle,s.heading??0])
+      await p.waitForTimeout(kind==='taxi'||kind==='photo'?2600:350)
+      if(steps===1)await p.screenshot({path:`${out}/${kind}-3-mid.png`})
+      s=await p.evaluate(()=>window.__probe.jobs.state())
+    }
+    await p.waitForTimeout(400);await p.screenshot({path:`${out}/${kind}-4-end.png`})
+    const after=await p.evaluate(()=>window.__probe.jobs.money)
+    console.log(kind,m.id,'offer',offer===m.id,'vehicle',vehicle,s?'NOT FINISHED '+JSON.stringify(s).slice(0,260):'finished',`${steps} steps, Rs ${money} → ${after}`)
+    if(s)await p.evaluate(()=>window.__probe.jobs.quit())
+    await p.evaluate(()=>{if(window.__probe.pose().ride)window.__probe.goto([-250,240],0)})
+  }
+  console.log(errors.length?'ERRORS '+errors.join('\n'):'no page errors')
+}

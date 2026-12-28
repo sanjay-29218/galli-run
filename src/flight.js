@@ -1,0 +1,127 @@
+import {limitWing} from './survey.js'
+// Metres, seconds and radians. y is skid/tyre height. Positive pitch is
+// nose up, positive roll is a right bank. Rotor is a fraction of rated RPM.
+// Ground traffic uses the cabin radius so the player can approach a door.
+// Flight clearance includes the entire rotor, tail and wing envelope.
+export const CRAFT={
+  heli:{label:'helicopter',top:54,boost:61,radius:1.43,clearance:7.45},
+  plane:{label:'light plane',top:68,boost:80,radius:1.33,clearance:6.1}
+}
+export const boardUp=(kind,pos,height,heading)=>({
+  kind,pos:pos.slice(),y:height,heading,vx:0,vz:0,vy:0,pitch:0,roll:0,rotor:0,
+  throttle:0,landed:true,agl:0,v:0,stall:0
+})
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const relax=(a,b,k,t)=>a+(b-a)*(-Math.expm1(-k*t))
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+const surface=(w,x,z)=>Math.max(w.ground(x,z),w.roof(x,z)??-Infinity)
+const ceiling=700
+
+// Intercept an approaching map edge before the turn radius eats up the
+// remaining space. Keep the turn going until the nose points back in.
+function steering(r,steer,[west,north,east,south],wing){
+  const [x,z]=r.pos,d=12+r.v*(r.kind==='heli'?2.8:4.6)
+  if(wing){
+    const [join,top,bottom]=wing
+    if(z<top||z>bottom)east=join
+    else if(x>join){north=top;south=bottom}
+  }
+  const u=Number(x-west<d)-Number(east-x<d),v=Number(z-north<d)-Number(south-z<d)
+  if(!u&&!v||r.v<1)return steer
+  const error=wrap(Math.atan2(u,-v)-r.heading)
+  return Math.abs(error)>1.12?Math.sign(error):clamp(steer+error*.7,-1,1)
+}
+
+function controls(r,t,throttle,steer,climb,boost){
+  const heli=r.kind==='heli',k=CRAFT[r.kind],top=boost?k.boost:k.top
+  const airborne=!r.landed,clear=clamp(r.agl/2,0,1)
+  let lift
+  if(heli){
+    r.rotor=relax(r.rotor,airborne||climb>0?1:.62,2.7,t)
+    const turn=steer*(1.65-.93*clamp(r.v/55,0,1))
+    r.heading=wrap(r.heading+turn*t)
+    r.roll=relax(r.roll,steer*clear*(.09+.42*Math.min(1,r.v/38)),4,t)
+    const forward=r.vx*Math.sin(r.heading)-r.vz*Math.cos(r.heading)
+    const target=airborne?throttle*(throttle>0?top:19):0
+    r.pitch=relax(r.pitch,clear*clamp(-target*.004+(forward-target)*.011,-.34,.19),4.5,t)
+    const response=throttle?(throttle>0?.39:.72):1.25
+    const dx=target*Math.sin(r.heading)-r.vx,dz=-target*Math.cos(r.heading)-r.vz
+    const gain=Math.min(1-Math.exp(-response*t),t*(boost?22:17)/(Math.hypot(dx,dz)||1))
+    r.vx+=dx*gain;r.vz+=dz*gain
+    lift=climb>0?(r.rotor>.52?climb*(boost?21:15):0):climb*Math.min(12,1.2+1.8*r.agl)
+  }else{
+    // Rolling tyres steer directly. Aloft, banking trades lift for turn
+    // rate. Power off gives a long glide followed by a forgiving stall.
+    r.rotor=relax(r.rotor,.26+.74*Math.max(0,throttle),3,t)
+    const drag=airborne?.65+r.v*.017:1.65+r.v*.035
+    const force=throttle>0?throttle*(boost?8:6.5)*(1-.69*(r.v/top)**2):throttle*(airborne?6:10)
+    const v=clamp(r.v+(force-drag)*t,0,Math.max(top,r.v-4*t))
+    r.roll=relax(r.roll,steer*.79*clear,3.2,t)
+    const turn=airborne?Math.tan(r.roll)*Math.min(.76,27/Math.max(v,1)):steer*Math.min(v*.17,1.1,11/(v||1))
+    r.heading=wrap(r.heading+turn*t)
+    r.vx=v*Math.sin(r.heading);r.vz=-v*Math.cos(r.heading)
+    r.stall=airborne?clamp((27-v)/11,0,1):0
+    const rotate=v>=28&&climb>0
+    lift=airborne||rotate?(1-r.stall)*climb*Math.min(v*.225,15)-r.stall*7:0
+    r.pitch=relax(r.pitch,airborne||rotate?.035+lift*.015:0,3.6,t)
+  }
+  r.vy=relax(r.vy,Math.min(lift,Math.max(0,ceiling-r.y)),heli?4:2.5,t)
+  if(r.vy<0)r.vy=Math.max(r.vy,-1.2-1.7*r.agl)
+}
+
+// Sweep a conservative rotor/wing footprint. A roof is a floor only when
+// approached from above. Never accept an unchecked push across a thin wall.
+function move(r,t,w,bounds){
+  const [x,z]=r.pos,[a,b,c,d]=bounds,rad=CRAFT[r.kind].clearance
+  const dx=r.vx*t,dz=r.vz*t
+  let u=clamp(x+dx,a,c),v=clamp(z+dz,b,d),crash=0
+  if(w.wing)[u,v]=limitWing(u,v,w.wing)
+  if(u!==x+dx)r.vx*=-.12
+  if(v!==z+dz)r.vz*=-.12
+  const free=(p,q)=>w.hit(p,q,Math.max(r.y,w.ground(p,q)),rad)
+  const hit=free(u,v)
+  if(hit!=null){
+    let nx=hit?hit[0]-u:-dx,nz=hit?hit[1]-v:-dz
+    const n=Math.hypot(nx,nz)||1
+    nx/=n;nz/=n
+    const impact=Math.max(0,-nx*r.vx-nz*r.vz)
+    crash=impact
+    r.vx+=nx*impact*1.13;r.vz+=nz*impact*1.13
+    if(hit&&n<=Math.hypot(dx,dz)+.001){
+      u=clamp(hit[0]+nx*.0001,a,c);v=clamp(hit[1]+nz*.0001,b,d)
+      if(w.wing)[u,v]=limitWing(u,v,w.wing)
+      if(free(u,v)!=null){u=x;v=z}
+    }else{u=x;v=z}
+  }
+  const floor=surface(w,u,v)
+  let y=Math.max(floor,Math.min(ceiling,r.y+r.vy*t))
+  // When a wing overhangs a roof, keep it clear while the centre passes
+  // the edge. Landing on open ground remains possible after clearing it.
+  if(y<r.y&&w.hit(u,v,y,rad)!=null)y=r.y
+  if(r.landed&&r.vy<=0&&y-floor<.35&&w.hit(u,v,floor,rad)==null)y=floor
+  r.landed=y===floor
+  if(r.landed||y>=ceiling||y===r.y&&r.vy<0)r.vy=0
+  r.pos[0]=u;r.pos[1]=v;r.y=y;r.agl=y-floor
+  r.v=Math.hypot(r.vx,r.vz)
+  return crash
+}
+
+export function flyStep(r,dt,{throttle=0,steer=0,climb=0,boost=false},world){
+  const [x,z]=r.pos
+  // Flight worlds use [west,north,east,south]. The walking session
+  // also passes its pair of min/max intervals, [west,east,north,south].
+  const [a,b,c,d]=world.bounds
+  const bounds=a<c&&b<d?world.bounds:[a,c,b,d]
+  r.throttle=throttle
+  r.v=Math.hypot(r.vx,r.vz)
+  r.agl=Math.max(0,r.y-surface(world,x,z))
+  if(r.agl>.35)r.landed=false
+  let crash=0
+  while(dt>1e-9){
+    const t=Math.min(dt,1/60,.5/(r.v+1))
+    controls(r,t,throttle,steering(r,steer,bounds,world.wing),climb,boost)
+    crash=Math.max(crash,move(r,t,world,bounds))
+    dt-=t
+  }
+  return {moved:Math.hypot(r.pos[0]-x,r.pos[1]-z),crash}
+}

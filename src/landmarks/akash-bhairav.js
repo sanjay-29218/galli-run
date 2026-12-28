@@ -1,3 +1,4 @@
+import {statue as carve} from '../statues.js'
 // Indra Chowk. See research/landmarks/akash-bhairav for the two exterior views.
 export function akashBhairav(batch,b,detail){
   const r=b[0]
@@ -194,64 +195,13 @@ export function akashBhairav(batch,b,detail){
   // A pair looking into the square and a pair facing along the balcony.
   function guardian(x,dir,outer){
     const f=outer ? .94:.25,g=Math.sqrt(1-f*f)
-    const pos=(u,v)=>p(x+dir*(f*u-g*v),3.94+g*u+f*v)
     box(x,3.94,.82,.79,3.38,.45,0xb58062)
     if(detail){
       face(x,4.36,.53,3.43,.35,0xe5bbaa,32)
       box(x,3.94,.87,.84,3.77,.065,0x986449)
     }
     box(x,3.94,.92,.86,3.83,.08,wood)
-    const cast=(u,v,y,r,h,t,col=gold,n=7)=>batch.drum(...pos(u,v),3.91+y,r,h,col,40,t,n)
-    const limb=(u,v,y,U,V,Y,w,col=gold)=>batch.beam(pos(u,v),pos(U,V),3.91+y,3.91+Y,w,col)
-    if(detail){
-      // Loft the belly and shoulders on pitched elliptical cross sections.
-      const ring=(i,j)=>{
-        const [u,h,r]=[[-.45,.57,.04],[-.33,.58,.17],[-.18,.59,.19],[0,.64,.16],[.2,.7,.22],[.34,.75,.09]][i]
-        const angle=j*Math.PI/4
-        return [pos(u,r*Math.cos(angle)),3.91+h+r*Math.sin(angle)]
-      }
-      for(let i=0;i<5;i++)for(let j=0;j<8;j++){
-        batch.quad([ring(i,j),ring(i,j+1),ring(i+1,j+1),ring(i+1,j)],gold)
-      }
-    }else{
-      limb(-.35,0,.68,.24,0,.85,.33)
-      cast(-.26,0,0,.11,.54,.16)
-    }
-    cast(.23,0,.63,.22,.49,.16)
-    cast(.35,0,1.02,.25,.27,.18,light)
-    cast(.55,0,1.04,.14,.13,.1)
-    if(!detail)return
-    cast(-.29,0,.43,.12,.24,.18)
-    cast(.24,0,.76,.24,.29,.25,bronze)
-    cast(.23,0,.93,.26,.08,.25,light)
-    cast(.54,0,.98,.116,.05,.138,bronze)
-    cast(.64,0,1.12,.06,.045,.05,wood)
-    for(const k of sides){
-      const v=k*.145
-      cast(.22,v,1.21,.079,.21,.013)
-      cast(.48,v,1.16,.043,.066,.047,black)
-      cast(.54,k*.078,1.01,.006,.074,.025,ivory)
-      for(let j=0;j<4;j++)cast(.15+j*.045,v*1.35,.79+j*.104,.042,.16,.094,j%2?gold:light)
-      limb(-.22,v,.63,-.38,v,.31,.11)
-      limb(-.38,v,.32,-.28+k*.12,v,.064,.078)
-      cast(-.26+k*.12,v,0,.096,.095,.081)
-      cast(-.24,v,.39,.091,.21,.111)
-      cast(.185,v,.6,.101,.16,.117)
-      if(outer || k===1){
-        limb(.18,v,.73,.47,v,.86+k*.054,.117)
-        limb(.47,v,.86+k*.054,.57+k*.055,v,.69+k*.054,.088)
-        cast(.59+k*.055,v,.57+k*.054,.073,.101,.058,light)
-      }else{
-        limb(.17,v,.66,.26,v,.074,.106)
-        cast(.29,v,0,.089,.09,.071)
-      }
-    }
-    const tail=[[-.38,.58],[-.6,.86],[-.51,1.02],[-.14,1.13],[-.08,1.26],[-.17,1.32]]
-    for(let i=1;i<tail.length;i++){
-      const [u,y]=tail[i-1],[U,Y]=tail[i]
-      limb(u,0,y,U,0,Y,.042,light)
-    }
-    cast(-.18,0,1.23,.018,.13,.066)
+    carve(batch,dir<0?'singha':'singhini',p(x,3.94),3.91,a-Math.atan2(dir*f,g),.62,gold,56,detail?1:2)
   }
   for(const k of sides){
     guardian(2.35*k,k,false)

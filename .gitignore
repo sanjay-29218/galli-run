@@ -8,6 +8,7 @@ research/green.json
 .DS_Store
 # Large downloads and reference-only photos. Kept on disk, not in git.
 assets/source/rb-*.zip
-research/*.jpg
+research/**/*.jpg
 research/*.tmp
 research/*.html
+research/osm/

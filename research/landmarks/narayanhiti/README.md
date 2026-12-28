@@ -1,0 +1,4 @@
+- [Façade photograph](https://commons.wikimedia.org/wiki/File:Narayanhiti_Palace_Museum,_crop.jpg) — proportions of the spire, glazing, roofs and terraces.
+- [Palace history](https://en.wikipedia.org/wiki/Narayanhiti_Palace_Museum) — 60 ft throne room ceiling, not an external roof height. Exterior dimensions estimated from photo and OSM width.
+- [Garden photograph](https://commons.wikimedia.org/wiki/File:Garden_of_Dreams.jpg) — circular pavilions, white columns and classical façade.
+- Local OSM ways 112448193 and 112448195 connect Durbar Marg to 169444000 at the museum POI. 206868352 is east of that axis, modeled separately. Grounds 24758025 is a centre in this extract. Wall runs follow road setbacks within radius. 85650618 and local paths fix the garden layout. Library identity uncertain, classical frontage follows south edge of 1017803422 inside Keshar Mahal.

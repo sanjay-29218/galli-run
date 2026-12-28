@@ -1,72 +1,103 @@
-# Galli Run: handoff (27 Dec 2026)
+# Galli Run: handoff (28 Dec 2026)
 
 Open-world browser game set in the real Kathmandu Valley. Moved from
-`/Users/sanjaypoudel/.t3/scratch/2026-12-27-i-m-thinking-of-creating-fea92d9d` (left there as a backup, do not edit it).
-Earlier discussion: T3 thread `e248c648-3fae-4fcd-ada2-fb92fea92d9d`.
+`~/.t3/scratch/2026-12-27-i-m-thinking-of-creating-fea92d9d` (left there as a backup, do not edit it).
 
 ## What the user asked for
 
-- Realistic rendering: avatar, streets, buildings, maps. "At least Vice City level." They rejected the first blocky, toy-like build outright.
-- Streets must stay the same as OpenStreetMap: coordinates, bends, junctions, connections.
-- Famous places get their own detailed 3D models. Ordinary buildings can be less detailed.
-- Kathmandu first. Lalitpur and Bhaktapur later.
+- As realistic and beautiful as possible, well beyond Vice City. They rejected a blocky, toy-like build outright.
+- Streets, bends, junctions and building footprints stay exactly as OpenStreetMap has them.
+- The whole valley inside and around the Ring Road, all of it on the map, with famous places as detailed models.
+- Good characters, vehicles that are easy to steer, traffic, aircraft, jobs, sound, different light and weather.
 - Runs well on a wide range of devices. Multiplayer may come later, so keep it possible.
-- Live data where it is actually available (weather is wired in `src/weather.js`).
-- Build landmarks with several agents, using both GPT-6.3 Astra at medium and Claude Opus. They said about 50% of their usage remained, so be economical.
+- The GitHub repo is public (asked for on 28 Dec 2026). Do not push or publish unless they ask. Keep other people's reference photos out of git.
 
-Design targets proposed to the user, not yet measured: 30 FPS on a budget Android phone, 60 FPS midrange.
+## Where things are
 
-## State: the realistic build works
+`npm run build` writes `dist/Galli-Run.html`, one offline file. `npm test` checks data, routes, movement, walls, riding and the 33 famous places without a browser (about 8 s).
 
-`npm run build` writes `dist/Galli-Run.html`, one offline file. `npm test` covers data, routing and movement, not rendering.
+`ENGINE.md` explains every module, the coordinates, the texture ids, the budgets and the rules for several people working at once. Read it first. `src/places/CONTRACT.md` and `src/landmarks/CONTRACT.md` explain how a famous place is built.
 
-- `src/world.js`: scene, camera (follow, street, rooftop) with wall collision, landmark extras merged into the data.
-- `src/people.js`: rigged hero with an authored run cycle, and the crowd on the lane graph. `src/props.js`: stalls, bikes, pots, trees. `src/sky.js`: photo sky and hill ridgeline.
-- `src/surfaces.js`, `src/sunlight.js`: city material, shadows, haze. `src/blocks.js`: ordinary buildings, Kasthamandap, levels of detail, cables and flags.
-- `src/landmarks/`: one module per place, wired in `index.js`. Rules for new ones are in `CONTRACT.md`.
-- HUD, map and loading screen: `src/index.html`, `src/style.css`, `src/atlas.js`.
-- Movement is 4.2 m/s (`PACE` in `src/session.js`).
+Data: `scripts/fetch-osm.mjs` → `scripts/osm.mjs`/`prepare.mjs` → `data/valley.bin` (276,983 buildings, roads, water, parks, trees). Raw downloads stay in `research/`, not in git.
 
-Speed: see `checks/perf.json`, written by `scripts/perf.mjs`.
+## Controls
+
+W A S D or arrows move and steer · Shift sprint, or descend in the air · Space jump, hand brake on wheels, climb in the air · E get on, in or off, pick up a fallen bike · J or left mouse button punch · K kick · L or right mouse button block · Q dodge · F start the job here · H horn · G radio (in cars) · O photo mode · T auto-run to the goal · M map · C view · N sound · P speed meter · R restart. Touch: left thumb is the stick, buttons do the rest; fight buttons appear when an opponent is close.
+
+On a computer the mouse turns the view without a button held (`src/mouse-look.js`, browser pointer lock). Play and any click on the street take the mouse; V gives the cursor back; Esc pauses; the map, menus and photo mode free it. "Mouse turns the view" and "Mouse speed" are in Settings. Where the browser refuses pointer lock, plain movement turns the view and the window sides keep turning it. With the setting off, dragging turns it as before. Shift-click to walk needs the free cursor.
+
+People no longer step aside for a player who steers by hand (they still do for auto-run and for one standing still). `src/bump.js` holds the contact rules: a walk makes them stumble, a jog shoves them, a sprint knocks an adult down and costs 2 health. Children, monks and seated sellers never fall. A person remembers bumps for 30 seconds and gets angrier; from the third, some men fight, others leave, and never during a job. `src/scold.js` shows the bubbles and plays the voices, `src/scold-lines.js` has the lines, `scripts/voices.mjs` packs the recordings. "People talk back" in Settings turns bubbles and voices off.
+
+Adults at zero health leave the fight immediately and stay down. Walkers give them room and witnesses back away. After a minute, distant bodies are recycled out of view. Above six, the oldest unseen body goes first. Vehicle impacts injure from about 22 km/h and can kill outright at 40 km/h in a car or 48 km/h on a motorbike. Pedal cycles and running into people cannot kill. The saved “Blood” setting controls spray, stains and spreading pools, including the player’s knockout. It starts on.
+
+People see a vehicle coming (`dodge` and `reflex` in `src/people.js`). Below about 18 km/h they step aside; faster, many freeze or leap too late and are run over. The horn (H) warns them early enough to get away. Children, monks and everyone else `vulnerable` excludes always escape. Hitting someone costs a car 5 % of its speed and a motorcycle 14 %.
+
+## Tests
+
+| Command | What it does |
+|---|---|
+| `node scripts/check.mjs` | Data, walking, riding, places. Must always pass. |
+| `node scripts/drive.mjs [kind…\|extra]` | Drives every vehicle at random through real streets, tight parking, getting out by water, being set down inside a block. No browser. |
+| `node scripts/lanes-check.mjs` | Walks every mapped street near the famous places both ways; nothing may block one. |
+| `node scripts/passages-check.mjs` | Archways where a lane runs under a building: walk and drive each both ways. |
+| `node scripts/places-check.mjs` | Famous places stream in one step per picture without a gap. |
+| `node scripts/air.mjs`, `flight-check.mjs` | Random flights, take-off, landing, stalls. |
+| `node scripts/traffic-check.mjs`, `dodge-check.mjs` (traffic gets round a stopped player), `ends-check.mjs` (traffic you drive along with does not stop where its route ended), `missions-check.mjs`, `animals-check.mjs`, `sound-check.mjs`, `light-check.mjs` | One per system. |
+| `node scripts/play.mjs out` | Every famous place and four road spots in the real page with real keys, a screenshot and the frame rate at each. |
+| `node scripts/page-check.mjs out` | Welcome dialog, even motion, restart in the air, stranded plane, losing the graphics chip. |
+| `node scripts/hitch.mjs` | The longest picture when something happens for the first time. |
+| `node scripts/soak.mjs` | Laps of the valley; memory must settle. |
+| `node scripts/perf.mjs` | Frame times on desktop and in a phone-sized window with a 4× slower processor. |
+| `node scripts/play-jobs.mjs out` | One job of every kind from start to finish in the page. |
+| `node scripts/play-air.mjs out` | Boards the helicopter, flies, lands, takes a taxi. |
+| `node scripts/chauffeur.mjs out taxi x,z x,z hour seconds rain` | Drives a real route with the keys and logs stops, frame times and screenshots. |
+| `node scripts/profile.mjs walk\|moto\|taxi\|heli` | Where the time of a frame goes. |
+
+| `node scripts/elbow-check.mjs`, `people-check.mjs out` | Nobody walks through the player, each other or stalls: sums without a browser, then crowds at six places in the page. |
+| `node scripts/mouse-check.mjs` | Mouse look, buttons, V, map, pause, settings and the refused case. Headless browsers never grant pointer lock, so it uses a stand-in; `--window` opens a real window and takes over the mouse. |
+| `node scripts/run-over-check.mjs` | Drives at people fast, slowly, with the horn and at protected people, and counts who is hit. |
+| `node scripts/bump-check.mjs`, `play-bump.mjs` | Bump rules without a browser, then 90 collisions in the page with pictures in `checks/bump`. |
+| `node scripts/fight-check.mjs`, `play-fight.mjs` | Health, combos, crashes into walls and parked cars; the same with real keys in the page. |
+| `node scripts/death-check.mjs`, `play-death.mjs` | Lethal hits, protected roles, vehicle speeds, passing and recycling. Headless pictures of contact, rest and eight seconds later go in `checks/death`. |
+| `node scripts/crash-check.mjs out` | Head-on, rear and side crashes with moving traffic; nothing may end up inside anything. |
+| `node scripts/shops-check.mjs` | Signs with OpenStreetMap names. |
+| `node scripts/open-check.mjs old.html` | Opening times, old and new build in turn. |
+| `node scripts/early-check.mjs out` | Presses Play at once and mashes keys while crowd and traffic are still arriving, on desktop and a slow phone. Look at its pictures: the numbers alone once passed with no city. |
+| `node scripts/drawn-check.mjs out` | Everything on screen is drawn where the game says it is: crowds, aircraft, traffic police, rides. Run it after any change to matrices. |
+| `node scripts/arrive-check.mjs old.html` | When people, traffic and the last shader arrive after an instant Play, old and new build in turn. |
+| `node scripts/fallback-check.mjs out` | The same without workers, without `DecompressionStream`, and in Safari's engine (`WEBKIT=path/to/pw_run.sh` if Playwright's own copy is missing). |
+| `node scripts/long-check.mjs [seconds] [ms] [route…]` | The slowest pictures of a ride and the functions they were spent in. Build with `GALLI_PLAIN=1` for readable names. Start here when something stutters. |
+| `node scripts/tiles-check.mjs [out.json]` | A hash of every tile's geometry at seven places and the time tile building takes. The hash must not change when only speed was the aim. |
+| `node scripts/gpu-check.mjs`, `gpu-pictures.mjs`, `cpu-check.mjs` | Graphics and processor cost of fixed scenes, old and new build in turn. |
+
+Browser checks use `GALLI_OUT` to pick the build to test.
 
 ## Known limits
 
-- Never run on a real phone. The phone case is a phone-sized window with the processor slowed 4x; the graphics chip is still the Mac's.
-- Landmark proportions, carvings and the sides not seen in the reference photos are approximate.
-- Only 388 of 8,777 building footprints have a mapped height or floor count. The rest are estimates.
-- Street ground is flat. Hills are only on the horizon.
-- Ordinary shopfronts are AI-generated illustrations, not the real shops.
+- Never run on a real phone. The phone case is a phone-sized window on this Mac.
+- When Play is pressed the moment the page opens, the square is empty at first: bikes arrive after about 1.5 s, people after 3 s, traffic after 4 s. Waiting on the title for a few seconds hides this.
+- Only a small part of the footprints have a mapped height or floor count; the rest are estimates from area, street and neighbourhood.
+- Sides of famous places that no reference photo showed are approximate.
+- Mapped businesses use OpenStreetMap names on original signboards. Locations are estimated from footprints and nearby streets. Unmapped shops use generic trade labels. Refresh with `node scripts/fetch-shops.mjs` then `node scripts/shops.mjs` and verify with `node scripts/shops.mjs --check`.
+- Ground height comes from a 30 m survey smoothed to a 32 m grid, so short steep ramps are gentler than in life. The simulation itself is flat: height is added when drawing, and slopes only change speed.
+- The map is L-shaped: the Ring Road area, plus a wing along the Araniko Highway to Thimi and Bhaktapur. The countryside beyond is scenery.
+- The Kalanki underpass and flyovers are drawn at street level.
+- Footsteps, blows and crashes are CC0 recordings (`src/foley.js`); all other sound is synthesised.
+- Fight moves are animated by hand in `src/fight-pose.js`: the avatar library has no recordings of fighting.
+- Traffic can still bunch up for a while at the busiest old-town junctions.
+- After the map changes, bake in this order: `scripts/prepare.mjs` → `passages-check.mjs --bake` → `facades.mjs --map` → `src/dressing-layout.js` → `scripts/straits.mjs` → `missions-check.mjs --bake` → `src/land-use.js` → `src/land-layout.js`. After places or ground change: `scripts/terrain.py` (needs numpy, scipy, tifffile, imagecodecs) → `scripts/far-land.mjs` → `terrain-check.mjs`. Building numbers of the first 248,583 must stay as they are; new areas are appended. `scripts/east-check.mjs old-valley.bin` proves it.
+- Weather and the time of day are simulated. Nothing is fetched while playing.
 
 ## Next steps
 
 1. Try it on a real budget Android phone and an iPhone.
-2. More Kathmandu landmarks, then Lalitpur and Bhaktapur.
-
-| Landmark | OSM id | seed (id % 65521) | centre x, z (m) |
-|---|---|---|---|
-| Kasthamandap | 183558418 | 34097 | -317.7, 229.0 |
-| Taleju Temple | 1414600808 | 2418 | -102.7, 121.7 |
-| Akash Bhairav | 136526480 | 46237 | 42.1, -0.4 |
-| Maju Dega | 183562980 | 38659 | -278.8, 192.4 |
-| Gaddi Baithak | 247501389 | 28572 | -221.2, 216.8 |
-| Shiva Parvati | 185882281 | 64725 | -247.4, 175.9 |
-| Annapurna Temple | point only, 27.7073663, 85.3122240 | none | about 318, -151 |
-
-Seed 46237 is shared with an unrelated building, so `akash-bhairav.js` checks position as well. Annapurna is only a map point, so its 5 x 5 m footprint is ours, added through `extras`. `durbar-shrines.js` also holds Kal Bhairav, the Taleju Bell and smaller Durbar Square shrines.
-
-## Working here
-
-- Three.js, bundled by esbuild into one offline HTML file. `npm run build`, `npm test`.
-- Prefix builds, tests and checks with `~/.local/bin/heavy`.
-- Looking at it: `scripts/shot.mjs` (fixed camera), `scripts/tour.mjs` (player's view along the route), `scripts/montage.mjs`, `scripts/perf.mjs`. Set `GALLI_OUT` to build and shoot a private copy.
-- `scripts/route-qa.mjs` was written for the old build and hasn't been run on this one.
-- `data/kathmandu.json` is generated by `scripts/prepare.mjs` from `research/core.json`. Projection: `x=(lon-85.309)*98627.5`, `z=(27.706-lat)*110814.7`.
-- Some big inputs (`rb-*.zip`, `core.json`, `green.json`, `valley.tif`) and the reference photos are on disk but ignored by git, so a new worktree won't have them.
+2. The rest of Patan's and Bhaktapur's courtyards, Changu Narayan, Budhanilkantha.
+3. Flyovers and underpasses: ground height is real (`src/terrain.js`, baked by `scripts/terrain.py` from `research/valley.tif`), but every road lies on the ground. Kalanki's underpass is still at street level. `research/heights-valley.json` holds building heights, not terrain.
 
 ## Credits to sort out before publishing
 
-- OpenStreetMap needs visible credit.
-- Avatars: Microsoft Rocketbox, MIT, licence in `assets/LICENSE-ROCKETBOX.md`.
-- Props, fonts and textures are listed in `assets/CREDITS.md`.
-- The source of `sky.hdr` isn't recorded. Confirm it or replace it before publishing.
-- Façade textures are original AI-generated images, prompts in `assets/PROMPTS.md`. They are illustrative, not the real shopfronts.
+- OpenStreetMap needs visible credit (it is in the corner of the game and on the map).
+- Avatars: Microsoft Rocketbox, MIT, licence in `assets/LICENSE-ROCKETBOX.md`. Everything else is in `assets/CREDITS.md`.
+- `sky.hdr` is Poly Haven's Table Mountain 1 (Pure Sky), CC0 (matched by MD5).
+- Some façade textures are AI-generated images, prompts in `assets/PROMPTS.md`.
+- Some big inputs (`rb-*.zip`, `research/osm/`, `valley.tif`) and the reference photos are on disk but ignored by git, so a new worktree won't have them.

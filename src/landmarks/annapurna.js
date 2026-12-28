@@ -1,3 +1,4 @@
+import {statue as carve} from '../statues.js'
 // Annapurna Ajima temple, Asan Tole. OSM has only a point, so the ring is the game's own
 // square (index.js extras, seed -1). Photos and notes: research/landmarks/annapurna.
 // The front faces outward from the ring's first edge, so turning the ring turns the temple.
@@ -443,35 +444,7 @@ export function annapurna(batch,b,detail){
     const u=s*1.12, v=2.43
     box(u,v,.54,.6,0,.3,0xcfc8bd,33,33)
     box(u,v,.6,.66,.3,.07,0xe2dbd0,33,33)
-    if(!detail){box(u,v,.34,.36,.37,.66,AGED,32);continue}
-    const q=(a,b,y)=>[u+a,v+b,y+.37]
-    const ringAt=(b,y,rx,ry)=>Array.from({length:8},(_,i)=>{
-      const a=i*Math.PI/4
-      return q(rx*Math.cos(a),b+ry*Math.sin(a),y)
-    })
-    // Haunches up through the chest to the shoulders.
-    const body=[ringAt(-.08,0,.2,.2),ringAt(-.08,.18,.19,.18),ringAt(.0,.34,.15,.14),ringAt(.07,.5,.17,.13),ringAt(.08,.62,.09,.09)]
-    for(let j=1;j<body.length;j++)for(let i=0;i<8;i++)
-      quad([body[j-1][i],body[j-1][(i+1)%8],body[j][(i+1)%8],body[j][i]],j%2?GILT:AGED,32,.5,.6,i*.3,j*.2)
-    for(const a of [-1,1]){
-      bar(q(a*.12,.14,.45),q(a*.13,.22,.07),.09,GILT,32)
-      box(u+a*.13,v+.25,.12,.16,.37,.08,BRIGHT,32)
-      box(u+a*.19,v+.04,.11,.3,.37,.1,AGED,32)
-      bead(u+a*.13,v+.11,1.2,.045,GILT,32,.08)
-      bead(u+a*.065,v+.262,1.105,.022,0xd8c9a0)
-      bead(u+a*.065,v+.29,1.105,.013,DARK)
-    }
-    lathe(u,v+.09,[[.9,.11],[.98,.175],[1.1,.16],[1.19,.09],[1.22,.02]],n=>n%2?AGED:DULL,32,9)
-    bead(u,v+.2,1.06,.115,GILT,32,.095)
-    box(u,v+.28,.14,.08,.985,.028,DEEPRED)
-    box(u,v+.29,.12,.075,.945,.035,AGED,32)
-    bead(u,v+.31,1.045,.035,BRIGHT,32,.028)
-    for(let i=0;i<9;i++){
-      const a=i*Math.PI/8
-      bead(u+.16*Math.cos(a),v+.19,1.04+.15*Math.sin(a),.035,STUD,32,.045)
-    }
-    bar(q(0,-.26,.06),q(0,-.29,.42),.06,AGED,32)
-    bead(u,v-.29,.84,.06,GILT,32,.11)
+    carve(batch,s<0?'singha':'singhini',P(u,v),.37,angle,.41,AGED,56,detail?1:2)
   }
   // Inscribed stone stelae at the front corners.
   for(const s of [-1,1]){

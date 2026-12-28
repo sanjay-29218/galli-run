@@ -1,0 +1,320 @@
+import {build} from 'esbuild'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {openBrowser} from './headless.mjs'
+
+const {outputFiles}=await build({stdin:{contents:"export {sound} from './src/sound.js';export {recordings} from './src/foley.js'",resolveDir:process.cwd()},loader:{'.mp3':'base64'},bundle:true,write:false,format:'iife',globalName:'audio'})
+mkdirSync('checks/sound',{recursive:true})
+const browser=await openBrowser()
+try{
+  const page=await browser.newPage()
+  await page.addScriptTag({content:outputFiles[0].text})
+  const worker=await build({entryPoints:['src/bank-worker.js'],bundle:true,write:false,format:'iife'})
+  console.log(await page.evaluate(async code=>{
+    const start=performance.now()
+    const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'})),w=new Worker(url)
+    const data=window.samples=await new Promise((resolve,reject)=>{
+      w.onmessage=e=>resolve(e.data);w.onerror=reject
+    })
+    w.terminate();URL.revokeObjectURL(url)
+    const ms=performance.now()-start,bytes=Object.values(data).reduce((sum,d)=>sum+d.byteLength,0)
+    if(ms>2500||bytes>=40e6)throw Error('Bank budget '+ms+' ms, '+bytes+' bytes')
+    for(const [key,d] of Object.entries(data))if(!d.every(Number.isFinite))throw Error('Invalid '+key)
+    const loops='air left right insects ratchet menu lamp deusi spout river tin drone turbo jet prop heli turbine electric'.split(' ')
+    for(const k of ['moto','scooter','taxi','petrol','jeep','micro','truck','plane'])loops.push(k,k+'Mech',k+'Pass')
+    for(const k of loops){
+      const d=data[k]
+      let max=0
+      for(let i=1;i<d.length;i++)max=Math.max(max,Math.abs(d[i]-d[i-1]))
+      if(Math.abs(d.at(-1)-d[0])>max*1.02+.0001)throw Error('Loop seam '+k)
+    }
+    const musicBytes=Object.keys(data).filter(k=>k.startsWith('fm')).reduce((n,k)=>n+data[k].byteLength,0)
+    if(musicBytes>6e6)throw Error('Station samples exceed budget')
+    return {ms,bytes,musicBytes,loops:loops.length}
+  },'let seed=781;Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);'+worker.outputFiles[0].text))
+  const levels={}
+  const walks=['stone','asphalt','dirt','grass','wet','wood','metal'].flatMap(g=>['walk','jog','sprint'].map(p=>p+'-'+g))
+  // Parseval, 100 ms Hann windows with 50% overlap. Sum both channels,
+  // counting positive and negative frequencies once apiece (DC only once).
+  function bass(pcm){
+    const n=2400,w=Float64Array.from({length:n},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/n))
+    const x=new Float64Array(n)
+    let low=0,total=0
+    for(let ch=0;ch<2;ch++)for(let start=0;start+n<=pcm.length/4;start+=n/2){
+      for(let i=0;i<n;i++){
+        x[i]=w[i]*pcm.readInt16LE(4*(start+i)+2*ch)
+        total+=x[i]*x[i]
+      }
+      for(let k=0;k<12;k++){
+        const c=2*Math.cos(2*Math.PI*k/n)
+        let a=0,b=0
+        for(let i=0;i<n;i++){const y=x[i]+c*a-b;b=a;a=y}
+        low+=(k?2:1)*(a*a+b*b-c*a*b)
+      }
+    }
+    return 100*low/(n*total)
+  }
+  for(const name of ['reference-horn','contact-bump','contact-land',...walks,'fight',
+    'junction','tihar','late-night','charumati','balaju','kirtipur','stadium','hill','bike-descent','storm-roofs','festival-car','himal-fm','radio-ratna','night-98','switch','bed','run','moto','scooter','cycle','rain','shots','old-town-noon','boudha-dawn','ring-road-taxi','truck-passing','helicopter-flight','pashupati-evening','rain-night','menu','surfaces','runway','plane','silence','animals','street','idle','entry','pileup','drive']){
+    const {spectrum,peak,rms,wav,bands,active,peakNodes,cost}=await page.evaluate(async name=>{
+      // Repeat the same street scene for each pass.
+      let seed=738
+      Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+      const station=['himal-fm','radio-ratna','night-98'].indexOf(name)
+      const [pace,ground]=name.split('-'),speed={walk:1.5,jog:4.2,sprint:7}[pace]
+      const fight=['whoosh','punch','punch','punch','kickHit','block','hurt','hurt','fall','heal','knockout','crashLight','crashHeavy','glass']
+      const isolated=name==='fight'||speed||pace==='reference'||pace==='contact'
+      const drive=name==='drive',rate=24000,length=isolated?10:station>=0?30:drive?308:name==='shots'?24:8,frames=length*rate,context=new OfflineAudioContext(2,frames,rate)
+      const steps=[],recordings=await audio.recordings()
+      const keys=new Map(Object.entries(recordings).map(([key,buffer])=>[buffer,key]))
+      let active=0,peakNodes=0,cost=0
+      for(const type of ['Gain','StereoPanner','BiquadFilter','BufferSource']){
+        const create=context['create'+type].bind(context)
+        context['create'+type]=()=>{
+          const n=create(),disconnect=n.disconnect.bind(n)
+          if(speed&&type==='BufferSource'){
+            const start=n.start.bind(n)
+            n.start=(...args)=>{
+              const key=keys.get(n.buffer)
+              if(key&&!key.startsWith('splash'))steps.push(key)
+              start(...args)
+            }
+          }
+          peakNodes=Math.max(peakNodes,++active)
+          n.disconnect=()=>{active--;disconnect()}
+          return n
+        }
+      }
+      // Silence unrelated ambience without altering gain, room or dynamics.
+      const bankData=isolated?Object.fromEntries(Object.entries(samples).map(([key,d])=>
+        [key,/^(foot|step|splash|horn|bump|land)/.test(key)?d:new Float32Array(d.length)])):samples
+      const game=audio.sound({context,bankData})
+      await game.prepare()
+      game.update({dt:0})
+      for(let i=0;i<station;i++)game.nextStation()
+      game.start();game.start()
+      const baseline=active
+      const events=['horn','bell','mount','dismount','kick','bump','skid','stamp','pickup','done','tap','doorOpen','doorClose','startCar','startTruck','crashLight','crashHeavy','glass','skidGravel','jump','land','checkpoint','missionStart','missionDone','missionFail','cash','passengerIn','passengerOut','cameraShutter','mapOpen','mapClose','uiTick','heliDoor']
+      const signal={post:[8,4],go:1}
+      function tick(i){
+        const t=i/20,state={dt:.05,crowd:1,pos:[0,0],yaw:0,temples:[]}
+        if(isolated){
+          if(name==='fight'){
+            const j=(i-4)/14
+            if(fight[j])game.play(fight[j],{female:j===7,dx:j%2?4:-4,dz:1,gain:.78})
+            return
+          }
+          if(i===5&&!speed)game.play(ground)
+          // Exercise the live phase input as well as standalone fallback timing.
+          const stepPhase=ground==='metal'?(t*({walk:1.2356,jog:1.528,sprint:1.998}[pace])+.12)%1:undefined
+          game.update({dt:.05,speed,stepPhase,ground:ground==='wet'?'stone':ground,wet:ground==='wet'?1:0,enclosed:1})
+          return
+        }
+        if(station>=0||name==='switch')Object.assign(state,{dt:0,crowd:0,ride:'tempo'})
+        if(name==='switch'&&[30,60,90].includes(i))game.nextStation()
+        if(name==='junction'){
+          signal.go=t<1?1:t<3.6?-1:0
+          state.signals=[signal]
+          if(i===105)game.play('conductor',{dx:-8,dz:3})
+        }
+        if(['tihar','late-night','festival-car'].includes(name)){
+          Object.assign(state,{pos:[318,-154],tihar:true,night:1,hour:name==='late-night'?2:19,place:'Asan'})
+          if(name==='festival-car')Object.assign(state,{ride:'taxi',speed:8,throttle:.63,rain:.77})
+        }
+        if(name==='charumati'){
+          Object.assign(state,{place:'Charumati Stupa',hour:7,crowd:.27})
+          if(i===94)game.play('wheel',{dx:1,dz:1})
+        }
+        if(name==='balaju')Object.assign(state,{place:'Balaju Baisdhara',pos:[-734,-3144+9*Math.abs(t-4)],crowd:.27})
+        if(name==='stadium')Object.assign(state,{place:'Dasharath Rangasala',pos:[584,875],hour:15})
+        if(name==='kirtipur')Object.assign(state,{place:'Bagh Bhairab',enclosed:.71})
+        if(name==='hill'||name==='bike-descent')Object.assign(state,{ride:name==='hill'?'micro':'cycle',speed:7,throttle:name==='hill'?.7:0,grade:(name==='hill'?1:-1)*.1*Math.min(1,t/5),radio:false})
+        if(name==='storm-roofs')Object.assign(state,{rain:1,flash:i===20?.5:0,indoors:t>2&&t<5?1:0,ride:t>5?'taxi':null,radio:false,crowd:.1})
+        if(name==='run')state.speed=4.2
+        if(name==='moto')Object.assign(state,{ride:name,speed:t<6?t*20/6:10*(8-t),throttle:t<6?1:0,braking:t>=6})
+        if(name==='scooter')Object.assign(state,{ride:name,speed:Math.min(12,t*4),throttle:.72})
+        if(name==='cycle')Object.assign(state,{ride:name,speed:6,throttle:t<4?1:0})
+        if(name==='rain')Object.assign(state,{wet:1,night:1,temples:[[12,-8]]})
+        if(name==='shots'){
+          state.crowd=0
+          if(i%14===0)game.play(events[i/14])
+        }
+        if(name==='old-town-noon')Object.assign(state,{enclosed:.85,temples:[[28,4]],speed:1.4,ground:'stone'})
+        if(name==='boudha-dawn')Object.assign(state,{place:'Boudhanath',hour:6,crowd:.34})
+        if(name==='pashupati-evening')Object.assign(state,{place:'Pashupatinath',hour:18,water:.8,night:.25})
+        if(name==='rain-night'){
+          Object.assign(state,{rain:1,night:1,water:.4,indoors:.27})
+          if(i===5||i===82)game.play('thunder',{far:i===5})
+        }
+        if(name==='truck-passing')Object.assign(state,{crowd:.22,traffic:[{kind:'tipper',speed:15,x:15*(t-4),z:4,dx:1,dz:0}]})
+        if(['ring-road-taxi','street','idle','entry','pileup'].includes(name)||drive){
+          const kinds=['micro','jeep','tempo','taxi','hatch','bus','moto','pickup']
+          Object.assign(state,{ride:'taxi',speed:drive?12+8*Math.sin(t):Math.min(t*3.8,22),throttle:t%8<6?.89:.08,
+            traffic:kinds.map((kind,j)=>({kind,x:7*j-28+13*Math.sin(t+j),z:6+j,speed:12,dx:1,dz:0})),
+            aircraft:[{kind:'jet',x:80*t-340,y:80,z:92,speed:80}]})
+          if(name==='street'||name==='idle'||name==='entry'){
+            Object.assign(state,{ride:name==='street'||(name==='entry'&&t<2)?null:'taxi',speed:0,throttle:0,radio:false})
+            if(name==='entry'){
+              if(i===40)game.play('doorOpen')
+              if(i===49){game.play('doorClose');game.play('startCar')}
+            }
+          }
+          if(name==='pileup'){
+            Object.assign(state,{ride:'tipper',rain:1,wet:1,place:'Pashupati',hour:18,enclosed:.9})
+            if(i===40)for(const event of ['horn','bell','crashHeavy','glass','missionDone'])game.play(event)
+          }
+          if(drive){
+            state.ride=['taxi','hatch','jeep','micro','bus','private','tempo','tipper','pickup','van','police'][Math.floor(t/12)%11]
+            if(Math.floor(t)%2)state.traffic.reverse()
+          }
+          if(drive&&t>=300){game.mute(true);state.crowd=0;state.traffic=[];state.aircraft=[];state.ride=null;state.speed=0}
+        }
+        if(name==='helicopter-flight')Object.assign(state,{ride:'heli',rotor:Math.min(1,t*.39,(8-t)*.62),throttle:.84,airspeed:t*4,altitude:t*7})
+        if(name==='surfaces')Object.assign(state,{speed:2.3,ground:['stone','asphalt','dirt','grass','metal','wood'][Math.floor(t*.75)],crowd:.16})
+        if(name==='runway')Object.assign(state,{crowd:.1,aircraft:[{kind:'jet',x:t*65-260,y:Math.max(0,12-t*4),z:52,speed:65}]})
+        if(name==='plane')Object.assign(state,{ride:'plane',rotor:.87,airspeed:32,altitude:Math.max(0,18-3*t),stall:t>2&&t<3})
+        if(name==='menu')Object.assign(state,{crowd:0,menu:true})
+        if(name==='animals'){
+          state.crowd=0;state.dt=0 // Freeze unrelated bird and street timers.
+          const k=[6,21,36,55,101,130].indexOf(i)
+          if(k>=0)game.play(['bark','bark','bark','moo','screech','flutter'][k],{gain:.8,dx:k%2?4:-4,dz:1})
+        }
+        if(name==='silence'){
+          state.ride='bus'
+          if(i===20||i===60)game.mute(i===20)
+          if(i===80||i===120)game.pause(i===80)
+        }
+        const start=performance.now()
+        game.update(state)
+        cost+=performance.now()-start
+      }
+      tick(0)
+      const stops=Array.from({length:length*20-1},(_,i)=>context.suspend((i+1)/20))
+      const rendering=context.startRendering()
+      for(let i=0;i<stops.length;i++){
+        await stops[i]
+        tick(i+1)
+        await context.resume()
+      }
+      const result=await rendering,L=result.getChannelData(0),R=result.getChannelData(1)
+      if(speed){
+        const surface=ground==='wet'?'stone':ground
+        if(steps.some((key,i)=>!key.startsWith(surface)||key===steps[i-1])||new Set(steps).size<5)
+          throw Error('Wrong or repeated footfall '+name+' '+steps)
+        if(Math.abs(steps.length-({walk:24,jog:30,sprint:39}[pace]))>1)throw Error('Cadence '+name+' '+steps.length)
+      }
+      if(drive){
+        if(!L.every(Number.isFinite)||!R.every(Number.isFinite))throw Error('Invalid drive sample')
+        if(active!==baseline)throw Error('After drive '+active+' nodes, expected '+baseline)
+        return {peakNodes,active,cost:cost/(length*20)}
+      }
+      if(name==='switch'&&(game.station!=='Off'||L.slice(6*rate).some(x=>Math.abs(x)>.00001)))throw Error('Radio off leaked')
+      if(name==='fight')for(const [j,key] of fight.entries()){
+        const i=(4+14*j)*rate/20
+        const power=c=>c.slice(i,i+rate*.35).reduce((a,x)=>a+x*x,0)
+        const a=power(L),b=power(R)
+        if((j%2?b:a)<Math.max(.01,2*(j%2?a:b)))throw Error('Missing or misplaced '+key)
+      }
+      if(name==='animals'){
+        for(const [k,i] of [6,21,36,55,101,130].entries()){
+          const power=c=>c.slice(i*rate/20+240,i*rate/20+5300).reduce((a,x)=>a+x*x,0)
+          const a=power(L),b=power(R)
+          if((k%2?b:a)<Math.max(.05,2*(k%2?a:b)))throw Error('Animal missing or wrong side '+k+' '+a+' '+b)
+        }
+      }
+      if(name==='entry'){
+        // Compare short-window power around boarding through starter release.
+        let previous=0
+        for(let j=2*rate;j<4*rate;j+=480){
+          const rms=Math.sqrt(L.slice(j,j+480).reduce((a,x)=>a+x*x,0)/480)
+          if(Math.abs(rms-previous)>.18)throw Error('Boarding level jump')
+          previous=rms
+        }
+      }
+      let peak=0,sum=0
+      const pcm=new Int16Array(frames*2)
+      for(let i=0;i<pcm.length;i++){
+        const x=(i%2?R:L)[i>>1]
+        if(!Number.isFinite(x))throw Error(name+' nonfinite sample')
+        const t=(i>>1)/rate
+        if(name==='silence'&&((t>1.4&&t<3)||(t>4.4&&t<6))&&Math.abs(x)>1e-6)throw Error('Mute/pause leaked')
+        sum+=x*x;peak=Math.max(peak,Math.abs(x))
+        pcm[i]=Math.round(x*32767)
+      }
+      // Hann-windowed energy scan of the dominant exhaust harmonic.
+      function dominant(t){
+        let best=0,hz=0
+        for(let f=60;f<=170;f++){
+          let re=0,im=0
+          for(let i=-2400;i<2400;i+=6){
+            const x=L[Math.round(t*rate)+i]*(1+Math.cos(Math.PI*i/2400)),p=2*Math.PI*f*i/rate
+            re+=x*Math.cos(p);im+=x*Math.sin(p)
+          }
+          const power=re*re+im*im
+          if(power>best){best=power;hz=f}
+        }
+        return hz
+      }
+      const bands=name==='moto'?[.87,1.44,1.83,2.65,3.04,4.14,4.54,5.64,5.96].map(dominant):[]
+      // Log-frequency spectrogram from stereo frames (35 Hz to 10 kHz).
+      const canvas=document.createElement('canvas'),w=canvas.width=512,h=canvas.height=180
+      const g=canvas.getContext('2d'),pixels=g.createImageData(w,h)
+      for(let row=0;row<h;row++){
+        const f=35*(10000/35)**(1-row/h),n=Math.min(3072,Math.max(384,Math.round(rate*12/f)))
+        const a=new Float32Array(n),b=new Float32Array(n)
+        for(let j=0;j<n;j++){
+          const angle=2*Math.PI*j*f/rate,window=1-Math.cos(2*Math.PI*j/n)
+          a[j]=Math.cos(angle)*window;b[j]=Math.sin(angle)*window
+        }
+        for(let col=0;col<w;col++){
+          const offset=Math.floor((frames-n)*col/w)
+          let re=0,im=0
+          for(let j=0;j<n;j++){
+            const x=(L[offset+j]+R[offset+j])*.5
+            re+=a[j]*x;im+=b[j]*x
+          }
+          const db=20*Math.log10(Math.hypot(re,im)/n+1e-8),v=(db+88)/68,i=(row*w+col)*4
+          pixels.data.set([Math.max(0,Math.min(255,(v-.32)*500)),Math.max(0,Math.min(255,(v-.62)*720)),Math.max(0,Math.min(255,v*340)),255],i)
+        }
+      }
+      g.putImageData(pixels,0,0)
+      g.fillStyle='white';g.fillText(name,6,13)
+      const bytes=new Uint8Array(pcm.buffer)
+      let raw=''
+      for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
+      return {spectrum:canvas.toDataURL().split(',')[1],peak,rms:Math.sqrt(sum/pcm.length),wav:btoa(raw),bands}
+    },name)
+    if(name==='drive'){
+      console.log({active,peakNodes,cost})
+      if(active>60||peakNodes>160||cost>=.1)throw Error('Drive budget')
+      continue
+    }
+    const pcm=Buffer.from(wav,'base64'),hdr=Buffer.alloc(44)
+    hdr.write('RIFF');hdr.writeUInt32LE(36+pcm.length,4);hdr.write('WAVEfmt ',8)
+    hdr.writeUInt32LE(16,16);hdr.writeUInt16LE(1,20);hdr.writeUInt16LE(2,22)
+    hdr.writeUInt32LE(24000,24);hdr.writeUInt32LE(96000,28);hdr.writeUInt16LE(4,32)
+    hdr.writeUInt16LE(16,34);hdr.write('data',36);hdr.writeUInt32LE(pcm.length,40)
+    writeFileSync('checks/sound/'+name+'.wav',Buffer.concat([hdr,pcm]))
+    writeFileSync('checks/sound/'+name+'.png',Buffer.from(spectrum,'base64'))
+    if(walks.includes(name)||name.startsWith('reference-')||name.startsWith('contact-')){
+      const low=bass(pcm)
+      console.log(name,'peak',peak.toFixed(4),'RMS',rms.toFixed(5),'below 120 Hz %',low.toFixed(3))
+      if(name==='reference-horn')levels.horn=peak
+      else if(!(low<3&&peak>.01&&peak<levels.horn*.45))throw Error('Contact spectrum or level '+name)
+      continue
+    }
+    levels[name]=rms
+    console.log(name,'peak',peak.toFixed(4),'RMS',rms.toFixed(4))
+    if(bands.length){
+      console.log('Exhaust Hz, alternating rise and shift:',bands.join(' '))
+      for(let i=1;i<bands.length;i++){
+        if((bands[i]-bands[i-1])*(i%2?1:-1)<5)throw Error('Missing rev rise or shift at sample '+i)
+      }
+    }
+    if(!(peak<=.8&&rms>.004&&rms<.16))throw Error('Invalid level for '+name)
+  }
+  if(levels['late-night']>=levels.tihar*.55)throw Error('Festival too loud at 02:00')
+  if(levels.idle>levels.street*1.25||levels['ring-road-taxi']>levels.street*1.55)throw Error('Engine dominates the street')
+  if(levels.run>levels.bed*1.3)throw Error('Footsteps dominate the street')
+  // Require at least twice the bed's power so the added layer clears the bed.
+  for(const key of ['moto','scooter'])if(levels[key]**2<=2*levels.bed**2)throw Error(key+' too quiet')
+}finally{await browser.close()}

@@ -9,7 +9,7 @@ import {annapurna} from './annapurna.js'
 
 const list=[taleju,akashBhairav,majuDega,gaddiBaithak,durbarShrines,annapurna]
 // Footprint centres, used to keep full detail visible from further away.
-export const sites=[[-102.7,121.7],[42.1,-.4],[-278.8,192.4],[-317.7,229],[-221.2,216.8],[-247.4,175.9],[-188.1,141.3],[318,-151.4]]
+export const sites=[[-102.7,121.7],[42.1,-.4],[-278.8,192.4],[-317.7,229],[-221.2,216.8],[-247.4,175.9],[-188.1,141.3],[318,-151.4],[402.42,308.23]]
 // OpenStreetMap has the Annapurna temple only as a point. This square stands on
 // that point so walking, props and the camera treat it as a wall. Same format as
 // the mapped buildings; seed -1 marks it as added by the game.

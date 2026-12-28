@@ -1,0 +1,138 @@
+import {Color,Vector3,Vector4,MathUtils} from 'three'
+import {kathmandu,presets} from './weather.js'
+
+const {sin,cos,PI}=Math,rad=PI/180,lat=27.706*rad
+const smooth=MathUtils.smoothstep,wrap=h=>(h%24+24)%24
+// Fractional-year solar declination and equation of time. East, up, south.
+// The accelerated game uses an early April sky. Live mode follows the seasons.
+export function solar(hour,day=96,out=new Vector3()){
+  const g=2*PI/365*(day-1+(hour-12)/24)
+  const eq=229.18*(.000075+.001868*cos(g)-.032077*sin(g)-.014615*cos(2*g)-.040849*sin(2*g))
+  const dec=.006918-.399912*cos(g)+.070257*sin(g)-.006758*cos(2*g)+.000907*sin(2*g)-.002697*cos(3*g)+.00148*sin(3*g)
+  const h=rad*((hour-12)*15+85.309-5.75*15+eq*.25)
+  return out.set(-cos(dec)*sin(h),sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(h),
+    sin(lat)*cos(dec)*cos(h)-cos(lat)*sin(dec))
+}
+
+// Each cone has a world-space origin and unit axis. Positions in metres, half
+// angle in radians. Submit the whole visible list each update, [] to switch off.
+export function headlights(){
+  const lamps=Array.from({length:6},()=>new Vector4()),axes=lamps.map(()=>new Vector4()),count={value:0}
+  const body=new Float32Array(lamps.length),playerCar={value:false}
+  let manual=false
+  function cone(i,x,y,z,dx,dy,dz,power,angle,length=0){
+    body[i]=length
+    lamps[i].set(x,y,z,power)
+    axes[i].set(dx,dy,dz,0).normalize().w=cos(MathUtils.clamp(angle,.01,1.55))
+  }
+  function setHeadlights(list){
+    manual=list!=null
+    playerCar.value=false
+    count.value=Math.min(list?.length??0,6)
+    for(let i=0;i<count.value;i++){
+      const {position,direction,power=1,angle=.45}=list[i]
+      cone(i,...position,...direction,power,angle)
+    }
+  }
+  // Pass null to release manual control back to the player and nearby traffic.
+  function follow(cars,focus,ride,height,length,night){
+    if(manual)return
+    count.value=0
+    playerCar.value=ride?.type==='car'
+    if(night<.01)return
+    if(ride&&ride.type!=='air'&&ride.kind!=='cycle'){
+      const dx=sin(ride.heading),dz=-cos(ride.heading)
+      cone(count.value++,ride.pos[0]+dx*length,height+.88,ride.pos[1]+dz*length,dx,-.16,dz,night*1.25,.48,2*length)
+    }
+    const closest=cars.filter(c=>!c.parked&&Number.isFinite(c.y)&&(c.x-focus[0])**2+(c.z-focus[1])**2<48**2)
+    closest.sort((a,b)=>a.distance-b.distance)
+    for(const c of closest){
+      if(count.value===6)break
+      const power=night*(1-smooth(c.distance,24**2,48**2))*(c.bike?.54:1.)
+      cone(count.value++,c.x+c.fx*c.l,c.y+.8,c.z+c.fz*c.l,c.fx,-.16,c.fz,power,.42,2*c.l)
+    }
+  }
+  return {uniforms:{playerCar,beamCount:count,beamPos:{value:lamps},beamAxis:{value:axes},bodyLength:{value:body}},setHeadlights,follow}
+}
+export function atmosphere(u,ambient,sun){
+  let hour=9.15,goal=hour,mode='cycle',day=96
+  const now={...presets.sun},target={...now}
+  const scratch=new Color(),mix=(c,r,g,b,t)=>c.lerp(scratch.setRGB(r,g,b),t)
+  const solarDir=new Vector3(),skyTop=new Color(),direct=new Color(),bounce=new Color()
+  Object.assign(u,{solarDir:{value:solarDir},skyTop:{value:skyTop},direct:{value:direct},bounce:{value:bounce},
+    cloud:{value:0},mist:{value:0},flash:{value:0},dusk:{value:0},damp:{value:0}})
+  function setTime(h,play='paused',instant=false){
+    if(play==='now'){
+      const live=kathmandu()
+      h=live.hour;day=live.day
+    }else if(play==='cycle')day=96
+    else if(play!=='paused')return
+    if(!Number.isFinite(h))return
+    mode=play;goal=wrap(h)
+    if(instant)hour=goal
+  }
+  function setWeather(values,instant=false){
+    for(const key in target)if(Number.isFinite(values[key])){
+      target[key]=MathUtils.clamp(values[key],0,1)
+      if(instant)now[key]=target[key]
+    }
+    if(instant&&Number.isFinite(values.rain))u.damp.value=now.rain
+  }
+  function tick(dt,time){
+    if(mode==='now'){
+      const live=kathmandu();day=live.day;goal=live.hour
+    }else if(mode==='cycle')goal=wrap(goal+dt/60)
+    const jump=wrap(goal-hour+12)-12
+    hour=Math.abs(jump)<.008?goal:wrap(hour+jump*(1-Math.exp(-dt*4.8)))
+    for(const key in target){
+      const d=target[key]-now[key]
+      now[key]=Math.abs(d)<.001?target[key]:now[key]+d*(1-Math.exp(-dt*3.75))
+    }
+    const {rain,cloud,fog}=now
+    solar(hour,day,solarDir)
+    const y=solarDir.y,daylight=smooth(y,-.15,.14),high=smooth(y,.01,.59)
+    const night=1-smooth(y,-.17,.04),dusk=(1-smooth(y,.015,.34))*smooth(y,-.16,-.012)
+    const twilight=(1-smooth(y,-.15,.005))*smooth(y,-.31,-.12)
+    const veil=Math.max(cloud,rain,fog*.86),grey=smooth(veil,.23,1)
+    // Distant double flash, with an uneven interval and a short afterglow.
+    const t=time%71,bolt=Math.min(Math.abs(t-8),Math.abs(t-39),Math.abs(t-58))
+    const flash=smooth(rain,.65,.98)*(.62*Math.exp(-bolt*17)+.27*Math.exp(-Math.abs(bolt-.22)*26))
+    u.flash.value=flash;u.cloud.value=cloud;u.mist.value=fog;u.dusk.value=dusk*(1-grey)
+    u.wet.value=rain;u.night.value=night
+    // Precipitation stops before the road dries. A weather preset snapped
+    // with instant=true also resets the film, keeping QA views independent.
+    u.damp.value=Math.max(rain,u.damp.value-dt*(.025+.035*high))
+    const power=(.037+(1.32+.37*high)*smooth(y,-.042,.15))*(1-.96*grey)*(1-.55*fog)
+    u.sunPower.value=power
+    // The moon takes over below the horizon, while direct light is at its minimum.
+    u.sunDir.value.copy(solarDir).multiplyScalar(y<-.04?-1:1)
+    direct.setRGB(1,.315,.085)
+    mix(direct,1,.91,.74,high)
+    mix(direct,.45,.64,1,night)
+    direct.multiplyScalar(power)
+    bounce.setRGB(.034,.054,.101)
+    mix(bounce,.087,.121,.216,twilight)
+    mix(bounce,.25,.32,.48,daylight)
+    // Sky fill plus sun reflected from ochre brick, pale stone and dust.
+    mix(bounce,.55,.555,.59,high)
+    mix(bounce,.30,.266,.35,dusk*.32*(1-grey))
+    mix(bounce,.58,.635,.70,grey*daylight)
+    bounce.multiplyScalar(1-(.44-.24*night)*rain).addScalar(flash*.54)
+    skyTop.setRGB(.002,.005,.019)
+    mix(skyTop,.018,.043,.143,twilight)
+    mix(skyTop,.025,.096,.32,daylight)
+    mix(skyTop,.054,.235,.60,high)
+    mix(skyTop,.22,.285,.36,grey*daylight)
+    skyTop.multiplyScalar(1-.51*rain).addScalar(flash)
+    const haze=u.fogColor.value.setRGB(.019,.037,.083)
+    mix(haze,.238,.246,.415,twilight)
+    mix(haze,.80,.92,1.08,daylight)
+    mix(haze,.66,.745,.81,grey*daylight)
+    haze.multiplyScalar(1-.47*rain).addScalar(flash)
+    ambient.color.copy(bounce);ambient.groundColor.copy(bounce).multiplyScalar(.61)
+    ambient.intensity=PI
+    sun.position.copy(u.sunDir.value).multiplyScalar(10);sun.color.copy(direct);sun.intensity=PI
+    return 1-.31*rain-.15*night-.16*fog
+  }
+  return {tick,setTime,setWeather,clock:()=>({hour,mode,night:u.night.value,damp:u.damp.value,...now})}
+}

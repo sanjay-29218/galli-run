@@ -1,3 +1,4 @@
+import {statue as carve} from '../statues.js'
 // Surveyed edge pointing along local +x, with the public facade at +z.
 // See research/landmarks/durbar-shrines for photos and interpretation.
 const sites={
@@ -156,21 +157,7 @@ export function durbarShrines(batch,b,detail){
     const grey=0x8c8377
     box(x,4.63,1.21,1.43,0,.98,stone,33)
     box(x,4.63,1.31,1.53,.95,.16,white,33)
-    oval(x,1.68,4.42,.51,.725,.62,grey)
-    oval(x,2.32,4.78,.53,.55,.5,grey)
-    oval(x,2.18,5.15,.39,.235,.28,0xaaa093)
-    if(!detail)return
-    for(const s of [-1,1]){
-      drum(x+s*.29,4.98,1.16,.146,.84,stone,.18,8,33)
-      oval(x+s*.29,1.2,5.07,.181,.131,.26,grey)
-      oval(x+s*.41,1.54,4.31,.218,.438,.454,grey)
-      oval(x+s*.38,2.69,4.8,.15,.19,.106,grey)
-      oval(x+s*.19,2.42,5.19,.094,.069,.059,black)
-      rod(x+s*.067,2.485,x+s*.317,2.574,5.188,.059,grey)
-      for(let j=0;j<4;j++)oval(x+s*(.45-.028*j),2.45-.17*j,4.91,.122,.134,.15,0x746b60,5)
-    }
-    oval(x,2.26,5.361,.163,.097,.097,black)
-    oval(x,2.087,5.38,.234,.045,.034,black)
+    carve(batch,x<0?'singha':'singhini',at(x,4.63),1.11,a,.81,grey,53,detail?0:2)
   }
   function house(){
     platform(1.52,6)

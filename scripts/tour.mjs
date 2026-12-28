@@ -7,7 +7,7 @@ const [dir,list]=args,b=await openBrowser()
 try{
   const p=await capturePage(b,w,h)
   for(const at of list.split(',').map(Number)){
-    if(at){await p.evaluate(()=>{const s=document.querySelector('#action span').textContent;if(s==='Run')document.querySelector('#action').click()})}
+    if(at){await p.evaluate(()=>{const s=document.querySelector('#action span').textContent;if(s==='Auto')document.querySelector('#action').click()})}
     const info=await p.evaluate(at=>window.__probe.sample(at),at)
     await p.waitForTimeout(700)
     await p.screenshot({path:`${dir}/${w}-${String(at).padStart(3,'0')}.png`})
