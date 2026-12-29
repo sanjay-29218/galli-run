@@ -10,15 +10,18 @@
 //   forget(name)             the bytes have been turned into something else and may go
 //   ahead(names, priority)   fetch what will be needed soon (nothing to do in the single file)
 //   bytes                    {done, total} of what has been asked for
-// Lower numbers come first. Only priority 0 is fetched before open() is called.
+//   received(name)           bytes received for an online pack, including partial downloads
+// Lower numbers come first. Only priority 0, feedback and lobby pictures may arrive before open().
 // A quality level leaves packs out through globalThis.galliWants?.(name): false means never.
 // A file that has gone quiet is asked for again after five seconds: one stuck request must not
 // hold the city back. Each further try gets more time, because not every server can go on from
 // the middle, and so do a file that is mostly here and a line that is slow as a whole.
 const URGENT=0,STALL=[5000,8000,15000,30000,60000],PATIENT=15000,SLOW=200,WAITS=[1,2,4,8,15,30,60]
 const early=/^(lobby-|feedback$)/
+const scene=/^lobby-scene-/
 // What a name is worth when the caller does not say.
 export function rank(name){
+  if(scene.test(name))return 3
   if(name==='feedback')return .5
   if(/^lobby-(card|hour|sky|face)/.test(name))return 1
   if(/^(map-book|place-small)/.test(name))return 2
@@ -82,7 +85,7 @@ export function pagePacks(take,all){
 // The online folder. `list` is {name: [file, bytes]}.
 export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs',gone}={}){
   const jobs=new Map(),news=board(),bytes={done:0,total:0}
-  let opened=false,active=0,urgent=0,came=0,since=0
+  let opened=false,active=0,urgent=0,came=0,since=0,preview=false
   // Bytes a millisecond over all files together, which is kilobytes a second.
   const slow=()=>came/(performance.now()-since+1)<SLOW
   // No store in private windows or on plain http: the browser's own cache has to do then.
@@ -136,12 +139,23 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
     }finally{clearInterval(timer)}
   }
   async function run(job){
-    active++;job.state='loading'
+    // One low-priority photograph can travel alongside the city. It never
+    // occupies a game lane, even if the connection stalls on that picture.
+    const photo=scene.test(job.name)
+    if(photo)preview=true
+    else active++
+    job.state='loading'
     if(!job.priority)urgent++
-    const release=()=>{active--;if(!job.priority)urgent--;turn()}
+    const release=()=>{
+      if(photo)preview=false
+      else active--
+      if(!job.priority)urgent--
+      turn()
+    }
     let data=job.tries?null:await kept(job.name)
     if(data){job.got=data.length;bytes.done+=data.length;job.kept=true}
     else try{data=await fetchInto(job)}catch(error){
+      if(photo){job.state='skipped';delete job.data;job.done(null);news.tell();release();return}
       job.tries++;job.state='waiting';job.pause=true;news.tell();release()
       if(job.missing)gone?.(job.name,job.priority===URGENT,job.tries)
       await sleep(1000*WAITS[Math.min(job.tries,WAITS.length)-1]*(.8+Math.random()*.4))
@@ -152,10 +166,13 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
     job.done(data);news.tell();release()
   }
   function turn(){
-    while(active<lanes){
+    while(active<lanes||!preview){
       let next
       for(const job of jobs.values()){
-        if(job.state!=='waiting'||job.pause||job.priority>URGENT&&(urgent||!opened&&!early.test(job.name)))continue
+        if(job.state!=='waiting'||job.pause)continue
+        if(scene.test(job.name)){
+          if(preview)continue
+        }else if(active>=lanes||job.priority>URGENT&&(urgent||!opened&&!early.test(job.name)))continue
         if(!next||job.priority<next.priority)next=job
       }
       if(!next)return
@@ -163,7 +180,7 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
     }
   }
   const packs={
-    bytes,change:news.change,
+    bytes,change:news.change,received:name=>jobs.get(name)?.got??0,
     has:name=>name in list&&wanted(name),drop,
     names:pattern=>Object.keys(list).filter(n=>pattern.test(n)&&packs.has(n)),
     ready:name=>jobs.get(name)?.state==='ready',

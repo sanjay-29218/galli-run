@@ -140,7 +140,7 @@
 <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span> · </span><button id="credits">Data &amp; art</button></div>
 <div id="loading">
  <div class="shutter">
-  <div id="scenes"><img id="firstScene" alt="" src="__FIRST__" data-scene="first" style="object-position:56% 60%"></div>
+  <div id="scenes"><img id="firstScene" alt="" src="__FIRST__" data-scene="first" style="object-position:49% 50%"></div>
   <div class="status"><span role="status">Loading Kathmandu…</span></div>
  </div>
 </div>
@@ -164,7 +164,7 @@
    </div>
   </div>
   <div class="go">
-  <button id="play" autofocus><svg><use href="#go"/></svg>Play<span id="playFrom"></span></button>
+  <button id="play" autofocus><svg><use href="#go"/></svg><span id="playLabel">Play</span><span id="playFrom"></span><span id="loadButton">Loading… 0%</span><small id="queuePlay">Play when ready</small></button>
   <button id="playFriends" hidden>Play with friends</button>
   <details id="options"><summary>Settings</summary>
     <label><span>Quality<small id="levelNow"></small></span><select id="quality" aria-describedby="levelNow"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
@@ -192,8 +192,12 @@
   <p id="deviceNote" aria-live="polite"></p>
   </div>
   <p class="keycaps"><span><kbd>W A S D</kbd>walk</span><span><kbd>Shift</kbd>sprint</span><span><kbd>Space</kbd>jump</span><span><kbd>E</kbd>ride</span><span><kbd>M</kbd>map</span><span><kbd>C</kbd>camera</span></p>
-  <div class="sceneInfo"><p class="sceneName"><b id="sceneNe" lang="ne">स्वयम्भू</b><span id="sceneEn">Swayambhu at sunrise</span></p><p id="sceneTip"></p></div>
-  <div id="lamps" role="progressbar" aria-label="Loading Kathmandu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+  <div class="sceneInfo"><p class="sceneName"><b id="sceneNe" lang="ne">स्वयम्भू</b><span id="sceneEn">Swayambhu in the afternoon</span></p><p id="sceneTip"></p></div>
+  <div id="loadLine">
+   <p><span lang="ne">काठमाडौँ बन्दै छ</span> · Loading Kathmandu… <b id="loadPercent">0%</b> <span id="loadPhase">Downloading the city</span></p>
+   <div id="lamps" role="progressbar" aria-label="Loading Kathmandu" aria-describedby="loadPhase" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+  </div>
+  <span id="playReady" role="status"></span>
   <a class="mapCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
  </div>
 </dialog>

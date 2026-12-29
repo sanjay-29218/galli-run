@@ -34,7 +34,24 @@ globalThis.galliWants=n=>n!=='x.webp';assert(!p.has('x.webp'));assert.equal(awai
   globalThis.galliWants=n=>n!=='x-near'
   const {part,run}=inParts(async()=>{},p);let ran=0;part('cars',{extra:['x-near']},()=>ran++);await run();assert.equal(ran,1)
   delete globalThis.galliWants;assert(p.has('x-near'),'refused by a level is not given up on');assert.equal((await p.request('x-near')).length,4)
-  globalThis.setTimeout=soon;console.log('online packs OK')
+  globalThis.setTimeout=soon
+  // Hold both the only game lane and the first photo. A second photo waits,
+  // but the next urgent pack can run even while the first photo is stuck.
+  const order=[],finish={}
+  globalThis.fetch=url=>new Promise(resolve=>{
+    const name=url.split('/').pop()
+    order.push(name);finish[name]=()=>resolve({ok:true,status:200,body:body([full],false)})
+  })
+  const one='lobby-scene-a',two='lobby-scene-b'
+  const q=filePacks(Object.fromEntries(['city','art',one,two].map(n=>[n,[n,4]])),{lanes:1})
+  const city=q.request('city',0),art=q.request('art',0),a=q.request(one),b=q.request(two)
+  const tick=()=>new Promise(resolve=>setImmediate(resolve))
+  await tick();assert.deepEqual(order,['city',one])
+  finish.city();await city;await tick();assert.deepEqual(order,['city',one,'art'])
+  assert.equal(q.received('city'),4);assert.equal(q.received(one),0)
+  finish.art();finish[one]();await Promise.all([art,a]);await tick()
+  assert.equal(order.at(-1),two);finish[two]();await b
+  console.log('online packs OK')
 }
 
 // Lines that are slow, stuck or both, on a clock that runs a hundred times faster.

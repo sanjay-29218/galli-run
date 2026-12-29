@@ -9,6 +9,7 @@ import {dirname} from 'node:path'
 import {gz,squeezeMap,squeezeTiles,squeezeCabins,squeezeCarvings} from './squeeze.mjs'
 import {inflateSync} from 'fflate'
 import {bakeStart} from './bake-start.mjs'
+import {scenes} from '../src/lobby-views.js'
 
 const read=path=>readFileSync(path,'utf8')
 const font=path=>readFileSync('node_modules/'+path).toString('base64')
@@ -140,12 +141,11 @@ for(const n of files.sort((a,b)=>a.endsWith('.glb')-b.endsWith('.glb'))){
   const path='assets/runtime/'+n
   ;(tier1Set.has(n)?tier1:tier2).push((n.endsWith('.glb')?zipped:payload)(n,readFileSync(path)))
 }
-// The title screen's pictures (scripts/lobby-shots.mjs). The first is in the page itself; the
-// small ones follow the game's own files and the full-screen ones come last.
-const lobbyPicture=name=>readFileSync(`assets/lobby/${name}.webp`)
-const lobbyFiles=readdirSync('assets/lobby').map(n=>n.replace('.webp','')).filter(n=>n!=='scene-first')
-const small=lobbyFiles.filter(n=>!n.startsWith('scene-')),large=lobbyFiles.filter(n=>n.startsWith('scene-'))
-tier2.unshift(...small.map(n=>payload('lobby-'+n,lobbyPicture(n))))
+// Read by scene id so a missing photograph breaks the build.
+const picture=name=>readFileSync(`assets/lobby/${name}.${name.startsWith('scene-')?'avif':'webp'}`)
+const lobbyPack=name=>payload('lobby-'+name,picture(name))
+const cards=readdirSync('assets/lobby').filter(n=>/^(card|hour|sky|face)-.*\.webp$/.test(n)).map(n=>n.slice(0,-5))
+tier2.unshift(...cards.map(lobbyPack))
 // First of all that follows the opening: the map may be the next thing one asks for.
 tier2.unshift(zipped('map-book',book.outputFiles[0].contents))
 const carvingsSrc=read('assets/runtime/carvings.js')
@@ -163,21 +163,27 @@ if(sounds.includes('field')){
 if(sounds.includes('voices.mp3')&&sounds.includes('voices.json')){
   for(const file of ['voices.mp3','voices.json'])tier2.push(payload(file,readFileSync('assets/runtime/'+file)))
 }
-tier2.push(...large.map(n=>payload('lobby-'+n,lobbyPicture(n))))
+// In the streamed single file one small mountain view precedes the game. The
+// remaining photographs never sit between the city and its pedestrians.
+const [early,...later]=scenes.slice(1).map(s=>lobbyPack('scene-'+s.id+'-small'))
+tier2.push(early,...later)
+const first=picture('scene-first')
 const page=(code,body)=>read('src/index.html')
-  .replace('__FIRST__',()=>'data:image/webp;base64,'+lobbyPicture('scene-first').toString('base64'))
+  .replace('__FIRST__',()=>'data:image/avif;base64,'+first.toString('base64'))
   .replace('/*STYLE*/',()=>css)
   .replace('<!--SYMBOLS-->',()=>symbols)
   .replace('/*APP*/',()=>code)
   .replace('</body>',()=>body+'</body>')
 // Base64 characters of tier 1, so the loading lamps can tell how much of it has arrived.
 const inside=p=>p.data.toString('base64'),total=tier1.reduce((n,p)=>n+Math.ceil(p.data.length/3)*4,0)
-const html=page(await openingWith([...tier1,...tier2].map(p=>p.name)),`<script>galliOpen.total=${total}</script>`+
+const tag=p=>`<script type="text/plain" id="p-${p.name}">${inside(p)}</script>`
+const html=page(await openingWith([...tier1,...tier2].map(p=>p.name)),tag(early)+`<script>galliOpen.total=${total}</script>`+
   tier1.map(p=>`<script type="text/plain">${inside(p)}</script><script>galliOpen.read(${JSON.stringify(p.name)})</script>`).join('')+
   '<script>galliOpen.start().catch(galliOpen.fail)</script>'+
-  tier2.map(p=>`<script type="text/plain" id="p-${p.name}">${inside(p)}</script>`).join(''))
+  tier2.filter(p=>p!==early).map(tag).join(''))
 const size=list=>list.reduce((n,p)=>n+p.data.length,0)
 console.log('Before Play',size(tier1),'bytes, after it',size(tier2))
+console.log('Including embedded photos before Play',size(tier1)+first.length+early.data.length,'bytes standalone,',size(tier1)+first.length,'online')
 if(process.env.GALLI_SIZES)for(const [tier,list] of [[1,tier1],[2,tier2]])
   for(const p of [...list].sort((a,b)=>b.data.length-a.data.length))console.log(tier,p.name,p.data.length)
 // GALLI_OUT lets several people build at once without sharing one file.
@@ -191,13 +197,15 @@ if(!process.env.GALLI_OUT||process.env.GALLI_SITE){
   rmSync(folder+'/packs',{recursive:true,force:true})
   mkdirSync(folder+'/packs',{recursive:true})
   const list={}
-  for(const p of [...tier1,...tier2]){
+  // The single file carries the light photographs only; online, large windows get the sharp ones.
+  const online=[...tier2,...scenes.slice(1).map(s=>lobbyPack('scene-'+s.id))]
+  for(const p of [...tier1,...online]){
     list[p.name]=[p.name.replace(/\.\w+$/,'')+'.'+p.hash+'.bin',p.data.length]
     writeFileSync(folder+'/packs/'+list[p.name][0],p.data)
   }
   // Empty marks where the single file has its packs, for code that asks whether there is one.
-  const marks=tier2.map(p=>`<template id="p-${p.name}"></template>`).join('')
+  const marks=online.map(p=>`<template id="p-${p.name}"></template>`).join('')
   const index=page(await openingWith({first:tier1.map(p=>p.name),list}),'').replace('<script>',()=>marks+'<script>')
   writeFileSync(folder+'/index.html',index)
-  console.log('Site',index.length,'bytes of page,',tier1.length+tier2.length,'packs,',size([...tier1,...tier2]),'bytes')
+  console.log('Site',Buffer.byteLength(index),'bytes of page,',tier1.length+online.length,'packs,',size([...tier1,...online]),'bytes')
 }

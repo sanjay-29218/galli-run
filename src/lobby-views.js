@@ -1,5 +1,5 @@
 // What the title screen shows and offers. The game reads it, and so does
-// scripts/lobby-shots.mjs, which takes the pictures from these same cameras.
+// scripts/lobby-shots.mjs, which has separate cameras for the stills.
 // A view is a camera [eye, target] in metres; `sway` is how far it drifts.
 // A stop is the place's own arrival stop, facing `face`. Behind the menu the camera aims
 // `drop` metres under the target, which lifts the landmark clear of the cards.
@@ -30,15 +30,20 @@ export const skies=[
   {id:'rain',ne:'पानी',en:'Rain'},
   {id:'fog',ne:'कुहिरो',en:'Fog'}
 ]
-// Full-screen pictures: the first is on the page from the start, the rest follow the game.
+// The embedded view, the early alternate in a streamed file, then the rest.
+// The focus keeps the subject in the narrow strip a portrait phone shows.
 export const scenes=[
-  {id:'first',ne:'स्वयम्भू',en:'Swayambhu at sunrise',focus:'56% 60%'},
-  {id:'pashupati',ne:'पशुपतिनाथ',en:'Pashupati at dusk',focus:'58% 50%'},
-  {id:'boudha',ne:'बौद्ध',en:'Boudha in the afternoon',focus:'50% 50%'},
-  {id:'patan',ne:'पाटन',en:'Patan Durbar Square',focus:'68% 45%'},
-  {id:'gali',ne:'इन्द्रचोक',en:'A rainy night near Indra Chowk',focus:'58% 50%'},
-  {id:'basantapur',ne:'वसन्तपुर',en:'Basantapur in the afternoon',focus:'55% 45%'},
-  {id:'thamel',ne:'ठमेल',en:'A shop street in Thamel',focus:'55% 50%'}
+  {id:'first',ne:'स्वयम्भू',en:'Swayambhu in the afternoon',focus:'49% 50%'},
+  {id:'peaks',ne:'हिमशृङ्खला',en:'Morning over the Kathmandu Valley',focus:'60% 50%'},
+  {id:'lamps',ne:'रानीपोखरी',en:'Lamplight on Rani Pokhari',focus:'54% 50%'},
+  {id:'patan',ne:'पाटन दरबार क्षेत्र',en:'Patan Durbar Square',focus:'55% 50%'},
+  {id:'ride',ne:'कोटेश्वर',en:'Riding through Koteshwor',focus:'50% 50%'},
+  {id:'boudha',ne:'बौद्ध',en:'Boudha in the afternoon',focus:'56% 50%'},
+  {id:'gali',ne:'इन्द्रचोक',en:'A rainy night near Indra Chowk',focus:'50% 50%'},
+  {id:'bhaktapur',ne:'भक्तपुर',en:'Nyatapola Temple in Bhaktapur',focus:'50% 50%'},
+  {id:'thamel',ne:'ठमेल',en:'A shop street in Thamel',focus:'50% 50%'},
+  {id:'pashupati',ne:'पशुपतिनाथ',en:'Pashupati at dusk',focus:'48% 50%'},
+  {id:'basantapur',ne:'वसन्तपुर',en:'Basantapur in the afternoon',focus:'95% 50%'}
 ]
 export const tips={
   keys:['Press E beside a bike, scooter or taxi to ride it.','M opens the valley map. Pick a landmark and go there.',

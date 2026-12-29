@@ -107,7 +107,7 @@ export function lobby(session,opening){
     // The first picture is drawn. `hydrated` resolves once trees, people and landmarks stand.
     ready(hydrated){
       opening.progress(.88)
-      $('welcome').classList.toggle('wait',!!opening.requested)
+      if(!opening.requested)opening.ready()
       const waitFor=!world||choice.place.id!=='basantapur'
       if(waitFor){opening.scene(scene(choice.place))}
       else cover(false)
@@ -127,9 +127,7 @@ export function lobby(session,opening){
       const stays=restored&&!picked
       if(!stays&&world&&!done&&!(at===choice.place.id&&at==='basantapur')){
         waiting=true
-        const button=$('play')
-        button.textContent='Starting…';button.setAttribute('aria-busy','true')
-        $('welcome').classList.add('wait')
+        opening.queue()
         opening.scene(scene(choice.place));cover(true)
         return false
       }
@@ -141,6 +139,7 @@ export function lobby(session,opening){
         world.inspect([x-Math.sin(h)*5,3,z+Math.cos(h)*5],[x,1.3,z])
         world.draw(s,0)
       }
+      if(opening.requested)opening.ready()
       closed=true;cover(false)
       return true
     }

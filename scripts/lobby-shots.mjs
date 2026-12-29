@@ -1,72 +1,105 @@
-// Takes every picture on the loading and title screens from the game itself and saves them
-// in assets/lobby. Build first, then: GALLI_OUT=build.html node scripts/lobby-shots.mjs [name...]
-// Names pick pictures: scene-boudha, card-patan, hour-dusk, sky-rain, face-hero.
+// Build first. GALLI_OUT=build.html GALLI_LIMIT=480 node scripts/lobby-shots.mjs [scene-boudha card-patan ...]
+// People and traffic move. Check the edges of street shots on each run before keeping them.
 import {mkdirSync,writeFileSync} from 'node:fs'
 import sharp from 'sharp'
-import {places,hours} from '../src/lobby-views.js'
+import {scenes,places,hours} from '../src/lobby-views.js'
 process.env.GALLI_GPU??='metal'
-const {openBrowser,capturePage}=await import('./headless.mjs')
+const {openBrowser,gameURL}=await import('./headless.mjs')
 const out='assets/lobby',only=process.argv.slice(2)
 mkdirSync(out,{recursive:true})
-const sunny={cloud:.13,rain:0,fog:0},rain={cloud:1,rain:.8,fog:.25}
+const sunny={cloud:.1,rain:0,fog:0},rain={cloud:1,rain:.88,fog:.12}
 const weathers={sun:sunny,haze:{cloud:.24,rain:0,fog:.36},rain,fog:{cloud:.45,rain:0,fog:.85}}
-const cam=(eye,at,hour=9.2,more={})=>({eye,at,hour,...more})
-const bouddha=[[5198,24,-1646],[5226,17,-1715]]
+const cam=(eye,at,hour,fov,quality,trim)=>({eye,at,hour,fov,quality,trim})
+// trim: left, top and fraction of the original frame to keep, at the same aspect.
 const views={
-  swayambhu:cam([-1905,97,-942],[-1795,79,-1006],6.45),
-  pashupati:cam([3944,6,-462],[3914,4,-500],18.55,{trim:[6,4,92,92]}),
-  boudha:cam(...bouddha,17),
-  patan:cam([1602,13,3668],[1580,7,3600],17.1),
-  // Street pictures use the game's own follow camera, which keeps out of walls.
-  gali:{go:[318,-151],dir:.8,hour:19.6,sky:rain,trim:[0,7,85,85]},
-  basantapur:cam([-295,26,262],[-200,9,200],16.9),
-  thamel:{go:[181,-967],dir:0,hour:10}
+  first:cam([-1898,103,-957],[-1827,88,-993],15.6,47,33,[.08,0,.831]),
+  lamps:cam([594,5,-146],[621,6,-200],18.9,48,51),
+  boudha:cam([5213,21,-1653],[5220,18,-1715],15.9,52,53),
+  patan:cam([1584,16,3570],[1584,8,3632],9.3,54,50,[.107,0,.816]),
+  pashupati:cam([3946,6.5,-459],[3913,5.9,-497],18.18,60,53),
+  bhaktapur:cam([11840.5,14,3863.5],[11873,13,3831],8.8,57,49,[.13,0,.735]),
+  basantapur:cam([-258,22,286],[-213,9,188],16.8,41,51),
+  peaks:{...cam([0,780,900],[3100,1150,-4400],7.8,17,57),sky:{...sunny,cloud:.02}},
+  // These use the game's own follow camera.
+  gali:{go:[65,-10],dir:-1.32,hour:19.5,sky:rain,quality:53,trim:[.034,0,.96]},
+  thamel:{go:[182,-978],dir:.13,hour:15.8,quality:54,trim:[.055,0,.84]},
+  ride:{go:[3999,3024],dir:-.7,hour:9.1,ride:'baagh',quality:51,trim:[.115,.095,.823]}
 }
-// [file, view, width, height, quality]
+const width=3072,height=1728
 const jobs=[]
-const sized=(id,view,w,h,q)=>jobs.push({id,view,w,h,q})
-sized('scene-first',views.swayambhu,1440,810,58)
-for(const n of ['pashupati','boudha','patan','gali','basantapur','thamel'])sized('scene-'+n,views[n],1280,720,52)
-for(const p of places)sized('card-'+p.id,p.id==='swayambhu'?cam([-1880,100,-930],[-1795,76,-1012],6.6):views[p.id],360,216,66)
-for(const {id,hour} of hours)sized('hour-'+id,cam(...bouddha,hour),192,128,62)
-for(const n of ['sun','haze','rain','fog'])sized('sky-'+n,cam([-1880,100,-930],[-1795,76,-1012],10,{sky:weathers[n]}),192,128,62)
-for(const hero of ['hero','heroHood','heroDenim'])sized('face-'+hero,{go:[1595,3598],dir:3.14,hour:8.4,hero},300,400,74)
+function add(name,view,w,h,quality){
+  if(!only.length||only.includes(name))jobs.push({name,view,w,h,quality})
+}
+for(const {id} of scenes)add('scene-'+id,views[id])
+for(const {id} of places)add('card-'+id,views[id==='swayambhu'?'first':id],720,432,75)
+for(const {id,hour} of hours)add('hour-'+id,{...views.boudha,hour},384,256,74)
+for(const [name,sky] of Object.entries(weathers))add('sky-'+name,{...cam([-1794,99,-955],[-1838,89,-991],10,49),sky},384,256,74)
+for(const hero of ['hero','heroHood','heroDenim'])add('face-'+hero,{go:[1595,3598],dir:3.14,hour:8.4,hero},300,400,74)
 
+async function shoot(p,view){
+  await p.evaluate(()=>document.getElementById('exitPhoto').click())
+  if(view.hero){
+    await p.evaluate(id=>document.querySelector(`#portraits [data-hero=${id}]`).click(),view.hero)
+    await p.waitForTimeout(1500)
+  }
+  await p.evaluate(({hour,sky,go,dir,ride,eye,at})=>{
+    const g=window.__probe
+    g.look(null);g.setTime(hour,'paused',true);g.setWeather(sky,true)
+    if(go)g.goto(go,dir)
+    if(ride)g.mount(ride,go,dir)
+    if(eye)g.look(eye,at)
+  },{sky:sunny,...view})
+  await p.waitForTimeout(view.go?4000:1700)
+  let {eye,at,fov=57,trim}=view
+  if(view.hero){
+    const {pos:[x,z],heading,y}=await p.evaluate(()=>window.__probe.pose()),a=heading+.3
+    eye=[x+Math.sin(a)*2.45,1.5+y,z-Math.cos(a)*2.45];at=[x,1.08+y,z]
+  }
+  if(eye){
+    for(let i=0;i<3;i++){
+      await p.evaluate(([e,a])=>window.__probe.look(e,a),[eye,at])
+      await p.waitForTimeout(250)
+    }
+    // Photo mode removes mission markers and uses the game's actual lens.
+    await p.evaluate(lens=>{
+      document.getElementById('photoBtn').click()
+      Object.assign(window.__probe.photo,lens)
+    },{eye,at,fov,changed:true,hide:!view.hero})
+    await p.waitForTimeout(500)
+  }
+  let img=sharp(await p.screenshot())
+  if(view.hero)img=img.extract({left:1277,top:307,width:518,height:691})
+  if(trim){
+    const [x,y,f]=trim
+    img=img.extract({left:Math.round(x*width),top:Math.round(y*height),width:Math.round(f*width),height:Math.round(f*height)})
+  }
+  return img
+}
+function save(file,data){
+  writeFileSync(out+'/'+file,data)
+  console.log(file,data.length)
+}
 const b=await openBrowser()
 try{
-  const p=await capturePage(b,1600,900)
+  const p=await b.newPage({viewport:{width,height}})
+  await p.addInitScript(()=>{
+    localStorage.setItem('galli-settings',JSON.stringify({quality:'ultra'}))
+    localStorage.setItem('galli-graphics',JSON.stringify({parts:{picture:'1'}}))
+  })
+  await p.goto(gameURL+'#qa')
+  await p.waitForFunction(()=>window.__probe?.people().length&&window.__probe.cars().length,null,{timeout:60000})
   await p.addStyleTag({content:'#stage>:not(#world){visibility:hidden!important}'})
-  // Trees, people and shop signs stream in after the first picture.
-  await p.waitForFunction(()=>window.__probe.people().length&&window.__probe.cars().length,null,{timeout:60000})
-  await p.waitForTimeout(6000)
-  for(const {id,view,w,h,q} of jobs){
-    if(only.length&&!only.includes(id))continue
-    if(view.hero){
-      await p.evaluate(id=>document.querySelector(`#portraits [data-hero=${id}]`).click(),view.hero)
-      await p.waitForTimeout(1500)
+  await p.waitForTimeout(5000)
+  if(!await p.evaluate(()=>galliQ.name==='ultra'&&galliQ.least===1))throw Error('Expected Ultra at 100%')
+  // Use the same frame for both sizes and the corresponding place card.
+  for(const view of new Set(jobs.map(j=>j.view))){
+    const frame=await shoot(p,view)
+    for(const {name,w,h,quality} of jobs.filter(j=>j.view===view)){
+      if(w)save(name+'.webp',await frame.clone().resize(w,h).webp({quality,effort:6,smartSubsample:true}).toBuffer())
+      else for(const small of [false,true]){
+        const img=frame.clone().resize(small?1440:view===views.first?2400:2560).sharpen({sigma:.55})
+        save(name+(small?'-small':'')+'.avif',await img.avif({quality:small?44:view.quality,effort:!small&&view===views.first?6:5}).toBuffer())
+      }
     }
-    await p.evaluate(({go,dir,hour,sky})=>{
-      const g=window.__probe
-      g.look(null);g.setTime(hour,'paused',true);g.setWeather(sky,true)
-      if(go)g.goto(go,dir)
-    },{go:view.go,dir:view.dir,hour:view.hour,sky:view.sky??sunny})
-    let eye=view.eye,at=view.at
-    if(view.hero){
-      await p.waitForTimeout(600)
-      const {pos:[x,z],heading,y}=await p.evaluate(()=>window.__probe.pose()),a=heading+.3
-      eye=[x+Math.sin(a)*2.45,1.5+y,z-Math.cos(a)*2.45];at=[x,1.08+y,z]
-    }
-    if(eye)for(let i=0;i<6;i++){
-      await p.evaluate(([e,a])=>window.__probe.look(e,a),[eye,at])
-      await p.waitForTimeout(i?250:900)
-    }else await p.waitForTimeout(4000)
-    let img=sharp(await p.screenshot())
-    // Head and shoulders to the knees, with the camera square on the walker.
-    if(view.hero)img=img.extract({left:665,top:160,width:270,height:360})
-    // Trim what would cut a passer-by or an unpainted sign at the edge.
-    if(view.trim){const [l,t,w,h]=view.trim;img=img.extract({left:l*16,top:t*9,width:w*16,height:h*9})}
-    const data=await img.resize(w,h,{fit:'cover'}).webp({quality:q,effort:6,smartSubsample:true}).toBuffer()
-    writeFileSync(`${out}/${id}.webp`,data)
-    console.log(id,data.length)
   }
 }finally{await b.close()}

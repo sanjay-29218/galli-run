@@ -34,8 +34,25 @@ const say=(ok,words,more='')=>{if(!ok)bad++;console.log(ok?'ok ':'BAD',words,mor
 try{
   const p=await(await b.newContext({viewport:{width:1100,height:800}})).newPage(),errors=[]
   p.on('pageerror',e=>errors.push(e.message))
+  await p.addInitScript(()=>{
+    const steps=window.loadingSteps=[],views=window.loadingViews=new Set()
+    const timer=setInterval(()=>{
+      if(!document.querySelector('#welcome.wait[open]'))return
+      const img=document.querySelector('#scenes img:last-child')
+      if(img.complete&&img.naturalWidth)views.add(img.dataset.scene)
+      const value=+document.getElementById('lamps').getAttribute('aria-valuenow')
+      const label=document.getElementById('loadPercent').textContent
+      if(steps.at(-1)?.value!==value)steps.push({value,t:performance.now(),match:label===value+'%'&&document.getElementById('play').innerText.includes(label)})
+    },100)
+    addEventListener('pagehide',()=>clearInterval(timer))
+  })
   await p.goto(`http://127.0.0.1:${server.address().port}/?welcome#qa`,{waitUntil:'commit'})
   await p.waitForFunction(()=>window.__probe&&document.getElementById('welcome')?.open,null,{timeout:90000})
+  const {steps,views,ready}=await p.evaluate(()=>({steps:window.loadingSteps,views:[...window.loadingViews],
+    ready:document.getElementById('playReady').textContent&&document.getElementById('lamps').getAttribute('aria-valuenow')==='100'}))
+  const gap=Math.max(0,...steps.slice(1).map(({t},i)=>t-steps[i].t))
+  say(ready&&steps.every(({value,match},i)=>match&&(!i||value>steps[i-1].value)),'progress agrees with the button, increases and announces readiness',steps.length+' updates, longest gap '+Math.round(gap)+' ms')
+  if(rate<=1e6)say(steps.length>20&&views.length>=3,'a slow untouched welcome advances through scenes',views.join(', '))
   await p.evaluate(()=>document.getElementById('play').click())
   await p.waitForFunction(()=>!document.getElementById('welcome').open,null,{timeout:60000})
   await p.waitForTimeout(500);await p.keyboard.press('Escape');await p.waitForSelector('#guide[open]')

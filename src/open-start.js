@@ -38,10 +38,7 @@ if(opening.welcome){
   opening.takeKeys=()=>{controller.abort();return held}
   play.onclick=()=>{
     if(opening.requested)return
-    opening.requested=true
-    play.setAttribute('aria-busy','true')
-    play.textContent='Starting…'
-    welcome.classList.add('wait')
+    opening.queue()
     // Defer opening the hardware audio device until after frame 1 so the Play
     // click never stalls startup; sticky user activation or first key unlocks it.
     if(opening.audio)opening.audio.start()
@@ -62,60 +59,135 @@ if(opening.welcome){
   })
 }
 
-// The butter lamps light by what has really arrived and been prepared, and never go out.
-const lamps=$('lamps')
-let reached=0,arrived=0
+// Downloads and preparation overlap online. Count them separately so that an
+// early city index never freezes the meter while textures are still arriving.
+const lamps=$('lamps'),needed=new Set(site?.first),began=performance.now()
+let arrived=0,firstBytes=0,fraction=0,stage=.6,percent=0
 for(let i=0;i<27;i++)lamps.append(document.createElement('i'))
+opening.queue=()=>{
+  opening.requested=true
+  play.setAttribute('aria-busy','true')
+  $('queuePlay').textContent='Starting automatically'
+  if(percent===100){
+    // Play was already available. A newly selected place has its own wait.
+    $('loadButton').textContent='Starting…'
+    $('loadPhase').textContent='Building the streets'
+  }
+  welcome.classList.add('wait')
+}
+opening.ready=()=>{
+  opening.progress(1)
+  play.removeAttribute('aria-busy')
+  welcome.classList.remove('wait')
+  if(!$('playReady').textContent)$('playReady').textContent=opening.requested?'Kathmandu is ready. Starting.':'Kathmandu is ready. Press Play.'
+}
 opening.progress=share=>{
-  if(!(share>reached))return
-  reached=Math.min(1,share)
-  const lit=Math.floor(reached*lamps.children.length+.001)
+  stage=Math.max(stage,share)
+  // Three quarters for the actual bytes, the rest for completed work.
+  const now=stage===1?100:Math.floor(75*fraction+25*(stage-.6)/.4)
+  if(now<=percent)return
+  percent=now
+  const lit=Math.floor(percent*lamps.children.length/100)
   for(let i=0;i<lit;i++)lamps.children[i].className='lit'
-  lamps.setAttribute('aria-valuenow',Math.round(reached*100))
+  lamps.setAttribute('aria-valuenow',percent)
+  $('loadPercent').textContent=percent+'%'
+  $('loadButton').textContent='Loading… '+percent+'%'
+  $('loadPhase').textContent=fraction<1?'Downloading the city':stage<.87?'Building the streets':'Lighting the lamps'
 }
-// The first six tenths are the download; the text of the piece now coming in counts too.
 const download=()=>{
-  if(site){opening.progress(.6*Math.min(1,packs.bytes.done/firstBytes));return}
-  if(!opening.total)return
-  let count=arrived
-  const tag=document.body?.lastElementChild
-  if(tag?.type==='text/plain'&&!tag.id)for(const node of tag.childNodes)count+=node.length
-  opening.progress(.6*Math.min(1,count/opening.total))
+  if(site){
+    let count=0
+    for(const name of needed)count+=packs.received(name)
+    fraction=Math.min(1,count/firstBytes)
+    const elapsed=performance.now()-began
+    if(elapsed>1500&&fraction<1&&count/elapsed<1500)compact=true
+  }else{
+    if(!opening.total)return
+    let count=arrived
+    const tag=document.body?.lastElementChild
+    if(tag?.type==='text/plain'&&!tag.id)for(const node of tag.childNodes)count+=node.length
+    fraction=Math.min(1,count/opening.total)
+  }
+  opening.progress(stage)
 }
-const downloading=setInterval(()=>{download();if(reached>=.6)clearInterval(downloading)},120)
+const downloading=setInterval(()=>{download();if(fraction===1||stage===1)clearInterval(downloading)},100)
 
-// Full-screen pictures, one fading in over the last.
-const behind=$('scenes')
-let wanted='first'
-opening.scene=async id=>{
-  const scene=scenes.find(s=>s.id===id)??scenes[0]
-  wanted=scene.id
-  const url=scene.id==='first'?$('firstScene').src:await opening.picture('scene-'+scene.id)
-  if(!url||wanted!==scene.id)return
+// Keep the embedded URL even after its original element leaves the cross-fade.
+const behind=$('scenes'),first=$('firstScene').src
+let compact=!site||innerWidth<=700||Math.max(innerWidth,innerHeight*16/9)*devicePixelRatio<=1440||
+  navigator.connection?.saveData||/2g|3g/.test(navigator.connection?.effectiveType)
+const photo=id=>'scene-'+id+(compact?'-small':'')
+async function prepare(scene,name=photo(scene.id)){
+  const url=scene.id==='first'?first:await opening.picture(name)
+  if(!url)return
+  const img=new Image()
+  img.alt='';img.dataset.scene=scene.id;img.src=url;img.style.objectPosition=scene.focus
+  try{await img.decode()}catch{return}
+  return img
+}
+function show(scene,img){
+  if(!img)return
   if(behind.lastElementChild.dataset.scene!==scene.id){
-    const img=new Image()
-    img.alt='';img.dataset.scene=scene.id;img.src=url;img.style.objectPosition=scene.focus
-    await img.decode().catch(()=>{})
-    if(wanted!==scene.id)return
     behind.append(img)
     while(behind.children.length>2)behind.firstElementChild.remove()
   }
   $('sceneNe').textContent=scene.ne;$('sceneEn').textContent=scene.en
 }
-// A long wait turns over the pictures that have arrived and a line about playing.
-const lines=tips[matchMedia('(pointer:coarse)').matches?'touch':'keys']
-let turn=Math.random()*lines.length|0,shot=0
-$('sceneTip').textContent=lines[turn]
-if(opening.welcome){
+// Choosing a place takes ownership from the slideshow, including any pending decode.
+let chosen=0
+opening.scene=async id=>{
+  const token=++chosen,scene=scenes.find(s=>s.id===id)??scenes[0]
+  const img=await prepare(scene)
+  if(token===chosen)show(scene,img)
+}
+function slideshow(){
+  const lines=tips[matchMedia('(pointer:coarse)').matches?'touch':'keys']
+  let turn=Math.random()*lines.length|0
+  $('sceneTip').textContent=lines[turn]
+  const waiting=()=>welcome.open&&welcome.classList.contains('wait')
+  const key='galli-next-scene'
+  let saved
+  try{saved=localStorage.getItem(key)}catch{}
+  const current=()=>behind.lastElementChild.dataset.scene
+  const deck=scenes.slice(1)
+  // Start a fresh circuit at a different point. On a return visit use the
+  // picture fetched last time, usually already in the browser's store.
+  const offset=Math.floor(Math.random()*deck.length)
+  deck.push(...deck.splice(0,offset),scenes[0])
+  const start=deck.find(s=>s.id!=='first'&&(saved===photo(s.id)||site&&saved==='scene-'+s.id+'-small'))
+  if(start){deck.splice(deck.indexOf(start),1);deck.unshift(start)}
+  let pending=false,next
+  async function ahead(){
+    if(!waiting()||pending||next)return
+    // A streamed single file has only a few pictures available at first.
+    const index=deck.findIndex(s=>s.id!==current()&&(site||s.id==='first'||packs.ready('lobby-'+photo(s.id))))
+    if(index<0){if(document.readyState==='loading')setTimeout(ahead,300);return}
+    const [scene]=deck.splice(index,1);deck.push(scene)
+    pending=true
+    const name=scene===start?saved:photo(scene.id)
+    const img=await prepare(scene,name)
+    pending=false
+    if(!img){setTimeout(ahead,1000);return}
+    try{localStorage.setItem(key,scene===start?'first':name)}catch{}
+    if(!waiting())return
+    if(!chosen&&scene===start&&performance.now()-began<1200){
+      show(scene,img)
+      setTimeout(ahead,1200)
+    }else next={scene,img}
+  }
+  if(site)ahead()
+  else{
+    // File opened locally, or the first extra picture in a slow stream.
+    document.addEventListener('DOMContentLoaded',ahead,{once:true})
+    setTimeout(ahead,700)
+  }
   const rotate=setInterval(()=>{
     if(!welcome.open){clearInterval(rotate);return}
-    if(!welcome.classList.contains('wait'))return
+    if(!waiting())return
     $('sceneTip').textContent=site?.first.some(packs.trouble)?'The connection is slow. Still trying…':lines[++turn%lines.length]
-    const next=scenes[(shot+1)%scenes.length]
-    // Only a picture already here; never one that would arrive out of turn.
-    if(next.id==='first'||packs.ready('lobby-scene-'+next.id)){shot++;opening.scene(next.id)}
-    else if(site)opening.picture('scene-'+next.id)
-  },5500)
+    if(next){show(next.scene,next.img);next=null}
+    ahead()
+  },5000)
 }
 function bytes(text){
   if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text)
@@ -173,8 +245,8 @@ let carvings
 opening.blobSync=name=>name==='carvings'?carvings:null
 opening.blob=name=>packs.request(name)
 const pictures={}
-opening.picture=name=>pictures[name]??=packs.request('lobby-'+name,name.startsWith('scene')?3:1).then(data=>
-  data&&URL.createObjectURL(new Blob([data],{type:'image/webp'})))
+opening.picture=name=>pictures[name]??=packs.request('lobby-'+name).then(data=>
+  data&&URL.createObjectURL(new Blob([data],{type:name.startsWith('scene-')?'image/avif':'image/webp'})))
 const image=(name,data)=>createImageBitmap(new Blob([data],{type:'image/webp'}),
   {colorSpaceConversion:'none',premultiplyAlpha:name.startsWith('tree-')?'premultiply':'default'})
 // A model, picture or the tree shapes, decoded. Until the city is drawn everything asked for is urgent.
@@ -235,6 +307,7 @@ opening.start=async()=>{
   if(!site)opening.progress(.62)
   // Tiles are built with the carvings at once, so they must be there before the game starts.
   const [app,shapes]=await Promise.all([opening.app,opening.carvings])
+  opening.progress(.68)
   carvings=shapes
   const url=URL.createObjectURL(new Blob([app],{type:'text/javascript'}))
   delete opening.app;delete opening.carvings
@@ -273,9 +346,8 @@ async function replaced(name,tries){
     else opening.outdated=true,dispatchEvent(new Event('galli-outdated'))
   }catch{}
 }
-let firstBytes=0
 if(site){
-  const names=new Set(site.first)
+  const names=needed
   try{
     // Another outfit or starting place than the usual one needs other packs.
     const who=JSON.parse(localStorage.getItem('galli-settings'))?.character
@@ -289,3 +361,4 @@ if(site){
   for(const name of names){firstBytes+=site.list[name][1];receive(name,packs.request(name,0))}
   opening.start().then(()=>{try{sessionStorage.removeItem('galli-fresh')}catch{}}).catch(opening.fail)
 }
+if(opening.welcome)slideshow()

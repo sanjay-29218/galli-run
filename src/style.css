@@ -62,9 +62,10 @@ a{color:inherit}
 .shutter{position:absolute;inset:0;background:var(--lac)}
 #loading[hidden] .shutter{transform:translateY(-101%);transition:transform 0s .6s}
 #scenes,#scenes img{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-#scenes img{object-fit:cover;animation:drift 24s ease-in-out infinite alternate,appear .9s both}
+#scenes img{object-fit:cover;animation:drift 20s linear infinite alternate}
+#scenes img+img{animation-name:drift,appear;animation-duration:20s,1s;animation-iteration-count:infinite,1}
 #loading[hidden] #scenes img{animation-play-state:paused}
-@keyframes drift{from{transform:scale(1.02)}to{transform:scale(1.11) translate(-1.6%,-.9%)}}
+@keyframes drift{from{transform:scale(1)}to{transform:scale(1.065)}}
 @keyframes appear{from{opacity:0}}
 .status{position:absolute;left:0;right:0;bottom:12%;text-align:center;font:800 14px/1.3 var(--cond);letter-spacing:.2em;text-transform:uppercase;text-shadow:0 2px 6px #000}
 .opening .status{display:none}
@@ -113,7 +114,7 @@ pre{white-space:pre-wrap;font-size:11px;word-break:break-word}
 
 /* ---------- title: signwriter's lettering over the live city ---------- */
 #welcome{inset:0;margin:0;width:100%;max-width:100%;height:100%;max-height:100%;padding:0;border:0;box-shadow:none;overflow:hidden auto;color:var(--chuna);user-select:none;
- background:radial-gradient(120% 90% at 0 0,#140d09cc,#140d0900 46%),linear-gradient(0deg,#120c08f2 0,#120c08c4 22%,#120c0800 52%)}
+ background:radial-gradient(120% 90% at 0 0,#140d09bb,#140d0900 46%),linear-gradient(0deg,#120c08ec 0,#120c08b8 22%,#120c0800 49%)}
 #welcome::backdrop{background:none}
 #welcome .lobby{position:relative}
 #welcome p{margin:0}
@@ -188,17 +189,28 @@ pre{white-space:pre-wrap;font-size:11px;word-break:break-word}
 .keycaps kbd{font:800 13px/1 DM,sans-serif;text-shadow:none;background:var(--lac);border:1px solid #f4ead2b0;border-bottom-width:3px;border-radius:4px;padding:4px 7px;margin-right:7px}
 @media(pointer:coarse){.keycaps{visibility:hidden;min-height:8px}}
 /* While loading: the place, a line about playing, and a row of butter lamps. */
-.sceneInfo{grid-area:choices;align-self:end;display:none;flex-direction:column;gap:14px;text-shadow:0 2px 6px #000}
+.sceneInfo{grid-area:choices;align-self:end;display:none;flex-direction:column;gap:14px;text-shadow:0 1px 3px #000,0 2px 8px #000}
 .sceneName b{display:block;font:400 clamp(28px,3vw,44px)/1.3 var(--sign);color:var(--haldi)}
 .sceneName span{font:700 16px/1.3 DM,sans-serif}
 #sceneTip{font:500 15px/1.5 DM,sans-serif;max-width:46ch;border-left:3px solid var(--sindoor);padding-left:12px}
-#lamps{grid-area:keys;display:none;justify-content:space-between;align-items:flex-end;height:38px;padding:0 2px;border-bottom:3px solid var(--brass);box-shadow:0 2px 0 var(--lac)}
+#loadButton,#queuePlay,#loadLine{display:none}
+#playReady{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#welcome.wait #play{grid-template-columns:auto;justify-items:center;text-align:center;gap:5px;background:var(--grain),#392118;color:var(--chuna);box-shadow:var(--plate),0 0 0 2px var(--lac);font:800 clamp(21px,1.7vw,29px)/1.2 DM,sans-serif}
+#welcome.wait #play :is(svg,#playLabel,#playFrom){display:none}
+#welcome.wait :is(#loadButton,#queuePlay,#loadLine){display:block}
+#queuePlay{padding:0;letter-spacing:0;font:700 15px/1.35 DM,sans-serif;color:var(--haldi)}
+#loadLine{grid-area:keys;text-align:center;font:700 clamp(16px,1.3vw,22px)/1.4 DM,sans-serif;text-shadow:0 2px 4px #000;font-variant-numeric:tabular-nums}
+#loadLine [lang]{font:400 1.2em/1.2 var(--sign)}
+#loadPercent{color:var(--haldi)}
+#loadPhase{font-size:.82em;font-weight:500}
+#loadPhase::before{content:' · ';margin:0 .35em}
+#lamps{display:flex;justify-content:space-between;align-items:flex-end;height:38px;padding:0 2px;border-bottom:3px solid var(--brass);box-shadow:0 2px 0 var(--lac)}
 #lamps i{position:relative;width:min(22px,2.7%);height:9px;border-radius:2px 2px 50% 50%/2px 2px 100% 100%;background:linear-gradient(#e0b062,#8a5a24)}
 #lamps i::before{content:"";position:absolute;left:50%;bottom:100%;width:8px;height:16px;margin-left:-4px;border-radius:50% 50% 50% 50%/68% 68% 32% 32%;background:radial-gradient(circle at 50% 72%,#fff6c8 18%,#ffc233 48%,#e8561d 100%);box-shadow:0 0 12px 3px #ff9a2a99;opacity:0;transform-origin:50% 100%;transform:scale(.3);transition:opacity .25s,transform .25s}
 #lamps i.lit::before{opacity:1;transform:none}
-#welcome.wait :is(.sceneInfo,#lamps){display:flex}
+#welcome.wait .sceneInfo{display:flex}
 #welcome.wait :is(.choices,#chooser,.keycaps){display:none}
-#welcome.wait{background:radial-gradient(120% 90% at 0 0,#140d09b0,#140d0900 46%),linear-gradient(0deg,#120c08e6 0,#120c0880 24%,#120c0800 46%)}
+#welcome.wait{background:radial-gradient(120% 90% at 0 0,#140d09a8,#140d0900 44%),radial-gradient(ellipse 600px 290px at 10% 100%,#120c08bd,transparent),linear-gradient(0deg,#120c08cf,#120c0855 20%,transparent 39%)}
 
 /* Upright phone: the picture above, choices in thumb's reach below. */
 @media(max-width:700px){
@@ -226,8 +238,14 @@ pre{white-space:pre-wrap;font-size:11px;word-break:break-word}
  .go>:is(#lobbyFeedback,#deviceNote){flex:1 1 45%}
  .keycaps{display:none}
  .sceneInfo{margin-top:auto}
+ #welcome.wait{background:linear-gradient(180deg,#140d0999,transparent 27%,transparent 48%,#120c0899 69%,#120c08db)}
  #welcome.wait .go{order:2}
- #lamps{flex:none}
+ #loadLine{font-size:clamp(13px,4vw,16px)}
+ #loadPhase{display:block}
+ #loadPhase::before{content:none}
+ #lamps{height:30px}
+ #welcome.wait .sceneInfo{align-self:stretch;gap:6px}
+ #welcome.wait .lobby{gap:10px}
 }
 /* Sideways phone and short windows. */
 @media(max-height:620px) and (min-width:701px){

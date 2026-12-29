@@ -40,6 +40,13 @@ try{
     await p.goto(`http://127.0.0.1:${server.address().port}/play?rate=${rate}&welcome#qa`,{waitUntil:'commit'})
     await p.waitForFunction(()=>window.__probe&&!document.getElementById('welcome').matches(':not([open])'),null,{timeout:60000}).catch(()=>errors.push('never ready'))
     const ready=Date.now()-t0
+    if(rate<=1.5){
+      const changed=await p.evaluate(()=>{
+        return [...document.querySelectorAll('#scenes img')].some(img=>
+          img.dataset.scene!=='first'&&img.complete&&img.naturalWidth>=1440)
+      })
+      if(!changed)errors.push('no complete second picture during the slow download')
+    }
     await p.evaluate(()=>document.getElementById('play').click())
     await p.waitForFunction(()=>document.readyState==='complete',null,{timeout:60000});const full=Date.now()
     await p.waitForFunction(()=>window.__probe.people().length&&window.__probe.cars().length,null,{timeout:20000}).catch(()=>{})

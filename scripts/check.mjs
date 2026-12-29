@@ -10,6 +10,7 @@ import {places} from '../src/places/index.js'
 import {TILE} from '../src/valley.js'
 import {valley} from './load.mjs'
 import {three} from '../src/three-kit.js'
+import {scenes} from '../src/lobby-views.js'
 
 // The late-loaded fleet receives only the constructors in the shared kit.
 const vehicleFiles=new Set()
@@ -194,5 +195,10 @@ if(built){
   const file=readFileSync(page)
   assert.ok(file.length<64000000)
   assert.doesNotMatch(file.toString(),/<script[^>]+src=|<link rel="stylesheet"/)
+  for(const {id} of scenes){
+    const name='scene-'+id+(id==='first'?'':'-small'),data=readFileSync('assets/lobby/'+name+'.avif')
+    const prefix=id==='first'?'data:image/avif;base64,':`id="p-lobby-${name}">`
+    assert.ok(file.includes(prefix+data.toString('base64')),'missing or incomplete scene: '+id)
+  }
 }else console.log('NOT CHECKED: the built page, for there is none in dist/')
 console.log('OK:',data.count,'buildings, Ring Road loop, 59 route nodes, movement at 5 rates, detour, stamps, free walking, solid walls, jumping, riding,',places.length,built?'places, offline file':'places')
