@@ -339,6 +339,7 @@ export function createHabitat(index,small){
     }
     edge=actors.length===max?Math.sqrt(actors[max-1].d2):range
   }
+  const heard={t:-1e9,x:0,z:0},chance=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v)}
   function update(p,camera,dt,{hour=12,rain=0,night=0,ride,speed=0,noise,occupied}={}){
     const x=p[0],z=p[1],dark=night>.45||hour<6||hour>=19,fast=ride&&ride.type!=='air'&&Math.abs(speed)>5
     time+=dt;refresh-=dt
@@ -387,6 +388,16 @@ export function createHabitat(index,small){
             if(c.speed>5&&distance(c.x,c.z,a.x,a.z)<49){
               a.quiet=8;a.call=1;events.push(['bark',a.x,a.z]);break
             }
+          }
+        }
+        // Street dogs also bark for no reason one can see, more at night, and one sets off the next.
+        const beat=Math.floor(time*2)
+        if(beat!==a.beat){
+          a.beat=beat
+          const answers=time-heard.t<5&&time>heard.t&&distance(a.x,a.z,heard.x,heard.z)<60**2
+          if(a.quiet<=0&&near<45**2&&chance(beat,a.x+a.z)<(answers?.045:dark?.022:.009)){
+            a.quiet=4+a.seed%5;a.call=1;events.push(['bark',a.x,a.z])
+            heard.t=time;heard.x=a.x;heard.z=a.z
           }
         }
         if(fast&&near<81&&a.quiet<=0){

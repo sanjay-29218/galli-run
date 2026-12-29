@@ -77,7 +77,7 @@ const skipped=[],failed=[],passed=[]
 const say=(mark,c,rest)=>console.log(mark.padEnd(8)+c.name.padEnd(24)+rest)
 function reason(c){
   if(c.can&&!c.can())return c.why
-  if(c.file==='site-check'&&!existsSync(site))return 'there is no online folder '+site+' (build with GALLI_SITE=1)'
+  if(['site-check','menus-online'].includes(c.file)&&!existsSync(site))return 'there is no online folder '+site+' (build with GALLI_SITE=1)'
 }
 const queue=[]
 for(const c of plan){

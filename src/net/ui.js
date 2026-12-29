@@ -42,12 +42,17 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
         <button id="connectRoom"></button>
       </form>
       <form id="joinCode">
-        <h3>Join a friend’s room</h3>
+        <h3 id="codeTitle"></h3>
         <label for="friendCode">Room code or link</label>
         <input id="friendCode" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ABCDE-FGHJK">
-        <button id="connectCode">Join room</button>
+        <button id="connectCode">Join with the code</button>
       </form>
       <p id="netStatus" role="status"></p>
+      <section id="otherRoom" hidden>
+        <p>That link leads to another room.</p>
+        <button id="goRoom">Go to that room</button>
+        <button id="stayRoom">Stay in this one</button>
+      </section>
       <section id="roster" hidden>
         <p>Friends join with this code, or with the link.</p>
         <output id="roomCode" aria-label="Room code"></output>
@@ -66,7 +71,8 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
     </section>`
   document.body.append(dialog)
   const name=$('friendName'),status=$('netStatus'),chatBtn=$('chatBtn')
-  let client,view,room,typed=false,connected=false,offs=[],lastSky=-Infinity
+  // `after` is the code that waits for a good name; `other` a room one is invited to while in one.
+  let client,view,room,after=null,other=null,typed=false,connected=false,offs=[],lastSky=-Infinity
   const online=()=>client?.status==='on'
   function open(chat){
     pause()
@@ -76,16 +82,40 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
     dialog.scrollTop=0
     if(!chat&&!client)name.focus()
   }
-  dialog.addEventListener('close',resume)
+  dialog.addEventListener('close',()=>{stay();resume()})
   $('friendsBack').onclick=()=>dialog.close()
   function show(){
     if(!client){
       room=invite()
-      $('connectRoom').textContent=room?'Join room':'Create a new room'
-      $('joinCode').hidden=!!room;typed=false
+      after=null;typed=false;label()
+      $('codeTitle').textContent=room?'Or join another room':'Join a friend’s room'
+      $('joinRoom').hidden=$('joinCode').hidden=false
+      $('leaveRoom').hidden=!room;$('leaveRoom').textContent='Make my own room instead'
       status.textContent=room?'You’ve been invited to a private room.':''
     }
     open(false)
+  }
+  const label=()=>{$('connectRoom').textContent=room||after?'Join room':'Create a new room'}
+  $('friendCode').oninput=()=>{if(after){after=null;label()}}
+  // A link opened in the page that is already running.
+  function invited(){
+    const id=invite()
+    if(!id||client&&id===room)return
+    if(client&&['full','failed'].includes(client.status))disconnect()
+    if(client){other=id;$('otherRoom').hidden=false}
+    show()
+  }
+  // The address goes back to the room one is really in.
+  function stay(){
+    if(!other)return
+    other=null;$('otherRoom').hidden=true
+    if(room)history.replaceState(null,'','#room='+room)
+  }
+  $('stayRoom').onclick=stay
+  $('goRoom').onclick=()=>{
+    const id=other
+    other=null;$('otherRoom').hidden=true
+    disconnect();connect(id,false)
   }
   function chat(){
     if(!online())return
@@ -116,7 +146,7 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
     $('connectRoom').textContent='Try again'
     if(on){
       roster()
-      if(location.hash!=='#qa')history.replaceState(null,'','#room='+room)
+      if(location.hash!=='#qa'&&!other)history.replaceState(null,'','#room='+room)
     }
   }
   function disconnect(){
@@ -124,6 +154,7 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
     offs=[]
     client?.dispose();client=null
     view?.dispose();view=null;connected=false
+    other=null;$('otherRoom').hidden=true
     $('friendsHere').replaceChildren();$('roomLink').value=''
     $('roomLink').hidden=chatBtn.hidden=$('roster').hidden=$('leaveRoom').hidden=true
     $('joinRoom').hidden=$('joinCode').hidden=false
@@ -135,21 +166,24 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
     if(invite())history.replaceState(null,'',location.pathname+location.search)
     show()
   }
-  $('joinRoom').onsubmit=e=>{e.preventDefault();connect()}
+  $('joinRoom').onsubmit=e=>{e.preventDefault();connect(after)}
   $('joinCode').onsubmit=e=>{
     e.preventDefault()
     const id=roomFrom($('friendCode').value)
     if(!id){status.textContent='That is not a room code. It has 10 letters and digits, like ABCDE-FGHJK.';$('friendCode').focus();return}
     connect(id)
   }
-  function connect(code){
+  function connect(code,byHand=true){
     name.value=name.value.trim().normalize()
     if(!validName(name.value)){
       status.textContent='Use 1–16 letters, digits, spaces, dots, underscores or hyphens.'
+      // The next Enter is pressed in the name, and still means this code.
+      after=code??null;label()
       name.focus();return
     }
     if(client)disconnect()
-    if(code){room=code;typed=true}
+    if(code){room=code;typed=byHand}
+    after=null
     room??=newRoom()
     client=createNet({server,name:name.value,look:world?.character??'hero'})
     for(const b of $('portraits').children)b.disabled=true
@@ -197,6 +231,6 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
   }
   for(const b of document.querySelectorAll('[data-weather],[data-preset],[data-clock]'))b.addEventListener('click',sky)
   $('skyDial').addEventListener('change',sky)
-  return {show,chat,get open(){return dialog.open},get online(){return online()},get active(){return !!view},
+  return {show,chat,invited,get open(){return dialog.open},get online(){return online()},get active(){return !!view},
     get view(){return view},tick:(s,paused)=>view?.tick(s,paused)}
 }

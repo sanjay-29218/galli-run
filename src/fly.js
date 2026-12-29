@@ -121,7 +121,8 @@ export function flyMode({stage,world,index,bounds,session,weather,stats,opened,c
   })
   find.addEventListener('input',fill)
   function turn(dx,dy){
-    yaw+=clamp(dx,-180,180)*.0023;pitch=clamp(pitch-clamp(dy,-180,180)*.0021,-1.5,1.5)
+    const k=+document.getElementById('mouseSpeed').value/100
+    yaw+=clamp(dx,-180,180)*.0023*k;pitch=clamp(pitch-clamp(dy,-180,180)*.0021*k,-1.5,1.5)
     turned+=Math.abs(dx)+Math.abs(dy)
   }
   pad.addEventListener('pointerdown',e=>{

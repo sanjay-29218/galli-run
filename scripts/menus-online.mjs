@@ -7,7 +7,7 @@ import {join,normalize} from 'node:path'
 import {once} from 'node:events'
 process.env.GALLI_GPU??='metal'
 const {openBrowser}=await import('./headless.mjs')
-const rate=(Number(process.argv[2])||1)*1e6,out=process.argv[3]??'checks/menus',root='dist/site'
+const rate=(Number(process.argv[2])||1)*1e6,out=process.argv[3]??'checks/menus',root=process.env.GALLI_SITE_DIR||'dist/site'
 await mkdir(out,{recursive:true})
 // One line for all files together, as at home.
 let free=0
@@ -52,9 +52,19 @@ try{
   await p.screenshot({path:out+'/friends.png'})
   await p.fill('#friendName','Maya');await p.fill('#friendCode','hello');await p.click('#connectCode')
   say((await p.textContent('#netStatus')).includes('not a room code'),'a wrong code is explained')
+  // The code first and the name afterwards: Enter in the name still joins that room.
+  await p.fill('#friendName','');await p.fill('#friendCode','ABCDE-FGHJK')
+  await p.evaluate(()=>{document.getElementById('friendName').required=false});await p.click('#connectCode')
+  say(await p.textContent('#connectRoom')==='Join room','a code waits for the name')
+  await p.fill('#friendCode','');await p.type('#friendCode','x')
+  say(await p.textContent('#connectRoom')==='Create a new room','and is forgotten when it is changed')
   await p.click('#friendsBack')
   await p.evaluate(()=>{location.hash='#room=abcdefghjk'})
   say(await p.waitForSelector('#friends[open]',{timeout:5000}).then(()=>true,()=>false)&&await p.textContent('#connectRoom')==='Join room','a link pasted into the open page leads into the room')
+  await p.click('#friendsBack');await p.evaluate(()=>document.getElementById('pauseFriends').click())
+  say(await p.isVisible('#connectCode')&&await p.isVisible('#leaveRoom'),'an invitation put off still leaves the code and a room of one’s own')
+  await p.click('#leaveRoom')
+  say(await p.textContent('#connectRoom')==='Create a new room'&&!await p.evaluate(()=>location.hash.includes('room')),'and can be declined')
   say(!errors.length,'no page faults',errors.slice(0,3).join(' | '))
 }catch(e){say(false,'stopped:',e.message)}finally{await b.close();server.close()}
 process.exitCode=bad?1:0

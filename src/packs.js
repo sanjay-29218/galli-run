@@ -13,13 +13,14 @@
 // Lower numbers come first. Only priority 0 is fetched before open() is called.
 // A quality level leaves packs out through globalThis.galliWants?.(name): false means never.
 // A file that has gone quiet is asked for again after five seconds: one stuck request must not
-// hold the city back. A really slow line gets more time, and so does a file that is mostly here,
-// because not every server can go on from the middle.
-const URGENT=0,STALL=[5000,8000,15000],WAITS=[1,2,4,8,15,30,60]
-const early=/^lobby-/
+// hold the city back. Each further try gets more time, because not every server can go on from
+// the middle, and so do a file that is mostly here and a line that is slow as a whole.
+const URGENT=0,STALL=[5000,8000,15000,30000,60000],PATIENT=15000,SLOW=200,WAITS=[1,2,4,8,15,30,60]
+const early=/^(lobby-|feedback$)/
 // What a name is worth when the caller does not say.
 export function rank(name){
-  if(name==='feedback'||/^lobby-(card|hour|sky|face)/.test(name))return 1
+  if(name==='feedback')return .5
+  if(/^lobby-(card|hour|sky|face)/.test(name))return 1
   if(/^(map-book|place-small)/.test(name))return 2
   if(/^(foley|voices)/.test(name))return 5
   if(name==='sounds-town')return 4.25
@@ -81,7 +82,9 @@ export function pagePacks(take,all){
 // The online folder. `list` is {name: [file, bytes]}.
 export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs',gone}={}){
   const jobs=new Map(),news=board(),bytes={done:0,total:0}
-  let opened=false,active=0,urgent=0
+  let opened=false,active=0,urgent=0,came=0,since=0
+  // Bytes a millisecond over all files together, which is kilobytes a second.
+  const slow=()=>came/(performance.now()-since+1)<SLOW
   // No store in private windows or on plain http: the browser's own cache has to do then.
   const store=globalThis.caches?caches.open(cacheName).catch(()=>null):Promise.resolve(null)
   const url=name=>new URL(base+list[name][0],document.baseURI).href
@@ -104,9 +107,12 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
     const {name}=job,size=list[name][1],stop=new AbortController()
     // Everything had come before the line went quiet.
     if(job.data&&job.got===size)return job.data
-    let timer
-    const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>stop.abort(),job.got>size/2?15000:STALL[Math.min(job.tries,STALL.length-1)])}
-    alive()
+    since||=performance.now()
+    let heard=performance.now()
+    const timer=setInterval(()=>{
+      const time=STALL[Math.min(job.tries,STALL.length-1)]
+      if(performance.now()-heard>(job.got>size/2||slow()?Math.max(PATIENT,time):time))stop.abort()
+    },500)
     try{
       const from=job.got,saves=!!await store
       const reply=await fetch(url(name),{signal:stop.signal,cache:saves?'no-store':'default',priority:job.priority?'low':'high',
@@ -121,13 +127,13 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
       for(;;){
         const {done,value}=await reader.read()
         if(done)break
-        alive()
+        heard=performance.now();came+=value.length
         if(job.got+value.length>size){bytes.done-=job.got;job.got=0;throw Error('Too long: '+name)}
         job.data.set(value,job.got);job.got+=value.length;bytes.done+=value.length
       }
       if(job.got!==size)throw Error('Broke off: '+name)
       return job.data
-    }finally{clearTimeout(timer)}
+    }finally{clearInterval(timer)}
   }
   async function run(job){
     active++;job.state='loading'

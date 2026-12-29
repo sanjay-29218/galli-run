@@ -10,7 +10,7 @@ export function preferences(world,audio,setMute){
   if(!$('soundOn').checked)setMute()
   let style=['natural','warm','mono'].includes(look)?look:'natural'
   function save(){
-    const values={quality:$('quality').value,sound:!audio.muted,ease:+$('ease').value,character:world?.character??character,look:style}
+    const values={quality:$('quality').value,sound:!audio.muted,steering:+$('steering').value,character:world?.character??character,look:style}
     values.talkBack=$('talkBack').checked
     values.blood=$('blood').checked
     values.turnMap=$('turnMap').checked
@@ -18,7 +18,12 @@ export function preferences(world,audio,setMute){
     values.mouse=$('mouseLook').checked;values.mouseSpeed=+$('mouseSpeed').value
     try{localStorage.setItem(key,JSON.stringify(values))}catch{}
   }
-  for(const id of ['quality','ease','talkBack','blood','turnMap','placeSigns','mouseLook','mouseSpeed'])$(id).addEventListener('change',save)
+  for(const id of ['quality','steering','talkBack','blood','turnMap','placeSigns','mouseLook','mouseSpeed'])$(id).addEventListener('change',save)
+  // Both sensitivities say how much; 100% is the game's own feel.
+  for(const id of ['steering','mouseSpeed']){
+    const dial=$(id),say=()=>dial.previousElementSibling.lastElementChild.textContent=dial.value+'%'
+    dial.addEventListener('input',say);say()
+  }
   // Automatic says which level it has settled on.
   const level=()=>$('levelNow').textContent=[$('quality').value==='auto'&&Q.turn&&'Now '+Q.name,unfinished()&&'Reload for the closest detail'].filter(Boolean).join(' · ')
   $('quality').addEventListener('change',level);addEventListener('galli-level',level);level()

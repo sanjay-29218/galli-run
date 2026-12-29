@@ -35,6 +35,7 @@ import {WebGLRenderer} from 'three'
 import {lobby} from './lobby.js'
 import {NET_SERVER,FEEDBACK} from './net/config.js'
 import {startTextureUploads} from './open-gpu.js'
+import {steeringFeel} from './steering.js'
 // The feedback dialog is a script of its own, fetched when it is first wanted.
 async function openFeedback(game){
   const bytes=await globalThis.galliInflate(await globalThis.galliBlob('feedback'))
@@ -660,10 +661,10 @@ function handlebars(state){
     const x=stick.dx/RING,y=-stick.dy/RING,bend=n=>Math.sign(n)*Math.max(0,Math.min(1,(Math.abs(n)-.14)/.86))
     out.steer=bend(x);out.throttle=bend(y)||(Math.abs(x)>.3?.45:0);out.boost=y>1.45
   }
-  if(state.ride.type==='air'){out.climb=(sliding||on('climb'))-(sprinting||on('descend'));out.boost=false;return out}
+  const feel=+$('steering').value/100
+  if(state.ride.type==='air'){out.steer=Math.max(-1,Math.min(1,out.steer*feel*(1-.2*Math.min(1,state.speed/18))));out.climb=(sliding||on('climb'))-(sprinting||on('descend'));out.boost=false;return out}
+  Object.assign(out,steeringFeel(feel))
   if(on('brake')){out.drift=true;out.throttle=state.ride.v>.4?-1:0;out.boost=false}
-  const ease=+$('ease').value/100
-  out.steer*=1-ease*Math.min(1,state.speed/18)
   return out
 }
 // The thumb stick appears on touch screens and re-centres under the thumb.
@@ -934,7 +935,7 @@ if(NET_SERVER){
   const invited=()=>location.hash.startsWith('#room=')
   if(invited())open()
   // A link pasted into a page that is already open changes only the part after the #.
-  addEventListener('hashchange',()=>{if(invited()&&!friends?.active)open()})
+  addEventListener('hashchange',()=>{if(invited())friends?friends.invited():open()})
 }
 // The picture is copied at once, because WebGL keeps it only until the end of this frame.
 function copyPicture(most,c){
@@ -970,8 +971,8 @@ async function tellUs(){
 if(FEEDBACK){
   for(const id of ['lobbyFeedback','pauseFeedback']){$(id).hidden=false;$(id).onclick=tellUs}
   $('feedbackKey').hidden=false
-  // Four kilobytes, so they never wait behind the city's own files when the button is pressed.
-  globalThis.galliPacks?.ahead(['feedback'],1)
+  // Five kilobytes, so they go before the title's pictures and the city's own files.
+  globalThis.galliPacks?.ahead(['feedback'],.5)
 }
 // Phones paint the portraits when Settings are opened: that takes every outfit's model.
 // Whatever is missing, the picture is measured from here on.

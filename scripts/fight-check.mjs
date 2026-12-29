@@ -37,8 +37,8 @@ assert(!nearestTarget([adult],[0,0],Math.PI,1.5,()=>true))
 assert(!nearestTarget([adult],[0,0],0,1.5,()=>false))
 for(const k of hits)assert.equal(hitAdult(adult,k),'hit')
 assert.equal(adult.fight.hp,0);assert.equal(adult.fight.action,'dead')
-assert.equal(severity('bike',8.3).thrown,false)
-assert.equal(severity('bike',8.34).thrown,true)
+assert.equal(severity('bike',15.2).thrown,false)
+assert.equal(severity('bike',15.3).thrown,true)
 assert.equal(severity('car',25).thrown,false)
 for(const kind of ['taxi','moto','scooter','cargo','cycle','bus']){
   const r=begin(kind,[0,0],.18);r.v=11
@@ -71,7 +71,11 @@ const pool=[],calls=[]
 const world={combat:{fx:{burst(){}}},crowd:{all:()=>pool,play(){}},cars:()=>[],park:(...args)=>parked=args}
 const fights=streetFights({session,world,index,jobs,audio:{play:name=>calls.push(name)},notify(){},places})
 session.mount('moto',[-254,205],0)
-fights.crash(15)
+// A knock at 45 km/h hurts, but one stays on the bike.
+fights.crash(12.5)
+assert.equal(session.state().ride?.kind,'moto');assert(fights.inspect().hp<100&&!fights.incapacitated())
+fights.reset()
+fights.crash(16)
 assert.equal(session.state().ride,null);assert.equal(fights.inspect().hero.action,'tumble')
 assert.equal(parked[0],'moto');assert(parked[5])
 for(let i=0;i<150;i++)fights.tick(1/60,session.state())

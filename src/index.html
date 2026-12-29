@@ -182,9 +182,9 @@
     <label>Place signs in the street<input id="placeSigns" type="checkbox" checked></label>
     <label>Small map turns with you<input id="turnMap" type="checkbox" checked></label>
     <label>Calm camera<input id="calmView" type="checkbox"></label>
-    <label>Steering ease<input id="ease" type="range" min="0" max="80" value="20"></label>
+    <label><span>Steering sensitivity<small></small></span><input id="steering" type="range" min="40" max="250" step="5" value="100"></label>
     <label class="forMouse">Mouse turns the view<input id="mouseLook" type="checkbox" checked></label>
-    <label class="forMouse">Mouse speed<input id="mouseSpeed" type="range" min="30" max="250" value="100"></label>
+    <label class="forMouse"><span>Mouse sensitivity<small></small></span><input id="mouseSpeed" type="range" min="20" max="400" step="5" value="100"></label>
   </details>
   <button id="lobbyFeedback" type="button" hidden>Send feedback</button>
   <p id="deviceNote" aria-live="polite"></p>

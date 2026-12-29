@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {handling} from '../src/handling.js'
 import {begin,advance} from '../src/vehicles.js'
 import {footing} from '../src/cars-pro.js'
+import {steeringFeel} from '../src/steering.js'
 const dt=1/60,kinds=['cycle','scooter','moto','taxi','hatch','jeep','bus','tipper']
 const round=n=>+n.toFixed(2)
 const render=process.argv.includes('render')
@@ -102,6 +103,20 @@ for(const k of ['taxi','moto']){
   const gravel=begin(k,[0,0],0)
   advance(gravel,dt,{throttle:1,ground:'dirt'},clear)
   assert(gravel.wheelspin>0)
+}
+// The sensitivity setting: each step turns further within a second at 40 km/h, without a slide,
+// and the player's normal is clearly sharper than the bare model.
+for(const k of ['moto','scooter','taxi','bus']){
+  const turned=feel=>{
+    const r=begin(k,[0,0],0)
+    let skid=0
+    for(let i=0;i<60;i++){r.v=40/3.6;advance(r,dt,{steer:1,...feel},clear);skid=Math.max(skid,r.skid)}
+    assert(skid<.1,k+' slides')
+    return Math.abs(r.heading)*180/Math.PI
+  }
+  const [bare,...set]=[{},steeringFeel(.4),steeringFeel(1),steeringFeel(1.75),steeringFeel(2.5)].map(turned)
+  console.log(k,'degrees in the first second at 40 km/h:',round(bare),'· at 40, 100, 175, 250%',set.map(round).join(' '))
+  assert(set[1]>bare*1.2&&set[0]<set[1]*.7&&set[2]>set[1]*1.1&&set[3]>set[2])
 }
 const bike=begin('moto',[0,0],0)
 bike.v=17;bike.slope=.1

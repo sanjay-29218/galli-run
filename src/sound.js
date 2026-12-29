@@ -313,7 +313,7 @@ export function sound({context,bankData,unlocked,fields=fieldLibrary(matchMedia(
     if(name==='stopWhistle'||name==='goWhistle')shot(name,.031*gain,-pan,.978,.118)
     if(name==='bark'){
       bark=(bark+1+Math.floor(Math.random()*2))%3
-      return shot('bark'+bark,.36*gain,pan)
+      return shot('bark'+bark,.62*gain,pan)
     }
     if(name==='step'||name==='footstep')return foot(ground,1.5,0,gain,pan)
     // Hard falls already have a body impact from the injury event before update.

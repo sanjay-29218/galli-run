@@ -30,7 +30,9 @@ export function sprung(r){
   return r.type==='bike'?{...r,lean:r.lean+kick*side*.44,lift:r.lift-kick*.18*sign}:
     {...r,pitch:r.pitch+kick*.17*sign,roll:r.roll-kick*side*.29}
 }
+// `speed` is what the two close in with, straight against the thing hit. Below 55 km/h the bike
+// rocks and bounces back but the rider stays on: getting up after every knock is no fun.
 export function severity(type,speed){
-  const thrown=type==='bike'&&speed>=30/3.6
+  const thrown=type==='bike'&&speed>=55/3.6
   return {thrown,damage:Math.max(0,Math.round((speed-(type==='bike'?5:6))*(type==='bike'?3.1:1.8)))}
 }

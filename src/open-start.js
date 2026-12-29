@@ -9,9 +9,9 @@ window.galliHasTerrain=true
 const $=id=>document.getElementById(id),play=$('play'),welcome=$('welcome')
 const opening=window.galliOpen={files:{},welcome:location.hash!=='#qa'||location.search.includes('welcome')}
 try{
-  const {quality,sound,ease,talkBack,blood,mouse,mouseSpeed,turnMap,signs}=JSON.parse(localStorage.getItem('galli-settings'))??{}
+  const {quality,sound,steering,talkBack,blood,mouse,mouseSpeed,turnMap,signs}=JSON.parse(localStorage.getItem('galli-settings'))??{}
   if(['auto','low','medium','high','ultra'].includes(quality))$('quality').value=quality
-  if(Number.isFinite(ease))$('ease').value=ease
+  if(Number.isFinite(steering))$('steering').value=steering
   $('soundOn').checked=sound!==false
   $('talkBack').checked=talkBack!==false
   $('blood').checked=blood!==false

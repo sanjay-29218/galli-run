@@ -62,7 +62,7 @@ The guardian lions, lion mask, elephants, Garuda, kneeling king, seated Buddha, 
 
 ## Voices
 
-`runtime/voices.mp3` is made by `scripts/voices.mjs` from `source/voice-m.mp3` and `source/voice-f.mp3`: Nepali lines written for this game (`src/scold-lines.js`), spoken by the ElevenLabs library voices "Gokul" and "Anita" (model eleven_v4, 28 December 2026) on a paid Starter plan. Check the plan's terms for commercial use before publishing.
+`runtime/voices.mp3` is made by `scripts/voices.mjs` from `source/voice-m.mp3`, `source/voice-f.mp3` and, since 29 December 2026, `source/voice-m2.mp3` and `source/voice-f2.mp3` (three more lines, same voices and model): Nepali lines written for this game (`src/scold-lines.js`), spoken by the ElevenLabs library voices "Gokul" and "Anita" (model eleven_v4, 28 December 2026) on a paid Starter plan. Check the plan's terms for commercial use before publishing.
 
 ## Map data
 

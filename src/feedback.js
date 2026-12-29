@@ -1,7 +1,7 @@
 // "Send feedback": words, and if the player likes the picture of that moment or a short clip.
 // A pack of its own (scripts/build.mjs), opened by tellUs() in main.js. The other side is
 // server/feedback/.
-const SECONDS=10,CLIP=4e6,RATE=2.5e6
+const SECONDS=10,CLIP=4e6,PICTURE=2e6,RATE=2.5e6
 const css=`
 #feedback h2{font:400 clamp(25px,6.2vw,38px)/1.25 var(--sign);text-shadow:none;outline:none}
 #feedback button{min-height:44px;padding:6px 14px;border-radius:4px;background:var(--lac);color:var(--chuna);font-size:15px}
@@ -52,12 +52,22 @@ const markup=`
 </form>
 <section id="feedbackThanks" hidden><p>It has arrived. The developer reads every message.</p><button type="button">Back</button></section>`
 
-const blobOf=(canvas,type)=>new Promise(done=>canvas.toBlob(done,type,.86))
+const blobOf=(canvas,type,quality)=>new Promise(done=>canvas.toBlob(done,type,quality))
 // Safari cannot write WebP and hands back a PNG instead.
 async function pictureOf(canvas){
-  const blob=await blobOf(canvas,'image/webp')
-  return blob?.type==='image/webp'?blob:blobOf(canvas,'image/jpeg')
+  for(const [type,quality] of [['image/webp',.86],['image/jpeg',.86],['image/jpeg',.6],['image/jpeg',.3]]){
+    const blob=await blobOf(canvas,type,quality)
+    if(blob?.type===type&&blob.size<=PICTURE)return blob
+  }
+  return null
 }
+// A clip this browser cannot show is one the developer may not see either.
+const plays=blob=>new Promise(done=>{
+  const v=document.createElement('video'),url=URL.createObjectURL(blob)
+  const end=ok=>{clearTimeout(timer);v.onloadeddata=v.onerror=null;v.removeAttribute('src');v.load();URL.revokeObjectURL(url);done(ok)}
+  const timer=setTimeout(()=>end(false),8000)
+  v.muted=v.playsInline=true;v.preload='auto';v.onloadeddata=()=>end(!!v.videoWidth);v.onerror=()=>end(false);v.src=url
+})
 const film=blob=>!!blob?.type.startsWith('video')
 // MP4 first: every browser plays it, and most computers write it without using the processor.
 const coder=()=>globalThis.MediaRecorder&&HTMLCanvasElement.prototype.captureStream&&
@@ -72,41 +82,62 @@ export function feedback(game){
   const form=dialog.querySelector('form'),title=$('feedbackTitle'),text=$('feedbackText'),who=$('feedbackWho'),said=$('feedbackSaid'),send=$('feedbackSend'),thanks=$('feedbackThanks'),file=$('feedbackFile')
   const type=coder()
   // `picture` is kept while a clip is chosen, so one can go back to it.
-  let picture=null,chosen=null,taking=false,facts={},filming=null,sending=false,failed=false,ticket=null,fresh=false,url=null
+  let picture=null,chosen=null,taking=false,brought=false,reading=null,turn=0,shows=0,facts={},filming=null,sending=false,failed=false,ticket=null,fresh=false,url=null
   const say=words=>{said.textContent=words}
   const button=(words,act,id)=>{const b=document.createElement('button');b.type='button';b.textContent=words;b.onclick=act;if(id)b.id=id;return b}
-  function choose(next){
-    chosen=next;ticket=null
+  // `turn` counts what the player picked: a picture that took longer to read than the next
+  // choice comes too late. `shows` does the same for each opening of the dialog.
+  function choose(next,own=false){
+    chosen=next;brought=own;ticket=null
     const box=$('feedbackMedia'),acts=document.createElement('div'),inPlay=facts.x!==undefined
     acts.className='acts'
     if(url)URL.revokeObjectURL(url)
     url=chosen&&URL.createObjectURL(chosen)
     let view
     if(!chosen){view=document.createElement('p');view.textContent=taking?'Taking a picture of this moment…':'No picture yet. Choose a screenshot, or paste one here.'}
+    else if(brought&&film(chosen)){
+      view=document.createElement('div')
+      const v=Object.assign(document.createElement('video'),{src:url,controls:true,muted:true,playsInline:true}),note=document.createElement('p')
+      v.setAttribute('aria-label','The clip to send')
+      note.textContent='Your clip is sent as it is: with its sound, and with what the camera wrote into it, which can be the place and time.'
+      view.append(v,note)
+    }
     else if(film(chosen)){view=Object.assign(document.createElement('video'),{src:url,controls:true,muted:true,playsInline:true});view.setAttribute('aria-label','The clip to send')}
     else view=Object.assign(new Image,{src:url,alt:'The picture of the game to send'})
-    if(chosen)acts.append(button(film(chosen)?'Remove clip':'Remove picture',()=>{choose(null);acted()}))
-    if(picture&&chosen!==picture)acts.append(button('Picture of the game',()=>{choose(picture);acted()}))
+    if(chosen)acts.append(button(film(chosen)?'Remove clip':'Remove picture',()=>{turn++;choose(null);acted()}))
+    if(picture&&chosen!==picture)acts.append(button('Picture of the game',()=>{turn++;choose(picture);acted()}))
     acts.append(button('Your own screenshot',()=>file.click(),'feedbackOwn'))
     if(type&&inPlay)acts.append(button(film(chosen)?'Record again':`Record ${SECONDS} seconds`,record,'feedbackFilm'))
     box.replaceChildren(view,acts)
   }
   // A screenshot of the player's own is drawn anew: small enough to send, and without what a
   // phone writes into its photographs, such as the place.
-  async function own(given){
+  function own(given){
     if(!given||sending)return
-    say('')
+    const mine=++turn
+    say('Reading your file…')
+    reading=read(given).then(({blob,problem})=>{
+      if(mine!==turn)return
+      reading=null;say(problem??'')
+      if(blob)choose(blob,true)
+    })
+  }
+  async function read(given){
     if(film(given)){
-      if(given.size>CLIP)say('That clip is too big. Up to 4 MB can be sent.')
-      else choose(given)
-      return
+      if(given.size>CLIP)return {problem:'That clip is too big. Up to 4 MB can be sent.'}
+      return await plays(given)?{blob:given}:{problem:'That clip cannot be played here. Try an MP4.'}
     }
+    if(given.size>40e6)return {problem:'That picture is too big. Up to 40 MB can be read.'}
+    let image
     try{
-      const image=await createImageBitmap(given),k=Math.min(1,1600/Math.max(image.width,image.height)),c=document.createElement('canvas')
+      image=await createImageBitmap(given)
+      const k=Math.min(1,1600/Math.max(image.width,image.height)),c=document.createElement('canvas')
       c.width=Math.max(1,Math.round(image.width*k));c.height=Math.max(1,Math.round(image.height*k))
-      c.getContext('2d',{alpha:false}).drawImage(image,0,0,c.width,c.height);image.close()
-      choose(await pictureOf(c))
-    }catch{say('That file could not be read as a picture. Try a PNG or JPEG.')}
+      c.getContext('2d',{alpha:false}).drawImage(image,0,0,c.width,c.height)
+      const blob=await pictureOf(c)
+      if(blob)return {blob}
+    }catch{}finally{image?.close()}
+    return {problem:'That file could not be read as a picture. Try a PNG or JPEG.'}
   }
   file.onchange=()=>{own(file.files[0]);file.value=''}
   dialog.addEventListener('paste',e=>{const f=e.clipboardData?.files[0];if(f){e.preventDefault();own(f)}})
@@ -130,12 +161,17 @@ export function feedback(game){
       facts=game.facts()
       form.hidden=false;thanks.hidden=true;title.textContent='Send feedback';say('')
       $('feedbackHonest').textContent=`Sent to the developer, who reads it: your text, your name or contact if you give one, the picture or clip above, ${facts.x===undefined?'':'your place in the city, '}the graphics level and your browser's name. Nothing else about you. Against floods, the server keeps a scrambled form of your internet address for one day.`
-      picture=null;taking=!!still;choose(null);count()
+      shows++;turn++;reading=null;picture=null;taking=!!still;choose(null);count()
     }
     open(!matchMedia('(pointer:coarse)').matches)
     if(!still||waits)return
-    picture=await pictureOf(still);taking=false
-    if(!chosen)choose(picture)
+    const show=shows,mine=turn,shot=await pictureOf(still)
+    // Sent, or opened again, in the meantime.
+    if(show!==shows||form.hidden)return
+    picture=shot;taking=false
+    // Whatever the player picked meanwhile stays; the game's picture is one press away.
+    if(mine===turn&&!chosen)choose(picture)
+    else if(!sending)choose(chosen,brought)
   }
   function record(){
     if(filming||sending)return
@@ -146,7 +182,7 @@ export function feedback(game){
     const done=()=>{
       clearInterval(tick);game.film(null);bar.remove();filming=null
       stream?.getTracks().forEach(t=>t.stop())
-      facts=game.facts()
+      facts=game.facts();turn++;reading=null
       if(parts.length&&size<=CLIP)choose(new Blob(parts,{type:type.split(';')[0]}))
       else say('The clip could not be recorded. A picture works too.')
       open(false)
@@ -182,8 +218,18 @@ export function feedback(game){
     e.preventDefault()
     if(sending)return
     if(!text.value.trim()){say('Please write a few words first.');text.focus();return}
-    sending=true;send.setAttribute('aria-disabled','true');send.textContent='Sending…';say('')
+    sending=true;send.setAttribute('aria-disabled','true');send.textContent='Sending…';if(!reading)say('')
     for(const el of form.querySelectorAll('input,textarea,#feedbackMedia button'))el.disabled=true
+    // A file still being read belongs to this message.
+    if(reading){
+      await reading
+      if(said.textContent){
+        sending=false;send.removeAttribute('aria-disabled');send.textContent='Send'
+        for(const el of form.querySelectorAll('input,textarea,#feedbackMedia button'))el.disabled=false
+        return
+      }
+      for(const b of form.querySelectorAll('#feedbackMedia button'))b.disabled=true
+    }
     const enc=new TextEncoder().encode(JSON.stringify({kind:form.elements.kind.value,text:text.value,who:who.value,...facts}))
     const size=new DataView(new ArrayBuffer(4));size.setUint32(0,enc.length,true)
     ticket??=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
@@ -203,7 +249,7 @@ export function feedback(game){
       if(!dialog.open)notify('Your feedback was not sent. The text is kept: open Send feedback again.',5000)
       return
     }
-    text.value='';picture=null;choose(null);count()
+    text.value='';turn++;shows++;picture=null;taking=false;choose(null);count()
     form.hidden=true;thanks.hidden=false;title.textContent='Thank you!'
     if(dialog.open)thanks.querySelector('button').focus()
     else notify('Your feedback has arrived. Thank you!',3500)

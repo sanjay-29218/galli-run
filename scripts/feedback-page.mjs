@@ -57,6 +57,16 @@ async function computer(){
   // A screenshot of one's own instead, and back to the game's.
   await ownPicture(p)
   await p.click('text=Picture of the game');await media(p)
+  // What was picked last counts, however long the one before takes to read.
+  await p.evaluate(()=>{const real=createImageBitmap;window.createImageBitmap=async f=>{if(f.name==='slow.png')await new Promise(r=>setTimeout(r,1500));return real(f)}})
+  const dot=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64')
+  await p.setInputFiles('#feedbackFile',{name:'slow.png',mimeType:'image/png',buffer:dot})
+  await ownPicture(p);await p.waitForTimeout(1800)
+  assert.equal(await p.evaluate(()=>document.querySelector('#feedbackMedia img').naturalWidth),1600,'a slow file does not replace a later one')
+  // Neither a film nor a picture.
+  await p.setInputFiles('#feedbackFile',{name:'odd.mp4',mimeType:'video/mp4',buffer:Buffer.from('nothing to see')})
+  await p.waitForFunction(()=>document.getElementById('feedbackSaid').textContent.includes('cannot be played'))
+  await p.click('text=Picture of the game');await media(p)
   await p.click('#feedback label:has([value=idea])')
   await p.fill('#feedbackWho','Tester')
   await shot(p,'computer-dialog')
@@ -126,9 +136,13 @@ async function inbox(){
   await p.waitForTimeout(700)
   assert.ok(clip.w&&await film.evaluate(v=>v.currentTime)>0,'the clip plays')
   await p.locator('img').first().scrollIntoViewIfNeeded()
-  await p.waitForFunction(()=>document.querySelector('img').naturalWidth)
+  for(const img of await p.locator('article img').all()){
+    await img.scrollIntoViewIfNeeded()
+    assert.ok(await img.evaluate(async i=>{await i.decode();return i.naturalWidth}),'every picture is shown')
+  }
   await p.screenshot({path:out+'/inbox.png',fullPage:true})
   const list=await (await p.request.get(server.url+'/inbox/export.json')).json()
+  assert.equal(list.filter(m=>m.bytes).length,3,'two pictures and a clip came along')
   console.log(list.map(m=>[m.kind,m.place,m.x,m.z,m.level,m.type,m.bytes].join(' ')).join('\n'))
   await p.locator('article button',{hasText:'Done'}).first().click();await p.waitForFunction(()=>document.querySelectorAll('article').length===3)
   assert.deepEqual(said,[]);done('Inbox')

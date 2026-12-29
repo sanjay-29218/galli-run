@@ -36,3 +36,36 @@ globalThis.galliWants=n=>n!=='x.webp';assert(!p.has('x.webp'));assert.equal(awai
   delete globalThis.galliWants;assert(p.has('x-near'),'refused by a level is not given up on');assert.equal((await p.request('x-near')).length,4)
   globalThis.setTimeout=soon;console.log('online packs OK')
 }
+
+// Lines that are slow, stuck or both, on a clock that runs a hundred times faster.
+{
+  const {filePacks}=await import('../src/packs.js'),{setTimeout:st,setInterval:si}=globalThis,now=performance.now.bind(performance),k=100
+  globalThis.setTimeout=(f,ms=0,...a)=>st(f,ms/k,...a);globalThis.setInterval=(f,ms,...a)=>si(f,ms/k,...a);performance.now=()=>now()*k
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms)),asked=[]
+  // `send(name, n)` gives the pieces of the n-th answer: [wait before it, bytes].
+  const serve=send=>{globalThis.fetch=async(url,{signal})=>{
+    const name=url.split('/').pop(),n=asked.filter(a=>a[0]===name).length;asked.push([name,performance.now()])
+    const pieces=send(name,n),stop=new Promise((_,no)=>signal.addEventListener('abort',()=>no(Error('aborted'))));stop.catch(()=>{})
+    return {ok:true,status:200,body:{getReader:()=>({read:()=>Promise.race([stop,(async()=>{
+      const p=pieces.shift();if(!p)return {done:true}
+      await (typeof p[0]==='function'?p[0]():sleep(p[0]));return {value:new Uint8Array(p[1])}
+    })()])})}}
+  }}
+  // Six files share 30 KB a second: up to seven seconds pass between two pieces of one of them.
+  let free=0
+  const line=()=>{free=Math.max(free,performance.now())+32768/30;return sleep(free-performance.now())}
+  serve(()=>Array.from({length:6},()=>[line,32768]))
+  const six=Object.fromEntries('abcdef'.split('').map(n=>[n,[n,196608]])),p=filePacks(six);p.open()
+  await Promise.all(Object.keys(six).map(n=>p.request(n)))
+  assert.equal(asked.length,6,'a slow line is not asked twice: '+asked.length)
+  // One stuck file on a good line is asked for again soon.
+  asked.length=0
+  serve((name,n)=>name==='stuck'&&!n?[[0,100],[()=>new Promise(()=>{}),1]]:name==='stuck'?[[0,1000]]:Array.from({length:40},()=>[300,300000]))
+  const q=filePacks({flow:['flow',12e6],stuck:['stuck',1000]});q.open();q.request('flow');await q.request('stuck')
+  const again=asked.filter(a=>a[0]==='stuck').map(a=>a[1]);assert.equal(again.length,2);assert(again[1]-again[0]<9000,'asked again after '+(again[1]-again[0]))
+  // A server that always begins anew, and a long gap in the middle: more patience each time.
+  asked.length=0
+  serve(()=>[[0,600],[20000,400]])
+  await filePacks({gap:['gap',1000]}).request('gap',0);assert(asked.length<=5,'asked '+asked.length+' times')
+  Object.assign(globalThis,{setTimeout:st,setInterval:si});performance.now=now;console.log('slow and stuck lines OK')
+}

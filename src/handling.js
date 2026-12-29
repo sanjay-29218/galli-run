@@ -52,17 +52,17 @@ function pull(r,spec,dt,input,mu,lock,bike){
   r.v=clip(Math.sign(next)*Math.max(0,Math.abs(next)-dt*(drag+Math.min(stop,k.brake)*mu)),bike?-1.9:-5,Math.max(v,top))
 }
 function car(r,k,dt,input,kick){
-  const {steer=0,handbrake=input.drift}=input,v=r.v,speed=Math.abs(v)
+  const {steer=0,quick=1,reach=1,handbrake=input.drift}=input,v=r.v,speed=Math.abs(v)
   const [radius,grip,rack,hz,roll,dive]=chassis[r.kind],mu=traction(r,input)
   pull(r,k,dt,input,mu,handbrake,false)
   const returning=steer*r.steer<0||Math.abs(steer)<Math.abs(r.steer)
-  r.steer+=(steer-r.steer)*ease(dt,returning?Math.max(11,rack*1.8):rack/(1+speed*.039))
+  r.steer+=(steer-r.steer)*ease(dt,quick*(returning?Math.max(11,rack*1.8):rack/(1+speed*.039)))
   // Steering lock falls with speed. In a slide the rear can break away
   // while the front tyres still point into the turn.
   const lock=handbrake?clip((speed-2)/4,0,1):0
-  const curvature=r.steer*Math.min(1/radius,grip/Math.max(1,v*v))
+  const curvature=r.steer*Math.min(1/radius,grip*reach/Math.max(1,v*v))
   r.wheelSteer=Math.atan(k.wheelbase*curvature)/.49
-  const limit=grip*mu/Math.max(speed,1)
+  const limit=grip*reach*mu/Math.max(speed,1)
   const yaw=clip(curvature*v,-limit,limit)*(1+lock*(k.big?.35:.83))
   const turn=kick+yaw,h=r.heading+dt*turn
   const bite=(k.big?12:16)*mu*mu*(1-.86*lock)
@@ -76,13 +76,13 @@ function car(r,k,dt,input,kick){
 }
 
 function bike(r,k,dt,input,kick){
-  const {steer=0,drift,boost,throttle=0}=input,v=r.v,speed=Math.abs(v),mu=traction(r,input)
+  const {steer=0,quick=1,reach=1,drift,boost,throttle=0}=input,v=r.v,speed=Math.abs(v),mu=traction(r,input)
   pull(r,k,dt,input,mu,drift,true)
   const slow=clip(1-speed/3.5,0,1)*Math.min(1,speed*1.8)
   const balance=Math.sin(r.roll*5.2)*slow
-  r.steer+=(steer-r.steer)*ease(dt,steer*r.steer<0||Math.abs(steer)<Math.abs(r.steer)?11:5/(1+speed*.045))
+  r.steer+=(steer-r.steer)*ease(dt,quick*(steer*r.steer<0||Math.abs(steer)<Math.abs(r.steer)?11:5/(1+speed*.045)))
   const lock=drift?clip((speed-2)/4,0,1):0
-  const turn=kick+(r.steer+.072*balance)*Math.min(speed/k.radius,k.grip*mu/Math.max(speed,.1),1.9)*Math.sign(v)*(1+.69*lock)
+  const turn=kick+(r.steer+.072*balance)*Math.min(speed/k.radius,k.grip*reach*mu/Math.max(speed,.1),1.9)*Math.sign(v)*(1+.69*lock)
   r.turn=turn;r.heading=wrap(r.heading+dt*turn)
   const slip=speed<1?0:clip(wrap(r.heading-r.course)*Math.exp(-dt*14*mu*mu*(1-.89*lock)),-1,1)
   r.course=wrap(r.heading-slip)

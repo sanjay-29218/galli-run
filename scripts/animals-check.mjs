@@ -175,3 +175,17 @@ for(const small of [false,true]){
 console.log({size,counts,sounds,seconds:(performance.now()-start)/1000})
 for(const k of ['dog','cow','monkey','egret','goat','hen','crow','kite','duck'])assert(counts[k],k)
 for(const k of ['flutter','screech','moo','bark'])assert(sounds[k],k)
+// Dogs are heard: in the old town every little while, more at night, and never without a pause.
+{
+  const heard=hour=>points.map(p=>{
+    const h=createHabitat(index,false);let n=0,near=0
+    for(let j=0;j<2400;j++){
+      h.update(p,null,.1,{hour,night:hour>19?1:0});n+=h.events().filter(e=>e[0]==='bark').length
+      near=Math.max(near,h.actors.filter(a=>a.kind==='dog'&&Math.hypot(a.x-p[0],a.z-p[1])<45).length)
+    }
+    return {n,near}
+  }).filter(v=>v.near)
+  const rate=list=>list.reduce((s,v)=>s+v.n,0)/list.length/4,day=rate(heard(12)),dark=rate(heard(22))
+  console.log('Barks a minute where there are dogs: day',day.toFixed(1)+', night',dark.toFixed(1))
+  assert(day>1&&day<14&&dark>day&&dark<25)
+}

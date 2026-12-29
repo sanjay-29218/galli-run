@@ -25,11 +25,12 @@ const dev=spawn(process.execPath,['node_modules/wrangler/bin/wrangler.js','dev',
 })
 for(const pipe of [dev.stdout,dev.stderr])pipe.resume()
 function kill(signal){
-  try{process.kill(-dev.pid,signal)}catch(e){if(e.code!=='ESRCH')throw e}
+  try{process.kill(-dev.pid,signal)}catch(e){// macOS says EPERM for a group that has just ended.
+    if(!['ESRCH','EPERM'].includes(e.code))throw e}
 }
 process.on('exit',()=>kill('SIGKILL'))
 for(const sig of ['SIGTERM','SIGINT'])process.once(sig,()=>process.exit(1))
-const watchdog=setTimeout(()=>{console.error('Network check timed out');process.exit(1)},57000)
+const watchdog=setTimeout(()=>{console.error('Network check timed out');process.exit(1)},85000)
 async function until(condition,label,ms=3000){
   const end=performance.now()+ms
   for(;;){
@@ -331,7 +332,17 @@ async function leave(){
     await joinPage(p,name,room,true)
     await both(p=>ready(p,()=>partner()?.shown?.visible))
   }
-  console.log('Both left and returned')
+  // A link to another room, opened while in this one: stay, then go, then come back.
+  const elsewhere='abcdefghjk',hash=()=>b.evaluate(()=>location.hash)
+  const invited=async id=>{await b.evaluate(id=>{location.hash='#room='+id},id);await b.waitForSelector('#otherRoom:not([hidden])')}
+  await invited(elsewhere);await b.click('#stayRoom')
+  assert.equal(await hash(),'#room='+room);assert(await b.evaluate(()=>__probe.friends().online))
+  await invited(elsewhere);await b.click('#goRoom')
+  await ready(b,()=>__probe.friends().online&&location.hash==='#room=abcdefghjk');await ready(a,()=>!partner())
+  await invited(room);await b.click('#goRoom')
+  await ready(b,()=>__probe.friends().online);await b.click('#enterRoom')
+  await both(p=>ready(p,()=>partner()?.shown?.visible))
+  console.log('Both left and returned, and one changed rooms by a link')
 }
 
 try{
