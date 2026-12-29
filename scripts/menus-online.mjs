@@ -11,6 +11,8 @@ const rate=(Number(process.argv[2])||1)*1e6,out=process.argv[3]??'checks/menus',
 await mkdir(out,{recursive:true})
 // One line for all files together, as at home.
 let free=0
+// One file's first answer goes quiet after a few pieces, as happens on a bad connection.
+const quiet=[]
 const server=createServer(async(q,r)=>{
   const path=normalize(decodeURIComponent(new URL(q.url,'http://x').pathname)).replace(/^\/+/,'')||'index.html'
   let body
@@ -18,7 +20,9 @@ const server=createServer(async(q,r)=>{
   const html=path.endsWith('.html');if(html)body=gzipSync(body)
   r.setMaxListeners(0)
   r.writeHead(200,{'content-type':html?'text/html':'application/octet-stream','content-length':body.length,...html&&{'content-encoding':'gzip'}})
+  const stuck=/heritage/.test(path)&&quiet.push(performance.now())===1
   for(let i=0;i<body.length&&!r.destroyed;i+=32768){
+    if(stuck&&i>65536)return
     free=Math.max(free,performance.now())+32768/rate*1000
     const pause=free-performance.now();if(pause>4)await new Promise(f=>setTimeout(f,pause))
     if(!r.write(body.subarray(i,i+32768)))await Promise.race([once(r,'drain'),once(r,'close')])
@@ -36,6 +40,7 @@ try{
   await p.waitForFunction(()=>!document.getElementById('welcome').open,null,{timeout:60000})
   await p.waitForTimeout(500);await p.keyboard.press('Escape');await p.waitForSelector('#guide[open]')
   const left=await p.evaluate(()=>{const {done,total}=window.galliPacks.bytes;return total-done})
+  say(quiet.length===2&&quiet[1]-quiet[0]<12000,'a file that went quiet is asked for again',((quiet[1]-quiet[0])/1000).toFixed(1)+' s later')
   say(left>5e6,'the city is still coming in',(left/1e6).toFixed(1)+' MB to go')
   const t0=Date.now();await p.click('#pauseFeedback')
   const opened=await p.waitForSelector('#feedback[open]',{timeout:15000}).then(()=>true,()=>false),took=Date.now()-t0

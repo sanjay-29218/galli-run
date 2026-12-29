@@ -120,11 +120,11 @@ try{
         say(!errors.length,'and it comes when the pack does, without its finer version',errors.slice(0,2).join(' | '));await close()
       },
       async stalled(){
-        const v=visit(40,{faults:[{name:'tree-leaves',kind:'stall',times:1},{name:'city.',kind:'stall',times:1}]}),{p,errors,close}=await enter(v)
+        const v=visit(40,{faults:[{name:'tree-leaves',kind:'stall',times:2},{name:'city.',kind:'stall',times:1}]}),{p,errors,close}=await enter(v)
         await until(p,()=>window.siteTimes.playable)
         const t=await p.evaluate(()=>window.siteTimes.playable);await until(p,()=>window.__probe.people().length&&window.__probe.cars().length)
         const before=(await street(p)).parts;await until(p,()=>performance.getEntriesByName('part:trees').length)
-        say(!before.includes('trees')&&v.resumed===2&&!errors.length,'a stalled pack goes on where it stopped',`map stalled: playable after ${Math.round(t)} ms; ${v.resumed} resumed ${errors[0]??''}`);await close()
+        say(!before.includes('trees')&&v.resumed===3&&t<20000&&!errors.length,'a stalled pack goes on where it stopped',`map stalled: playable after ${Math.round(t)} ms; ${v.resumed} resumed ${errors[0]??''}`);await close()
       },
       async offline(){
         const v=visit(6),{p,errors,close}=await enter(v);await until(p,()=>window.siteTimes.playable);v.offline=true

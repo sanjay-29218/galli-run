@@ -43,6 +43,7 @@ const markup=`
  <div class="row"><label for="feedbackText">Your message</label><span id="feedbackLeft"></span></div>
  <textarea id="feedbackText" maxlength="1000" dir="auto" required aria-describedby="feedbackSaid"></textarea>
  <section id="feedbackMedia" aria-label="Picture or clip"></section>
+ <input id="feedbackFile" type="file" accept="image/*,video/mp4,video/webm" hidden>
  <label for="feedbackWho">Name or contact, if you want an answer</label>
  <input id="feedbackWho" maxlength="80" dir="auto" autocomplete="off" spellcheck="false">
  <p class="honest" id="feedbackHonest"></p>
@@ -52,6 +53,12 @@ const markup=`
 <section id="feedbackThanks" hidden><p>It has arrived. The developer reads every message.</p><button type="button">Back</button></section>`
 
 const blobOf=(canvas,type)=>new Promise(done=>canvas.toBlob(done,type,.86))
+// Safari cannot write WebP and hands back a PNG instead.
+async function pictureOf(canvas){
+  const blob=await blobOf(canvas,'image/webp')
+  return blob?.type==='image/webp'?blob:blobOf(canvas,'image/jpeg')
+}
+const film=blob=>!!blob?.type.startsWith('video')
 // MP4 first: every browser plays it, and most computers write it without using the processor.
 const coder=()=>globalThis.MediaRecorder&&HTMLCanvasElement.prototype.captureStream&&
   ['video/mp4;codecs=avc1.4D0028','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t))
@@ -62,10 +69,10 @@ export function feedback(game){
   style.textContent=css;document.head.append(style)
   dialog.id='feedback';dialog.setAttribute('aria-labelledby','feedbackTitle');dialog.innerHTML=markup
   document.body.append(dialog)
-  const form=dialog.querySelector('form'),title=$('feedbackTitle'),text=$('feedbackText'),who=$('feedbackWho'),said=$('feedbackSaid'),send=$('feedbackSend'),thanks=$('feedbackThanks')
+  const form=dialog.querySelector('form'),title=$('feedbackTitle'),text=$('feedbackText'),who=$('feedbackWho'),said=$('feedbackSaid'),send=$('feedbackSend'),thanks=$('feedbackThanks'),file=$('feedbackFile')
   const type=coder()
   // `picture` is kept while a clip is chosen, so one can go back to it.
-  let picture=null,chosen=null,facts={},filming=null,sending=false,failed=false,ticket=null,fresh=false,url=null
+  let picture=null,chosen=null,taking=false,facts={},filming=null,sending=false,failed=false,ticket=null,fresh=false,url=null
   const say=words=>{said.textContent=words}
   const button=(words,act,id)=>{const b=document.createElement('button');b.type='button';b.textContent=words;b.onclick=act;if(id)b.id=id;return b}
   function choose(next){
@@ -75,14 +82,36 @@ export function feedback(game){
     if(url)URL.revokeObjectURL(url)
     url=chosen&&URL.createObjectURL(chosen)
     let view
-    if(!chosen){view=document.createElement('p');view.textContent=inPlay?'No picture goes with this message.':'To add a picture or a clip, open this from the pause menu while playing.'}
-    else if(chosen.type.startsWith('video')){view=Object.assign(document.createElement('video'),{src:url,controls:true,muted:true,playsInline:true});view.setAttribute('aria-label','The clip to send')}
+    if(!chosen){view=document.createElement('p');view.textContent=taking?'Taking a picture of this moment…':'No picture yet. Choose a screenshot, or paste one here.'}
+    else if(film(chosen)){view=Object.assign(document.createElement('video'),{src:url,controls:true,muted:true,playsInline:true});view.setAttribute('aria-label','The clip to send')}
     else view=Object.assign(new Image,{src:url,alt:'The picture of the game to send'})
-    if(chosen)acts.append(button(chosen===picture?'Remove picture':'Remove clip',()=>{choose(null);acted()}))
-    if(picture&&chosen!==picture)acts.append(button('Add the picture',()=>{choose(picture);acted()}))
-    if(type&&inPlay)acts.append(button(chosen&&chosen!==picture?'Record again':`Record ${SECONDS} seconds`,record,'feedbackFilm'))
+    if(chosen)acts.append(button(film(chosen)?'Remove clip':'Remove picture',()=>{choose(null);acted()}))
+    if(picture&&chosen!==picture)acts.append(button('Picture of the game',()=>{choose(picture);acted()}))
+    acts.append(button('Your own screenshot',()=>file.click(),'feedbackOwn'))
+    if(type&&inPlay)acts.append(button(film(chosen)?'Record again':`Record ${SECONDS} seconds`,record,'feedbackFilm'))
     box.replaceChildren(view,acts)
   }
+  // A screenshot of the player's own is drawn anew: small enough to send, and without what a
+  // phone writes into its photographs, such as the place.
+  async function own(given){
+    if(!given||sending)return
+    say('')
+    if(film(given)){
+      if(given.size>CLIP)say('That clip is too big. Up to 4 MB can be sent.')
+      else choose(given)
+      return
+    }
+    try{
+      const image=await createImageBitmap(given),k=Math.min(1,1600/Math.max(image.width,image.height)),c=document.createElement('canvas')
+      c.width=Math.max(1,Math.round(image.width*k));c.height=Math.max(1,Math.round(image.height*k))
+      c.getContext('2d',{alpha:false}).drawImage(image,0,0,c.width,c.height);image.close()
+      choose(await pictureOf(c))
+    }catch{say('That file could not be read as a picture. Try a PNG or JPEG.')}
+  }
+  file.onchange=()=>{own(file.files[0]);file.value=''}
+  dialog.addEventListener('paste',e=>{const f=e.clipboardData?.files[0];if(f){e.preventDefault();own(f)}})
+  dialog.addEventListener('dragover',e=>e.preventDefault())
+  dialog.addEventListener('drop',e=>{e.preventDefault();own(e.dataTransfer?.files[0])})
   // The button that was pressed is gone, so the focus moves to the first of the new ones.
   const acted=()=>dialog.querySelector('#feedbackMedia button')?.focus()
   function count(){const left=1000-text.value.length;$('feedbackLeft').textContent=left<=200?left+' left':''}
@@ -100,15 +129,13 @@ export function feedback(game){
     if(!waits){
       facts=game.facts()
       form.hidden=false;thanks.hidden=true;title.textContent='Send feedback';say('')
-      $('feedbackHonest').textContent=`Sent to the developer, who reads it: your text, your name or contact if you give one, ${facts.x===undefined?'':'the picture or clip above, your place in the city, '}the picture level and your browser's name. Nothing else about you. Against floods, the server keeps a scrambled form of your internet address for one day.`
-      picture=null;choose(null);count()
+      $('feedbackHonest').textContent=`Sent to the developer, who reads it: your text, your name or contact if you give one, the picture or clip above, ${facts.x===undefined?'':'your place in the city, '}the graphics level and your browser's name. Nothing else about you. Against floods, the server keeps a scrambled form of your internet address for one day.`
+      picture=null;taking=!!still;choose(null);count()
     }
     open(!matchMedia('(pointer:coarse)').matches)
     if(!still||waits)return
-    let blob=await blobOf(still,'image/webp')
-    if(blob?.type!=='image/webp')blob=await blobOf(still,'image/jpeg')
-    picture=blob
-    if(blob&&!chosen)choose(blob)
+    picture=await pictureOf(still);taking=false
+    if(!chosen)choose(picture)
   }
   function record(){
     if(filming||sending)return

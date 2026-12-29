@@ -29,6 +29,12 @@ const shades=(p,what,at)=>p.evaluate(async([what,at])=>{
   const g=c.getContext('2d');g.drawImage(from,0,0,32,32)
   return new Set(Array.from({length:1024},(_,i)=>g.getImageData(i%32,i>>5,1,1).data.join())).size
 },[what,at])
+// A big PNG, as a screenshot of a large screen is.
+const ownPicture=async p=>{
+  const png=await p.evaluate(async()=>{const c=document.createElement('canvas');c.width=3200;c.height=2000;const g=c.getContext('2d');for(let i=0;i<400;i++){g.fillStyle=`hsl(${i*9} 80% 50%)`;g.fillRect(i*8,0,8,2000)}return c.toDataURL('image/png').split(',')[1]})
+  await p.setInputFiles('#feedbackFile',{name:'my screen.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')})
+  await p.waitForFunction(()=>document.querySelector('#feedbackMedia img')?.naturalWidth===1600)
+}
 const sent=p=>p.waitForSelector('#feedbackThanks:not([hidden])')
 
 async function computer(){
@@ -48,6 +54,9 @@ async function computer(){
   await p.keyboard.type('Wide wheels would be nice here')
   await p.waitForTimeout(300)
   assert.equal(await p.evaluate(()=>JSON.stringify(__probe.pose().pos)),before,'typing does not move the player')
+  // A screenshot of one's own instead, and back to the game's.
+  await ownPicture(p)
+  await p.click('text=Picture of the game');await media(p)
   await p.click('#feedback label:has([value=idea])')
   await p.fill('#feedbackWho','Tester')
   await shot(p,'computer-dialog')
@@ -98,7 +107,7 @@ async function lobby(size,name,touch){
   await shot(p,name+'-lobby')
   if(!touch){
     await p.click('#lobbyFeedback');await p.waitForSelector('#feedback[open]')
-    await p.fill('#feedbackText','From the title screen');await shot(p,name+'-lobby-dialog')
+    await p.fill('#feedbackText','From the title screen');await ownPicture(p);await shot(p,name+'-lobby-dialog')
     await p.click('#feedbackSend');await sent(p)
   }
   await p.close();done(name+' lobby')
@@ -116,7 +125,7 @@ async function inbox(){
   const clip=await film.evaluate(async v=>{v.muted=true;await v.play();return {w:v.videoWidth,h:v.videoHeight,error:v.error}})
   await p.waitForTimeout(700)
   assert.ok(clip.w&&await film.evaluate(v=>v.currentTime)>0,'the clip plays')
-  await p.locator('img').scrollIntoViewIfNeeded()
+  await p.locator('img').first().scrollIntoViewIfNeeded()
   await p.waitForFunction(()=>document.querySelector('img').naturalWidth)
   await p.screenshot({path:out+'/inbox.png',fullPage:true})
   const list=await (await p.request.get(server.url+'/inbox/export.json')).json()

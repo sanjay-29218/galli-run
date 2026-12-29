@@ -12,7 +12,10 @@
 //   bytes                    {done, total} of what has been asked for
 // Lower numbers come first. Only priority 0 is fetched before open() is called.
 // A quality level leaves packs out through globalThis.galliWants?.(name): false means never.
-const URGENT=0,STALL=15000,WAITS=[1,2,4,8,15,30,60]
+// A file that has gone quiet is asked for again after five seconds: one stuck request must not
+// hold the city back. A really slow line gets more time, and so does a file that is mostly here,
+// because not every server can go on from the middle.
+const URGENT=0,STALL=[5000,8000,15000],WAITS=[1,2,4,8,15,30,60]
 const early=/^lobby-/
 // What a name is worth when the caller does not say.
 export function rank(name){
@@ -102,7 +105,7 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
     // Everything had come before the line went quiet.
     if(job.data&&job.got===size)return job.data
     let timer
-    const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>stop.abort(),STALL)}
+    const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>stop.abort(),job.got>size/2?15000:STALL[Math.min(job.tries,STALL.length-1)])}
     alive()
     try{
       const from=job.got,saves=!!await store
