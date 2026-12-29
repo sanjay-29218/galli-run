@@ -1,22 +1,21 @@
 # Galli Run feedback
 
-Players send words, and if they like a picture or a clip of ten seconds. One SQLite Durable Object keeps them, and `/inbox` shows them to the owner. The Worker is apart from the rooms in `../src`: its code cannot stop them. The account's daily allowance is still shared, see below.
+Players can include a screenshot with a message. The game can capture a still frame or resize a picture they choose, paste or drop. One SQLite Durable Object keeps them, and `/inbox` shows them to the owner. The Worker is apart from the rooms in `../src`: its code cannot stop them. The account's daily allowance is still shared, see below.
 
 ## What is stored
 
-The message, its kind, the name or contact if one was given, the place in the city, the picture level, the browser's name, the time, and the picture or clip. Never the internet address: a hash of it with a random salt counts messages, is deleted after 24 hours, and the salt goes when the last one goes.
+The message, its kind, the name or contact if one was given, the place in the city, the picture level, the browser's name, the time, and the optional picture. Never the internet address: a hash of it with a random salt counts messages, is deleted after 24 hours, and the salt goes when the last one goes.
 
 | Limit | Value |
 |---|---|
 | Text | 1,000 characters |
 | Picture | 2 MB, WebP, JPEG or PNG by its first bytes |
-| Clip | 4 MB, WebM or MP4 by its first bytes |
 | One address (IPv6: one /64 network) | 5 in an hour, 20 in 24 hours |
 | Everyone together | `DAILY`, 200 in 24 hours |
-| Pictures and clips in all | `MEDIA_MB`, 500 MB. The oldest go first, their words stay |
+| Total attachment storage | `MEDIA_MB`, 500 MB. The oldest go first, their words stay |
 | Wrong passwords | 5 in an hour from one address, 100 in 24 hours from all |
 
-Refused messages that reach the store count too.
+The Worker rejects new video uploads, including from older clients. Existing clips remain available on demand until normal storage eviction or deletion. Refused messages that reach the store count too.
 
 ## Local check
 

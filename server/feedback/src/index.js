@@ -1,21 +1,14 @@
 import {DurableObject} from 'cloudflare:workers'
+import {gameOrigin} from '../../game-origins.js'
 import {mediaStore,mediaType} from './media.js'
 import {inboxPage,loginPage} from './page.js'
 
 const HOUR=36e5,DAY=24*HOUR,PER_HOUR=5,PER_DAY=20,WRONG_HOUR=5,WRONG_ALL=100
-const TEXT=1000,FACTS=9000,PICTURE=2e6,CLIP=4e6,SESSION=14*DAY
+const TEXT=1000,FACTS=9000,PICTURE=2e6,SESSION=14*DAY
 // The database may hold 1 GB on the free plan. Stop before that.
 const FULL=9e8
 const utf8=new TextEncoder()
 
-// The game's two addresses, exactly: names that only look like them are refused.
-// 'null' is the game opened as a file.
-const homes=['null','https://sanjay-29218.github.io','https://gallirun.pages.dev']
-function allowed(origin){
-  if(homes.includes(origin))return true
-  const match=/^http:\/\/(?:localhost|127\.0\.0\.1)(?::(\d{1,5}))?$/.exec(origin)
-  return !!match&&(!match[1]||Number(match[1])<=65535)
-}
 const say=(status,text='',headers)=>new Response(text||null,{status,headers})
 
 export default {
@@ -25,9 +18,9 @@ export default {
     // Whatever can be refused without the store is refused here.
     if(pathname==='/send'){
       if(!post)return say(405)
-      if(!allowed(origin))return say(403)
+      if(!gameOrigin(origin))return say(403)
       const size=request.headers.get('Content-Length')
-      const answer=size===null?say(411):+size>4+FACTS+CLIP?say(413):await env.INBOX.getByName('inbox').fetch(request)
+      const answer=size===null?say(411):+size>4+FACTS+PICTURE?say(413):await env.INBOX.getByName('inbox').fetch(request)
       const headers=new Headers(answer.headers)
       headers.set('Access-Control-Allow-Origin',origin)
       headers.set('Vary','Origin')
@@ -155,7 +148,7 @@ export class Inbox extends DurableObject{
     if(!m)return say(400)
     const type=m.media.length?mediaType(m.media):null,size=m.media.length
     if(size&&!type)return say(415)
-    if(size>(type?.startsWith('video/')?CLIP:PICTURE)||size>this.most)return say(413)
+    if(size>PICTURE||size>this.most)return say(413)
     // The answer to a message can get lost. The second try of the same one is not a second message.
     if(this.sql.exec('SELECT id FROM message WHERE ticket=?',ticket).toArray().length)return say(200,'ok')
     const {id}=this.sql.exec(`INSERT INTO message(ticket,at,kind,text,who,place,x,z,level,browser,type,size)

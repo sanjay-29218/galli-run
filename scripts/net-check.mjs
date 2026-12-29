@@ -144,7 +144,8 @@ async function rules(){
   }
   delete globalThis.location
   const path='/room/abcdefghij'
-  for(const origin of [null,'https://localhost:80','http://localhost.example','http://127.0.0.1:8888.attacker','https://sanjay-29218.github.io.example','https://x.gallirun.pages.dev','https://gallirun.pages.dev.example']){
+  for(const origin of [null,'https://localhost:80','http://localhost.example','http://127.0.0.1:8888.attacker','https://sanjay-29218.github.io.example','https://x.gallirun.pages.dev','https://gallirun.pages.dev.example',
+    'https://gallirun.com.example','https://other.gallirun.com','http://gallirun.com']){
     const ws=new WS(server+path,{origin:origin??undefined})
     ws.on('error',()=>{})
     const [,response]=await once(ws,'unexpected-response')
@@ -154,6 +155,10 @@ async function rules(){
   }
   for(const room of ['short','abcdefghi1','abcdefghiO','abcdefghio','abcdefghil','abcdefghij/x']){
     assert.equal((await fetch(local+'/room/'+room,{headers:{Origin:local}})).status,404)
+  }
+  for(const origin of ['https://gallirun.com','https://www.gallirun.com','https://gallirun.pages.dev']){
+    const guest=await enter('sites22222',origin)
+    guest.close()
   }
   const room='friends222'
   const a=await enter(room,'null')

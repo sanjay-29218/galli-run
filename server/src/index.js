@@ -1,12 +1,8 @@
 import {DurableObject} from 'cloudflare:workers'
+import {gameOrigin} from '../game-origins.js'
 import {CAPACITY,MAX_BYTES,VERSION,decode,legacyFrame,validRoom,validName,validLook,validSay,validSky} from '../../src/net/wire.js'
 
 const silence=40000, utf8=new TextEncoder()
-function allowed(origin){
-  if(origin==='null'||origin==='https://sanjay-29218.github.io'||origin==='https://gallirun.pages.dev')return true
-  const match=/^http:\/\/(?:localhost|127\.0\.0\.1)(?::(\d{1,5}))?$/.exec(origin)
-  return !!match&&(!match[1]||Number(match[1])<=65535)
-}
 
 export default {
   async fetch(request,env){
@@ -15,7 +11,7 @@ export default {
     if(pathname==='/health')return Response.json({ok:true})
     const room=pathname.slice(6)
     if(!pathname.startsWith('/room/')||!validRoom(room))return new Response(null,{status:404})
-    if(!allowed(request.headers.get('Origin')))return new Response(null,{status:403})
+    if(!gameOrigin(request.headers.get('Origin')))return new Response(null,{status:403})
     if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response(null,{status:426})
     // Cloudflare can fail to reach a room for a moment, mostly a new one. A fresh stub gets another way in.
     for(let i=0;;i++){

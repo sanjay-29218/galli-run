@@ -30,8 +30,8 @@ export const loginPage=(nonce,problem='')=>page(nonce,'Galli Run feedback',`<for
 function message(m,show){
   const act=(name,text)=>`<form method="post" action="/inbox/${m.id}/${name}${show}"><button>${text}</button></form>`
   const url='/inbox/media/'+m.id
-  const media=!m.type?'':!m.size?'<p class="about">The picture or clip was removed to make room.</p>':
-    m.type.startsWith('video/')?`<video src="${url}" controls preload="metadata"></video>`:`<a href="${url}"><img src="${url}" alt="Picture sent with this message" loading="lazy"></a>`
+  const media=!m.type?'':!m.size?'<p class="about">The attachment was removed to make room.</p>':
+    m.type.startsWith('video/')?`<video src="${url}" controls preload="none"></video>`:`<a href="${url}"><img src="${url}" alt="Picture sent with this message" loading="lazy"></a>`
   // Metres of the game's map back to degrees (see ENGINE.md).
   const [lat,lon]=[27.706-m.z/110814.7,85.309+m.x/98627.5].map(v=>v.toFixed(5))
   const spot=m.x===null||m.z===null?'':` · <a href="https://www.openstreetmap.org/?mlat=${lat}&amp;mlon=${lon}#map=18/${lat}/${lon}" target="_blank" rel="noopener noreferrer">${m.x}, ${m.z}</a>`
@@ -46,7 +46,7 @@ export function inboxPage(nonce,{list,more,all,used,most}){
   return page(nonce,'Galli Run feedback',`<header><h1>Galli Run feedback</h1>
 <a href="/inbox${all?'':'?show=all'}">${all?'Hide what is done':'Show what is done too'}</a><a href="/inbox/export.json">Export as JSON</a>
 <form method="post" action="/inbox/logout"><button>Log out</button></form>
-<p>Pictures and clips: ${(used/1e6).toFixed(1)} of ${(most/1e6).toFixed(0)} MB. When that is full, the oldest go first and their words stay.</p></header>
+<p>Attachment storage: ${(used/1e6).toFixed(1)} of ${(most/1e6).toFixed(0)} MB. When that is full, the oldest go first and their words stay.</p></header>
 ${list.map(m=>message(m,show)).join('')||'<article><p class="text">Nothing here yet.</p></article>'}
 ${more?`<a class="more" href="/inbox?before=${list.at(-1).id}${all?'&amp;show=all':''}">Older messages</a>`:''}`)
 }

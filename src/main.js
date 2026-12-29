@@ -95,7 +95,7 @@ performance.mark('open:session')
 await breathe()
 const overlay=$('overlay'),stage=$('stage'),canvas=$('world'),guide=$('guide')
 const map=atlas(overlay,$('mini'),data,index,session,{invalidate:()=>needsDraw=true,notify,travel,tap:()=>audio.play('tap',{gain:.28})})
-let mouse,friends,feedback,film,fly,welcoming=opening.welcome,travelling=false,tapTimer,tapAt
+let mouse,friends,feedback,fly,welcoming=opening.welcome,travelling=false,tapTimer,tapAt
 
 const flightEye=[-333,16,268],reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
 function travel(stop,heading,name,roofY){
@@ -905,7 +905,6 @@ function frame(now,skipDraw=false){
     if(!topView){clockGpu?.begin();try{world.draw(s,Math.min(.18,(now-lastDraw)/1000||step))}finally{clockGpu?.end()}fight.bars();gestures.draw()}
     lastDraw=now
     map.draw(s,world);hud(s)
-    film?.()
     if(!topView&&s.ride&&world?.mode===3)world.panel?.(overlay.getContext('2d'),width,height,s.ride)
     if(lastPaint&&now>lastPaint&&!idle){
       times.push(now-lastPaint)
@@ -958,31 +957,25 @@ if(NET_SERVER){
   addEventListener('hashchange',()=>{if(invited())friends?friends.invited():open()})
 }
 // The picture is copied at once, because WebGL keeps it only until the end of this frame.
-function copyPicture(most,c){
-  if(!c){
-    if(!topView)world.draw(session.state(),0)
-    const k=Math.min(1,most/Math.max(canvas.width,canvas.height))
-    c=document.createElement('canvas')
-    for(const side of ['width','height'])c[side]=Math.round(canvas[side]*k/2)*2
-  }
+function copyPicture(){
+  if(!topView)world.draw(session.state(),0)
+  const k=Math.min(1,1600/Math.max(canvas.width,canvas.height)),c=document.createElement('canvas')
+  for(const side of ['width','height'])c[side]=Math.max(1,Math.round(canvas[side]*k))
   const to=c.getContext('2d',{alpha:false})
   for(const layer of topView?[overlay]:[canvas,overlay])to.drawImage(layer,0,0,c.width,c.height)
   return c
 }
 async function tellUs(){
-  if(feedback?.stop())return
   const buttons=['lobbyFeedback','pauseFeedback'].map($),words=buttons.map(b=>b.textContent)
   if(!feedback){
     if(buttons[0].ariaBusy)return
     buttons.forEach(b=>{b.ariaBusy='true';b.textContent='Opening…'})
   }
   try{
-    const still=world&&!welcoming?copyPicture(1600):null
-    feedback??=await openFeedback({server:FEEDBACK,copyPicture,notify,
-      film(each){film=each;needsDraw=true},
+    const still=world&&!welcoming?copyPicture():null
+    feedback??=await openFeedback({server:FEEDBACK,notify,
       facts(){const s=session.state(),[x,z]=s.pos;return welcoming?{place:'Title screen',level:Q.name}:{place:map.location(s),x,z,level:Q.name}},
       pause(){release();mouse?.free();clearTimeout(tapTimer);tapAt=null},
-      play(){if(guide.open)guide.close();needsDraw=true;lastPaint=0;overlay.focus({preventScroll:true});mouse?.capture()},
       resume(){needsDraw=true;lastPaint=0;if(!guide.open)mouse?.capture()}})
     feedback.show(still)
   }catch(error){console.error(error);notify('The feedback page could not be loaded. Try again.')}
@@ -991,7 +984,7 @@ async function tellUs(){
 if(FEEDBACK){
   for(const id of ['lobbyFeedback','pauseFeedback']){$(id).hidden=false;$(id).onclick=tellUs}
   $('feedbackKey').hidden=false
-  // Five kilobytes, so they go before the title's pictures and the city's own files.
+  // Preload this small dialog before the lobby pictures and the city.
   globalThis.galliPacks?.ahead(['feedback'],.5)
 }
 // Phones paint the portraits when Settings are opened: that takes every outfit's model.

@@ -19,7 +19,7 @@ const node=[
   ['overlap-check',90],['packs-check',4],['parked-check',30],['passages-check',30],['places-check',20],['plants-check',15],
   ['pointer-check',1],['quality-check',5],['range-check',20],['range-worker-check',5],['saves-check',4],['shops-check',5],['skin-check',3],['solid-check',60],['stand-check',60],
   ['takeover-check',8],['terrain-check',10],['traffic-check:a',40,'600','Kalanki,Koteshwor,Tinkune'],['traffic-check:b',40,'600','NewRoad,Patan,Start,Araniko'],['traffic-check:c',40,'600','Sallaghari,Bhaktapur,OldTown'],['traffic-hours-check',90],['trapped-check',5],
-  ['air',20],['drive',60]
+  ['swim-check',10],['air',20],['drive',60]
 ].map(([name,time,...args])=>({name,file:name.split(':')[0],time,args,limit:300,places:name.startsWith('jobs-play')?3:1}))
 // Without a browser too, but longer than the fast ones may take: only in "all".
 const long=[['jobs-play-check:people',160,'--who','careful,good,quick']]
@@ -41,6 +41,7 @@ const chip='it measures speed and needs a real graphics chip (GALLI_GPU=metal or
 const older='it compares with an older build (run it by hand with that file)'
 const never=[
   ['net-check',room,()=>existsSync('server/node_modules/ws')],
+  ['feedback-check',room,()=>existsSync('server/node_modules/wrangler')],
   ['play-friends',room,()=>existsSync('server/node_modules/ws'),true,'checks/friends'],
   ['cpu-check',chip,hasChip,true],['gpu-check',chip,()=>hasChip()&&process.env.GALLI_BASE,true],['long-check',chip,hasChip,true],['perf',chip,hasChip,true],
   ['hitch',chip,hasChip,true],['soak',chip,hasChip,true],['open-check',chip,hasChip,true],

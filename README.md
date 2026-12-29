@@ -8,7 +8,7 @@ Walk, ride, drive or fly, take jobs, and explore the city by day or at night, al
 
 ## Play
 
-**[Play in your browser](https://gallirun.pages.dev/)** (about 25 MB to load, best on a computer).
+**[Play at gallirun.com](https://gallirun.com/)** (about 25 MB to load, best on a computer). The [Cloudflare Pages address](https://gallirun.pages.dev/) also works.
 
 To build it yourself, you need [Node.js](https://nodejs.org).
 

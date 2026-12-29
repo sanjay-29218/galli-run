@@ -2,33 +2,44 @@
 //   GALLI_OUT=checks/feedback/game.html node scripts/feedback-page.mjs [folder for the pictures]
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
-process.env.GALLI_GPU??='metal'
-process.env.GALLI_LIMIT??='110'
+process.env.GALLI_GPU??=process.platform==='darwin'?'metal':'software'
+const software=process.env.GALLI_GPU==='software'
+process.env.GALLI_LIMIT??=software?'1500':'110'
 const {feedbackServer,password}=await import('./feedback-server.mjs')
-const {openBrowser,gameURL}=await import('./headless.mjs')
+const {openBrowser,gameURL,undrawn}=await import('./headless.mjs')
 const out=process.argv[2]??'checks/feedback'
 mkdirSync(out,{recursive:true})
 const [server,browser]=await Promise.all([feedbackServer(),openBrowser()])
 const errors=[],start=performance.now(),done=words=>console.log(words,((performance.now()-start)/1000).toFixed(0)+' s')
 async function open(options,welcome=''){
   const p=await browser.newPage(options)
-  p.setDefaultTimeout(25000)
+  // Skip intermediate loading frames on CPU renderers. Draw the actual city for the screenshots.
+  p.setDefaultTimeout(software?240000:25000)
+  if(software)await p.addInitScript(undrawn)
   p.on('pageerror',e=>errors.push(e.message))
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await p.addInitScript(()=>localStorage.setItem('galli-settings',JSON.stringify({quality:'low',mouse:false,sound:false})))
   await p.goto(gameURL+'?feedback='+server.url+welcome+'#qa')
-  await p.waitForFunction(()=>window.__probe)
+  await p.waitForFunction(()=>!!window.__probe)
+  if(software){
+    await p.evaluate(()=>{window.renderScene=true})
+    done('Ready '+options.viewport.width+'×'+options.viewport.height)
+  }
   return p
 }
 const shot=(p,name)=>p.screenshot({path:`${out}/${name}.png`})
-const media=p=>p.waitForFunction(()=>{const m=document.querySelector('#feedbackMedia :is(img,video)');return m&&(m.naturalWidth||m.videoWidth)})
-// How many shades a picture or a moment of a clip has: an empty black one has very few.
-const shades=(p,what,at)=>p.evaluate(async([what,at])=>{
+const media=p=>p.waitForFunction(()=>document.querySelector('#feedbackMedia img')?.naturalWidth)
+async function picturesOnly(p){
+  assert.equal(await p.getAttribute('#feedbackFile','accept'),'image/*')
+  assert.equal(await p.locator('#feedbackFilm,#filming,#feedback video').count(),0)
+  assert.doesNotMatch(await p.innerText('#feedback'),/\b(clip|record|video)\b/i)
+}
+// Count shades to distinguish the game from an empty black frame.
+const shades=(p,what)=>p.evaluate(what=>{
   const from=document.querySelector(what),c=document.createElement('canvas');c.width=c.height=32
-  if(at!==undefined){from.pause();await new Promise(r=>{from.onseeked=r;from.currentTime=at+.001})}
   const g=c.getContext('2d');g.drawImage(from,0,0,32,32)
   return new Set(Array.from({length:1024},(_,i)=>g.getImageData(i%32,i>>5,1,1).data.join())).size
-},[what,at])
+},what)
 // A big PNG, as a screenshot of a large screen is.
 const ownPicture=async p=>{
   const png=await p.evaluate(async()=>{const c=document.createElement('canvas');c.width=3200;c.height=2000;const g=c.getContext('2d');for(let i=0;i<400;i++){g.fillStyle=`hsl(${i*9} 80% 50%)`;g.fillRect(i*8,0,8,2000)}return c.toDataURL('image/png').split(',')[1]})
@@ -63,9 +74,21 @@ async function computer(){
   await p.setInputFiles('#feedbackFile',{name:'slow.png',mimeType:'image/png',buffer:dot})
   await ownPicture(p);await p.waitForTimeout(1800)
   assert.equal(await p.evaluate(()=>document.querySelector('#feedbackMedia img').naturalWidth),1600,'a slow file does not replace a later one')
-  // Neither a film nor a picture.
-  await p.setInputFiles('#feedbackFile',{name:'odd.mp4',mimeType:'video/mp4',buffer:Buffer.from('nothing to see')})
-  await p.waitForFunction(()=>document.getElementById('feedbackSaid').textContent.includes('cannot be played'))
+  await picturesOnly(p)
+  // Bad choices must leave the previous image intact, even via paste and drop.
+  const selected=await p.getAttribute('#feedbackMedia img','src')
+  for(const how of ['file','paste','drop']){
+    await p.evaluate(()=>document.getElementById('feedbackSaid').textContent='')
+    if(how==='file')await p.setInputFiles('#feedbackFile',{name:'run.mp4',mimeType:'video/mp4',buffer:Buffer.from('a movie')})
+    else await p.evaluate(how=>{
+      const files=new DataTransfer()
+      files.items.add(new File(['a movie'],'ride.webm',{type:'video/webm'}))
+      const e=how==='paste'?new ClipboardEvent('paste',{clipboardData:files}):new DragEvent('drop',{dataTransfer:files})
+      document.getElementById('feedback').dispatchEvent(e)
+    },how)
+    await p.waitForFunction(()=>document.getElementById('feedbackSaid').textContent.includes('Only pictures'))
+    assert.equal(await p.getAttribute('#feedbackMedia img','src'),selected)
+  }
   await p.click('text=Picture of the game');await media(p)
   await p.click('#feedback label:has([value=idea])')
   await p.fill('#feedbackWho','Tester')
@@ -80,17 +103,13 @@ async function computer(){
   await shot(p,'computer-thanks')
   await p.keyboard.press('Escape')
   await p.waitForSelector('#feedback:not([open])',{state:'attached'})
-  // Ten seconds of play.
-  await p.keyboard.press('i');await media(p)
-  await p.click('#feedbackFilm');await p.waitForSelector('#filming')
-  await p.keyboard.down('w');await p.waitForTimeout(4000);await shot(p,'computer-recording')
-  await p.waitForSelector('#feedback[open]');await p.keyboard.up('w')
-  await p.waitForFunction(()=>document.querySelector('#feedbackMedia video')?.videoWidth)
-  for(const at of [0,2,8])assert.ok(await shades(p,'#feedbackMedia video',at)>200,'the city is in the clip at '+at+' s')
-  assert.notEqual(await p.evaluate(()=>JSON.stringify(__probe.pose().pos)),before,'the game went on while recording')
+  // Opening again provides a fresh, optional picture. Text alone must still work.
+  await p.keyboard.press('i');await media(p);await picturesOnly(p)
   assert.equal(await p.inputValue('#feedbackText'),'')
+  await p.click('text=Remove picture')
+  assert.equal(await p.locator('#feedbackMedia img').count(),0)
   await p.fill('#feedbackText','Running looks <b>good</b>')
-  await shot(p,'computer-clip')
+  await shot(p,'computer-text-only')
   await p.click('#feedbackSend');await sent(p)
   await p.close();done('Computer')
 }
@@ -100,7 +119,7 @@ async function phone(){
   await p.tap('#info');await p.waitForSelector('#guide[open]')
   await shot(p,'phone-pause')
   await p.tap('#pauseFeedback');await p.waitForSelector('#feedback[open]');await media(p)
-  await shot(p,'phone-dialog')
+  await picturesOnly(p);await shot(p,'phone-dialog')
   const wide=await p.evaluate(()=>({over:document.getElementById('feedback').scrollWidth-document.getElementById('feedback').clientWidth,
     small:[...document.querySelectorAll('#feedback button,#feedback fieldset label')].filter(b=>b.offsetParent&&(b.offsetHeight<44||b.offsetWidth<44)).map(b=>b.textContent)}))
   assert.deepEqual(wide,{over:0,small:[]})
@@ -117,7 +136,7 @@ async function lobby(size,name,touch){
   await shot(p,name+'-lobby')
   if(!touch){
     await p.click('#lobbyFeedback');await p.waitForSelector('#feedback[open]')
-    await p.fill('#feedbackText','From the title screen');await ownPicture(p);await shot(p,name+'-lobby-dialog')
+    await picturesOnly(p);await p.fill('#feedbackText','From the title screen');await ownPicture(p);await shot(p,name+'-lobby-dialog')
     await p.click('#feedbackSend');await sent(p)
   }
   await p.close();done(name+' lobby')
@@ -130,11 +149,8 @@ async function inbox(){
   await p.fill('#password',password);await p.click('button')
   await p.waitForSelector('article')
   assert.equal(await p.locator('article').count(),4)
-  const film=p.locator('video')
-  await film.scrollIntoViewIfNeeded()
-  const clip=await film.evaluate(async v=>{v.muted=true;await v.play();return {w:v.videoWidth,h:v.videoHeight,error:v.error}})
-  await p.waitForTimeout(700)
-  assert.ok(clip.w&&await film.evaluate(v=>v.currentTime)>0,'the clip plays')
+  assert.equal(await p.locator('article video').count(),0)
+  assert.equal(await p.locator('article img').count(),2)
   await p.locator('img').first().scrollIntoViewIfNeeded()
   for(const img of await p.locator('article img').all()){
     await img.scrollIntoViewIfNeeded()
@@ -142,7 +158,9 @@ async function inbox(){
   }
   await p.screenshot({path:out+'/inbox.png',fullPage:true})
   const list=await (await p.request.get(server.url+'/inbox/export.json')).json()
-  assert.equal(list.filter(m=>m.bytes).length,3,'two pictures and a clip came along')
+  assert.equal(list.filter(m=>m.bytes).length,2,'two pictures and two messages without pictures')
+  assert.ok(list.every(m=>!m.bytes||m.type.startsWith('image/')&&m.bytes<=2e6))
+  assert.equal(list.find(m=>m.text==='Running looks <b>good</b>').bytes,0)
   console.log(list.map(m=>[m.kind,m.place,m.x,m.z,m.level,m.type,m.bytes].join(' ')).join('\n'))
   await p.locator('article button',{hasText:'Done'}).first().click();await p.waitForFunction(()=>document.querySelectorAll('article').length===3)
   assert.deepEqual(said,[]);done('Inbox')
@@ -156,5 +174,8 @@ try{
   await inbox()
   assert.deepEqual(errors.filter(e=>!e.includes('ERR_FAILED')),[])
   console.log('Feedback page run passed')
+}catch(error){
+  console.error('Page errors',errors)
+  throw error
 }finally{await browser.close();server.stop()}
 process.exit(0)

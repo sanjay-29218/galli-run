@@ -1,4 +1,4 @@
-// Where pictures and clips lie. Only `put`, `get` and `drop` know that it is a table, so an R2
+// Attachment storage, including clips from older versions. Only `put`, `get` and `drop` know that it is a table, so an R2
 // bucket can take its place: env.BUCKET.put(id,bytes), .get(id), .delete(id).
 // A row may hold 8 MB at most (Cloudflare, 29 December 2026). Pieces of 1 MB stay well below.
 const PIECE=1e6
@@ -16,13 +16,11 @@ export function mediaStore(sql){
     async drop(id){sql.exec('DELETE FROM piece WHERE message=?',id)}
   }
 }
-// What a file is says its beginning, never its sender.
+// New attachments must have a recognized image signature. Old reports carry their stored type.
 export function mediaType(b){
   const text=(from,to)=>String.fromCharCode(...b.subarray(from,to)),starts=(...bytes)=>bytes.every((v,i)=>b[i]===v)
   if(starts(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a))return 'image/png'
   if(starts(0xff,0xd8,0xff))return 'image/jpeg'
   if(text(0,4)==='RIFF'&&text(8,12)==='WEBP')return 'image/webp'
-  if(starts(0x1a,0x45,0xdf,0xa3)&&text(4,64).includes('webm'))return 'video/webm'
-  if(text(4,8)==='ftyp')return 'video/mp4'
   return null
 }

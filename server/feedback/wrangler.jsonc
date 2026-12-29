@@ -7,7 +7,7 @@
     "bindings": [{ "name": "INBOX", "class_name": "Inbox" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inbox"] }],
-  // Pictures and clips kept in all (MB, at most 800), and messages taken from everyone in 24 hours.
+  // Total attachment storage (MB, at most 800), and messages taken from everyone in 24 hours.
   // The password is a secret, not a value here: see README.md.
   "vars": { "MEDIA_MB": 500, "DAILY": 200 },
   "observability": { "enabled": false },
