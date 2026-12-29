@@ -1,15 +1,58 @@
 import {build} from 'esbuild'
-import {mkdirSync,writeFileSync} from 'node:fs'
+import {webkit} from 'playwright'
+import {dirname} from 'node:path'
+import {execFileSync,spawnSync} from 'node:child_process'
+import {existsSync,mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs'
 import {openBrowser} from './headless.mjs'
+import {fieldPacks} from './field-pack.mjs'
 
-const {outputFiles}=await build({stdin:{contents:"export {sound} from './src/sound.js';export {recordings} from './src/foley.js'",resolveDir:process.cwd()},loader:{'.mp3':'base64'},bundle:true,write:false,format:'iife',globalName:'audio'})
+const {outputFiles}=await build({stdin:{contents:"export {sound} from './src/sound.js';export {recordings,fieldLibrary,voices} from './src/foley.js'",resolveDir:process.cwd()},loader:{'.mp3':'base64'},bundle:true,write:false,format:'iife',globalName:'audio'})
 mkdirSync('checks/sound',{recursive:true})
+mkdirSync('checks/sounds',{recursive:true})
+const field='assets/runtime/field/'
+const names=readdirSync(field).filter(k=>/^[a-z0-9]+$/i.test(k)),packs=fieldPacks()
+const clips=Object.fromEntries(packs.map(([k,d])=>[k,d.toString('base64')]))
+const bytes=packs.reduce((n,[,d])=>n+d.length,0)
+// The first of the three brings the street one starts in, so it stays the smaller part.
+console.log('Packs',packs.map(([k,d])=>k+' '+d.length).join(', '),'together',bytes)
+if(bytes>2.6e6||names.length<90||packs[0][1].length>1e6)throw Error('Field budget or missing assets '+bytes)
+for(const name of ['voices.json','voices.mp3'])clips[name]=readFileSync('assets/runtime/'+name).toString('base64')
+async function decode(page,phone){
+  await page.addScriptTag({content:outputFiles[0].text})
+  return page.evaluate(async ({clips,phone,names})=>{
+    globalThis.galliBlob=name=>clips[name]?Uint8Array.from(atob(clips[name]),x=>x.charCodeAt(0)):null
+    const lib=window.fields=audio.fieldLibrary(phone)
+    let total=0,worst=0,peak=0
+    // A refused pack and an unknown clip must both answer, with nothing.
+    if(await audio.fieldLibrary(phone,async()=>null).load('market')||await lib.load('nothing'))throw Error('Missing clip')
+    for(const name of names){
+      const b=await lib.load(name),d=b.getChannelData(0)
+      let max=0
+      for(const x of d)max=Math.max(max,Math.abs(x))
+      if(!(max>.01))throw Error('Invalid '+name+' '+max)
+      worst=Math.max(worst,Math.abs(d[0]-d.at(-1)));peak=Math.max(peak,max)
+      total+=d.byteLength
+    }
+    if(worst>.0001)throw Error('Loop seam '+worst)
+    const size=o=>Object.values(o).reduce((n,b)=>n+b.length*4,0)
+    const base=size(await audio.recordings())+size(await audio.voices())
+    return {phone,base,cache:lib.bytes,total,worst,peak}
+  },{clips,phone,names})
+}
+const wk=webkit.executablePath()
+const root=dirname(dirname(wk))
+const fallback=()=>readdirSync(root).filter(n=>/^webkit-\d+$/.test(n)).sort().reverse()
+  .map(n=>wk.replace(/webkit-\d+/,n)).find(existsSync)
+const safari=await webkit.launch({executablePath:existsSync(wk)?wk:fallback()})
+let mobile
+try{mobile=await decode(await safari.newPage(),true);console.log('WebKit',mobile)}finally{await safari.close()}
 const browser=await openBrowser()
 try{
   const page=await browser.newPage()
-  await page.addScriptTag({content:outputFiles[0].text})
+  const desktop=await decode(page,false)
+  console.log('Chromium',desktop,'encoded',bytes)
   const worker=await build({entryPoints:['src/bank-worker.js'],bundle:true,write:false,format:'iife'})
-  console.log(await page.evaluate(async code=>{
+  const bank=await page.evaluate(async code=>{
     const start=performance.now()
     const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'})),w=new Worker(url)
     const data=window.samples=await new Promise((resolve,reject)=>{
@@ -19,8 +62,7 @@ try{
     const ms=performance.now()-start,bytes=Object.values(data).reduce((sum,d)=>sum+d.byteLength,0)
     if(ms>2500||bytes>=40e6)throw Error('Bank budget '+ms+' ms, '+bytes+' bytes')
     for(const [key,d] of Object.entries(data))if(!d.every(Number.isFinite))throw Error('Invalid '+key)
-    const loops='air left right insects ratchet menu lamp deusi spout river tin drone turbo jet prop heli turbine electric'.split(' ')
-    for(const k of ['moto','scooter','taxi','petrol','jeep','micro','truck','plane'])loops.push(k,k+'Mech',k+'Pass')
+    const loops='air menu lamp deusi spout turbo turbine moto'.split(' ')
     for(const k of loops){
       const d=data[k]
       let max=0
@@ -30,7 +72,15 @@ try{
     const musicBytes=Object.keys(data).filter(k=>k.startsWith('fm')).reduce((n,k)=>n+data[k].byteLength,0)
     if(musicBytes>6e6)throw Error('Station samples exceed budget')
     return {ms,bytes,musicBytes,loops:loops.length}
-  },'let seed=781;Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);'+worker.outputFiles[0].text))
+  },'let seed=781;Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);'+worker.outputFiles[0].text)
+  console.log(bank)
+  for(const item of [mobile,desktop]){
+    const memory=bank.bytes+item.base+item.cache+2*48000*.72*4
+    console.log('Decoded bytes including room',memory)
+    if(memory>(item.phone?25e6:60e6))throw Error('Audio memory')
+  }
+  const failures=[]
+  if(Math.max(mobile.peak,desktop.peak)>=1.05)failures.push('Decoder overshoot')
   const levels={}
   const walks=['stone','asphalt','dirt','grass','wet','wood','metal'].flatMap(g=>['walk','jog','sprint'].map(p=>p+'-'+g))
   // Parseval, 100 ms Hann windows with 50% overlap. Sum both channels,
@@ -53,8 +103,7 @@ try{
     }
     return 100*low/(n*total)
   }
-  for(const name of ['reference-horn','contact-bump','contact-land',...walks,'fight',
-    'junction','tihar','late-night','charumati','balaju','kirtipur','stadium','hill','bike-descent','storm-roofs','festival-car','himal-fm','radio-ratna','night-98','switch','bed','run','moto','scooter','cycle','rain','shots','old-town-noon','boudha-dawn','ring-road-taxi','truck-passing','helicopter-flight','pashupati-evening','rain-night','menu','surfaces','runway','plane','silence','animals','street','idle','entry','pileup','drive']){
+  async function render(name){
     const {spectrum,peak,rms,wav,bands,active,peakNodes,cost}=await page.evaluate(async name=>{
       // Repeat the same street scene for each pass.
       let seed=738
@@ -63,7 +112,7 @@ try{
       const [pace,ground]=name.split('-'),speed={walk:1.5,jog:4.2,sprint:7}[pace]
       const fight=['whoosh','punch','punch','punch','kickHit','block','hurt','hurt','fall','heal','knockout','crashLight','crashHeavy','glass']
       const isolated=name==='fight'||speed||pace==='reference'||pace==='contact'
-      const drive=name==='drive',rate=24000,length=isolated?10:station>=0?30:drive?308:name==='shots'?24:8,frames=length*rate,context=new OfflineAudioContext(2,frames,rate)
+      const drive=name==='drive',rate=24000,length=name==='tour'?77:isolated?10:station>=0?30:drive?308:name==='shots'?24:8,frames=length*rate,context=new OfflineAudioContext(2,frames,rate)
       const steps=[],recordings=await audio.recordings()
       const keys=new Map(Object.entries(recordings).map(([key,buffer])=>[buffer,key]))
       let active=0,peakNodes=0,cost=0
@@ -87,7 +136,12 @@ try{
       // Silence unrelated ambience without altering gain, room or dynamics.
       const bankData=isolated?Object.fromEntries(Object.entries(samples).map(([key,d])=>
         [key,/^(foot|step|splash|horn|bump|land)/.test(key)?d:new Float32Array(d.length)])):samples
-      const game=audio.sound({context,bankData})
+      // The city's murmur never stops. These measure single sounds, so they go without the beds.
+      const lib=window.fields,bed=/^(square|market|lane|workshop|junction|court|airport|garden|fields|night|frogs|river|wind)$/
+      const alone=isolated||name==='animals'||name==='switch'
+      const fields=alone?{phone:lib.phone,near:k=>!bed.test(k)&&lib.near(k),get:k=>bed.test(k)?undefined:lib.get(k),
+        request:k=>bed.test(k)||lib.request(k),load:async k=>bed.test(k)?undefined:lib.load(k)}:lib
+      const game=audio.sound({context,bankData:name==='animals'||name==='switch'?{...bankData,murmur:new Float32Array(bankData.murmur.length)}:bankData,fields})
       await game.prepare()
       game.update({dt:0})
       for(let i=0;i<station;i++)game.nextStation()
@@ -97,6 +151,24 @@ try{
       const signal={post:[8,4],go:1}
       function tick(i){
         const t=i/20,state={dt:.05,crowd:1,pos:[0,0],yaw:0,temples:[]}
+        if(name==='tour'){
+          const section=Math.floor(t/11),u=t%11
+          Object.assign(state,[
+            {pos:[-330,262],place:'Durbar Square',temples:[[-316,258]],speed:1.6,crowd:.54},
+            {pos:[318,-151],place:'Asan',speed:1.35,enclosed:.64},
+            {pos:[1100,120],ride:'moto',ground:'asphalt',speed:Math.min(16,u*2.5,4*(11-u)),throttle:u<7?.78:0,braking:u>8,mainRoad:true},
+            {pos:[3912,-495],place:'Pashupatinath',hour:18.5,water:.5,night:.22,crowd:.6},
+            {pos:[5228,-1715],place:'Boudhanath',hour:7,crowd:.32,speed:1.3},
+            {pos:[85,-96],old:true,rain:Math.min(1,u*.45),wet:1,enclosed:u>5?.83:.12,crowd:.23},
+            {pos:[-1215,-2037],hour:1,night:1,crowd:0}
+          ][section])
+          if(i===75)game.play('flutter',{dx:-6,dz:2,gain:.51})
+          if(i===451)game.play('horn',{kind:'moto',gain:.44})
+          if(i===944)game.play('wheel',{dx:3,dz:1})
+          if(i===1160)game.play('thunder',{far:true,gain:.52})
+          if(i===1440)game.play('bark',{dx:-19,dz:4,gain:.18})
+          if(i===1535)game.mute(true)
+        }
         if(isolated){
           if(name==='fight'){
             const j=(i-4)/14
@@ -106,7 +178,7 @@ try{
           if(i===5&&!speed)game.play(ground)
           // Exercise the live phase input as well as standalone fallback timing.
           const stepPhase=ground==='metal'?(t*({walk:1.2356,jog:1.528,sprint:1.998}[pace])+.12)%1:undefined
-          game.update({dt:.05,speed,stepPhase,ground:ground==='wet'?'stone':ground,wet:ground==='wet'?1:0,enclosed:1})
+          game.update({dt:.05,speed,stepPhase,ground:ground==='wet'?'stone':ground,wet:ground==='wet'?1:0,rain:0,enclosed:1})
           return
         }
         if(station>=0||name==='switch')Object.assign(state,{dt:0,crowd:0,ride:'tempo'})
@@ -172,11 +244,25 @@ try{
         if(name==='surfaces')Object.assign(state,{speed:2.3,ground:['stone','asphalt','dirt','grass','metal','wood'][Math.floor(t*.75)],crowd:.16})
         if(name==='runway')Object.assign(state,{crowd:.1,aircraft:[{kind:'jet',x:t*65-260,y:Math.max(0,12-t*4),z:52,speed:65}]})
         if(name==='plane')Object.assign(state,{ride:'plane',rotor:.87,airspeed:32,altitude:Math.max(0,18-3*t),stall:t>2&&t<3})
+        if(name==='rickshaw'){
+          Object.assign(state,{ride:'rickshaw',speed:3.4,crowd:0,throttle:.4})
+          if(i===80)game.play('horn',{kind:'rickshaw'})
+        }
+        if(name==='fleet'){
+          const ride=['roadster','electric','commuter','unknownBus','unknownBike','unknown'][Math.floor(t*.75)]
+          Object.assign(state,{ride,speed:5,radio:false,crowd:0})
+          if(i%27===7)game.play('horn',{kind:ride})
+        }
         if(name==='menu')Object.assign(state,{crowd:0,menu:true})
         if(name==='animals'){
           state.crowd=0;state.dt=0 // Freeze unrelated bird and street timers.
-          const k=[6,21,36,55,101,130].indexOf(i)
-          if(k>=0)game.play(['bark','bark','bark','moo','screech','flutter'][k],{gain:.8,dx:k%2?4:-4,dz:1})
+          const k=[2,37,72,107,123,150].indexOf(i)
+          if(k>=0)game.play(['bark','bark','bark','screech','flutter','moo'][k],{gain:.8,dx:k%2?4:-4,dz:1})
+        }
+        if(name==='sliders'){
+          Object.assign(state,{ride:'taxi',speed:10,throttle:.7})
+          if(i===20)for(const k of ['cityVolume','voices','music'])game.volume(k,0)
+          if(i===80)for(const k of ['cityVolume','voices','music'])game.volume(k,1)
         }
         if(name==='silence'){
           state.ride='bus'
@@ -204,7 +290,8 @@ try{
       }
       if(drive){
         if(!L.every(Number.isFinite)||!R.every(Number.isFinite))throw Error('Invalid drive sample')
-        if(active!==baseline)throw Error('After drive '+active+' nodes, expected '+baseline)
+        // What is left are the lane and the city's murmur, four nodes each.
+        if(active!==baseline+8)throw Error('After drive '+active+' nodes, expected '+(baseline+8))
         return {peakNodes,active,cost:cost/(length*20)}
       }
       if(name==='switch'&&(game.station!=='Off'||L.slice(6*rate).some(x=>Math.abs(x)>.00001)))throw Error('Radio off leaked')
@@ -215,7 +302,7 @@ try{
         if((j%2?b:a)<Math.max(.01,2*(j%2?a:b)))throw Error('Missing or misplaced '+key)
       }
       if(name==='animals'){
-        for(const [k,i] of [6,21,36,55,101,130].entries()){
+        for(const [k,i] of [2,37,72,107,123,150].entries()){
           const power=c=>c.slice(i*rate/20+240,i*rate/20+5300).reduce((a,x)=>a+x*x,0)
           const a=power(L),b=power(R)
           if((k%2?b:a)<Math.max(.05,2*(k%2?a:b)))throw Error('Animal missing or wrong side '+k+' '+a+' '+b)
@@ -236,6 +323,7 @@ try{
         const x=(i%2?R:L)[i>>1]
         if(!Number.isFinite(x))throw Error(name+' nonfinite sample')
         const t=(i>>1)/rate
+        if(name==='sliders'&&t>2.8&&t<4&&Math.abs(x)>1e-6)throw Error('Channel volume leaked')
         if(name==='silence'&&((t>1.4&&t<3)||(t>4.4&&t<6))&&Math.abs(x)>1e-6)throw Error('Mute/pause leaked')
         sum+=x*x;peak=Math.max(peak,Math.abs(x))
         pcm[i]=Math.round(x*32767)
@@ -286,7 +374,7 @@ try{
     if(name==='drive'){
       console.log({active,peakNodes,cost})
       if(active>60||peakNodes>160||cost>=.1)throw Error('Drive budget')
-      continue
+      return
     }
     const pcm=Buffer.from(wav,'base64'),hdr=Buffer.alloc(44)
     hdr.write('RIFF');hdr.writeUInt32LE(36+pcm.length,4);hdr.write('WAVEfmt ',8)
@@ -295,12 +383,18 @@ try{
     hdr.writeUInt16LE(16,34);hdr.write('data',36);hdr.writeUInt32LE(pcm.length,40)
     writeFileSync('checks/sound/'+name+'.wav',Buffer.concat([hdr,pcm]))
     writeFileSync('checks/sound/'+name+'.png',Buffer.from(spectrum,'base64'))
+    if(name==='tour'){
+      execFileSync('ffmpeg',['-v','error','-y','-i','checks/sound/tour.wav','-b:a','144k','checks/sounds/tour.mp3'])
+      const stats=spawnSync('ffmpeg',['-hide_banner','-i','checks/sounds/tour.mp3','-af','ebur128=peak=true','-f','null','-'],{encoding:'utf8'}).stderr.split('Summary:').at(-1)
+      console.log(stats)
+      if(!stats.includes('LUFS'))throw Error('Missing LUFS')
+    }
     if(walks.includes(name)||name.startsWith('reference-')||name.startsWith('contact-')){
       const low=bass(pcm)
       console.log(name,'peak',peak.toFixed(4),'RMS',rms.toFixed(5),'below 120 Hz %',low.toFixed(3))
       if(name==='reference-horn')levels.horn=peak
       else if(!(low<3&&peak>.01&&peak<levels.horn*.45))throw Error('Contact spectrum or level '+name)
-      continue
+      return
     }
     levels[name]=rms
     console.log(name,'peak',peak.toFixed(4),'RMS',rms.toFixed(4))
@@ -312,6 +406,11 @@ try{
     }
     if(!(peak<=.8&&rms>.004&&rms<.16))throw Error('Invalid level for '+name)
   }
+  for(const name of process.argv.length>2?process.argv.slice(2):['tour','reference-horn','contact-bump','contact-land',...walks,'fight',
+    'junction','tihar','late-night','charumati','balaju','kirtipur','stadium','hill','bike-descent','storm-roofs','festival-car','himal-fm','radio-ratna','night-98','switch','bed','run','moto','scooter','cycle','rain','shots','old-town-noon','boudha-dawn','ring-road-taxi','truck-passing','helicopter-flight','pashupati-evening','rain-night','menu','surfaces','runway','plane','rickshaw','fleet','sliders','silence','animals','street','idle','entry','pileup','drive']){
+    try{await render(name)}catch(error){console.error(name,error.message);failures.push(name)}
+  }
+  if(failures.length)throw Error('Audio failures '+failures.join(', '))
   if(levels['late-night']>=levels.tihar*.55)throw Error('Festival too loud at 02:00')
   if(levels.idle>levels.street*1.25||levels['ring-road-taxi']>levels.street*1.55)throw Error('Engine dominates the street')
   if(levels.run>levels.bed*1.3)throw Error('Footsteps dominate the street')

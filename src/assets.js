@@ -91,7 +91,11 @@ export async function upload2DTexture(renderer,tex,yieldFn=breathe){
 export async function loadAssets(opening,heroId='hero',onImages=null){
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const models={},textures={}
-  const file=name=>opening.files[name]??opening.lazy(name)
+  // A pack this device does without gives nothing; the caller goes on with its lighter model.
+  const file=name=>(opening.files[name]??opening.lazy(name)).then(data=>{
+    if(data==null)throw Error('No '+name)
+    return data
+  })
   const makeTexture=(name,img)=>{
     const tex=new Texture(img)
     tex.flipY=false;tex.minFilter=LinearMipmapLinearFilter
@@ -103,7 +107,14 @@ export async function loadAssets(opening,heroId='hero',onImages=null){
   const modelPromises={}
   const loadModel=name=>{
     if(models[name])return Promise.resolve(models[name])
-    return modelPromises[name]??=file(name+'.glb').then(bytes=>loader.parseAsync(bytes,'')).then(model=>models[name]=model)
+    return modelPromises[name]??=file(name+'.glb').then(bytes=>loader.parseAsync(bytes,'')).then(model=>{
+      delete opening.files[name+'.glb']
+      return models[name]=model
+    }).catch(error=>{
+      // Asked for again later, it may be there.
+      delete modelPromises[name];delete opening.files[name+'.glb']
+      throw error
+    })
   }
   const loadTexture=name=>{
     if(textures[name])return Promise.resolve(textures[name])
@@ -112,7 +123,7 @@ export async function loadAssets(opening,heroId='hero',onImages=null){
   const loadTrees=()=>treeAssets({
     'tree-leaves.webp':file('tree-leaves.webp'),
     'tree-bark.webp':file('tree-bark.webp'),
-    trees:file('trees')
+    trees:opening.files.trees??opening.lazy('trees')
   })
   // Tier 1: only street textures and the active hero's rig/clips/bag.
   const streetTex=['sky','living','shops','lanes','heritage','materials']
@@ -128,5 +139,7 @@ export async function loadAssets(opening,heroId='hero',onImages=null){
     Promise.all(heroModels.map(loadModel)).then(()=>performance.mark('open:models')),
     imagesReady
   ])
-  return {textures,models,loadModel,loadTexture,loadTrees}
+  // Meshes are unpacked beside the game while it fills up, where workers are allowed.
+  const helpers=n=>{try{if(globalThis.galliWorkers)MeshoptDecoder.useWorkers(n)}catch{}}
+  return {textures,models,loadModel,loadTexture,loadTrees,helpers}
 }

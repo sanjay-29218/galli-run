@@ -1,3 +1,4 @@
+import {courtLife} from './court-life.js'
 import {statue as carve,withStatues} from '../statues.js'
 // Main gompa, 206085866. Its short west end faces the garden.
 import {facets} from '../terrain.js'
@@ -210,3 +211,10 @@ export const kopan={name:'Kopan Monastery',ne:'कोपन गुम्बा',
     return floor(x,z)??(Math.abs(u*c+v*s)<12&&Math.abs(v*c-u*s-23)<9?.107:null)
   },
   stops:[[...p(-2,31),'Gompa courtyard'],[5405,-4034,'Stupa garden']]}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(kopan,[5445.94,-4035.19,1.356],[
+  ['bench',9.2,20.6,1.571],['bench',9.2,26.6,1.571],['bench',-9.2,23.4,-1.571],['shoes',7.98,17.81,0],['lamps',-8.07,18.22,0,2.4],['plant',4.9,17.1,0,3,1.2],['plant',-4.9,17.1,0,3,1.2],
+  ['mast',7.6,30.6,0],['mast',-7.6,30.6,0],['stall',9.4,30.4,1.571,'cloth',2,'umbrella'],['bowl',2.9,18.4,0],['bowl',-2.9,18.4,0],['chaitya',-5.2,30.2,3.142,.95,2],['litter',0,24,0,14,10,26],['rope',0,31.6,0,4]
+],[
+  [7.9,20.4,-1.571,'read'],[-7.7,23.2,.9,'talk',{kind:'M14'}],[-6.9,24,-2.2,'listen',{kind:'M14'}],[8.2,30.2,-1.571,'offer'],[-7.9,17.4,3.142,'offer'],[2.1,25.6,3.142,'photo']
+])

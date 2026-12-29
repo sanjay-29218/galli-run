@@ -1,3 +1,4 @@
+import {civic,rich,visitor} from './civic.js'
 // Tripura Sundari's Mahadev temple. OSM 113693615 outlines the stepped
 // platform, not the much smaller triple-door sanctum. +z is the south stair.
 import {precinct} from './golden-temple.js'
@@ -35,17 +36,41 @@ block(-13.3,0,2.45,1.84)
 block(13.6,0,2.18,2.18)
 const corners=[[-7.38,7.49],[7.38,7.49],[-7.38,-7.49],[7.38,-7.49]]
 for(const q of corners)block(...q,2.65,2.65)
+// Mapped lodges 905359976, 905359977 and 905359978 become timbered sattals.
+const lodges=[[[-17.3,-7.9],[-17.2,-16.4],[-23.2,-16.5],[-23.3,-7.9]],[[-23.2,-2.2],[-13.7,-2.2],[-13.6,-6.7],[-23.1,-6.7]],[[17.7,6.8],[17.6,13],[21.5,13],[21.6,6.9]]].map(r=>r.map(q=>p(...q)))
+solids.push(...lodges)
+// Brick court wall with a wide gate on every side.
+const yard=[[[-25,23],[-4,23]],[[4,23],[24,23]],[[24,23],[24,14]],[[24,2],[24,-20]],[[24,-20],[3.5,-20]],[[-3.5,-20],[-25,-20]],[[-25,-20],[-25,3]],[[-25,11],[-25,23]]]
+for(const [[a,c],[e,g]] of yard)block((a+e)/2,(c+g)/2,Math.abs(a-e)+.4,Math.abs(c-g)+.4)
+const niches=[[-6.6,15.6,.9],[-8.2,15.2,.7],[6.4,16,1],[15.4,-4.6,.8],[15.2,5.2,.9]]
+for(const [u,v] of niches)block(u,v,1.1,1.1)
 const trees=[[-17,12,'pipal',.9],[18,-15,'jacaranda',1.1],[15,14,'bottlebrush',.98],[-10,-17,'ashoka',.92],
   ...[-1,1].flatMap(t=>[[7.92*t,10.4,'shrub',.86],[6.6*t,10.3,'marigold',1.2],[5.8*t,10.34,'marigold',.94],[9*t,-10.8,'rose',1.1]])].map(([u,v,k,r])=>[...p(u,v),k,r,0])
 
 function* pagoda(b,detail){
   const {box,masonry,roof}=site.tools(b,detail)
   const rect=(u,v,w,d)=>[p(u-w,v-d),p(u+w,v-d),p(u+w,v+d),p(u-w,v+d)]
+  b.flat(rect(-.5,1.5,24.5,21.5),.04,0xa8dc96,45,undefined,2.5)
   b.flat(rect(0,0,16,18.4),.058,0xd7bc9f,36,undefined,2)
+  b.flat(rect(0,19,3,4),.062,0xd7bc9f,36,undefined,2)
+  for(const ring of lodges){civic.gallery(b,ring,detail,2,0x9a6a54,2.1);yield}
+  for(const [i,[a,c]] of yard.entries()){
+    const A=p(...a),C=p(...c),l=Math.hypot(C[0]-A[0],C[1]-A[1]),r=Math.atan2(C[1]-A[1],C[0]-A[0]),m=[(A[0]+C[0])/2,(A[1]+C[1])/2]
+    b.box(...m,l+.4,.4,.01,2.3,brick,r,59,59);b.box(...m,l+.6,.8,2.31,.24,0xb98a70,r,58,58,.99)
+    if(!detail)continue
+    // Round-topped lamp niches along the inner face.
+    const n=Math.floor(l/3)
+    for(let j=0;j<n;j++){
+      const t=(j+.5)/n,q=[A[0]+(C[0]-A[0])*t,A[1]+(C[1]-A[1])*t]
+      b.box(...q,.62,.5,1.02,.74,0x5b3a2f,r,42,42);b.box(...q,.86,.56,.92,.1,0xd8b79c,r,53,53);b.box(...q,.86,.56,1.76,.1,0xd8b79c,r,53,53)
+    }
+    if(i%3===2)yield
+  }
+  if(detail)for(const [u,v,k] of niches)civic.niche(b,frame(u,v,v<10?(u>0?pi/2:-pi/2):0),k,rich)
   if(detail){
     b.flat(rect(0,14,2.4,4.35),.092,0xded3bd,54,undefined,2)
     for(const k of [-1,1]){
-      b.flat(rect(k*7.3,13.5,4.15,3.38),.083,0xd2c594,45,undefined,2.5)
+      b.flat(rect(k*7.3,13.5,4.15,3.38),.083,0xa8dc96,45,undefined,2.5)
       b.flat(rect(k*6,-13.3,3.6,2.76),.08,0xd6bc94,46,undefined,2.5)
     }
     for(let i=0;i<4;i++){
@@ -95,14 +120,14 @@ function* pagoda(b,detail){
     }
     yield
   }
-  // The broad lower roof carries clay tiles. Higher hips are seamed metal.
-  for(const [w,y,h,neck,wall,col,id] of [[18.8,9.21,2.26,3.16,5.24,0xe4bc99,58],[11.96,13.61,1.91,1.86,3.16,0xb28857,56],[6.84,17.11,1.74,.36,1.86,0xd3a561,56]]){
+  // All three roofs carry weathered dark clay tiles, each with a red valance.
+  for(const [w,y,h,neck,wall,col,id] of [[18.8,9.21,2.26,3.16,5.24,0x8a6c5b,58],[11.96,13.61,1.91,1.86,3.16,0x7f6353,58],[6.84,17.11,1.74,.36,1.86,0x7f6353,58]]){
     if(y>10)masonry(0,0,wall*2,wall*2,y-2.71,2.8,0xd6a782,59)
-    roof(0,0,w,w,y,h,neck,0,id,col,Math.ceil(w*1.48))
+    roof(0,0,w,w,y,h,neck,0,id,col,Math.ceil(w*.8))
     if(!detail)continue
     yield
     for(let k=0;k<4;k++){
-      const f=frame(0,0,k*pi/2),r=w/2,n=Math.round(w/.32)
+      const f=frame(0,0,k*pi/2),r=w/2,n=Math.round(w/.42)
       if(y>10)box(f,0,wall+.06,wall*.84,.18,y-1.93,1.21,carving,29)
       box(f,0,wall,2*wall+.34,.5,y-2.12,.2,wood,27)
       for(let i=0;i<n;i++){
@@ -128,13 +153,28 @@ function* pagoda(b,detail){
   for(const q of rect(0,0,.68,.68))b.beam(q,p(0,0),18.74,20.46,.062,brass,56)
   greatBell(b,frame(-4,8.43),1.32,detail)
   yield
+  if(detail&&rich)for(const [u,v] of corners){
+    // Sag between the roofs, with a knot at each eave and at the smaller shrine.
+    const knots=[[0,20.16],[3.41,17.2],[5.98,13.7],[9.4,9.36],[Math.abs(u),6.84]]
+    for(let j=1;j<knots.length;j++){
+      const [x,a]=knots[j-1],[z,h]=knots[j],n=8
+      const pt=t=>p((x+(z-x)*t)*Math.sign(u),(x+(z-x)*t)*Math.sign(v))
+      const y=t=>a+(h-a)*t-.71*t*(1-t)
+      for(let i=0;i<n;i++){
+        const t=i/n,k=(i+1)/n
+        b.beam(pt(t),pt(k),y(t),y(k),.026,brass,56)
+        b.quad([[pt(t),y(t)],[pt(k),y(k)],[pt(k),y(k)-.28],[pt(t),y(t)-.28]],[0x256baf,0xf6e9d7,0xb32f28,0x31885f,0xf5c431][(i+j)%5],50)
+      }
+    }
+    yield
+  }
   for(const [u,v] of corners){
     masonry(u,v,2.65,2.65,1.32,.91,brick,59)
     masonry(u,v,1.43,1.43,2.2,1.55,brick,59)
     box(p,u,v-Math.sign(v)*.73,.98,.2,2.21,1.39,wood,31)
-    roof(u,v,4.1,4.1,3.69,.91,.64,.72,58,0xe3be9a,8)
+    roof(u,v,4.1,4.1,3.69,.91,.64,.72,58,0x99796a,8)
     masonry(u,v,1.28,1.28,4.41,1.06,brick,59)
-    roof(u,v,2.51,2.51,5.41,.81,.12,.61,58,0xd6b598,6)
+    roof(u,v,2.51,2.51,5.41,.81,.12,.61,58,0x8f7162,6)
     b.lathe(...p(u,v),[[.18,6.2],[.22,6.38],[.08,6.5],[0,6.91]],gilt,56,detail?24:6)
     if(detail){
       for(const y of [3.69,5.41]){
@@ -186,5 +226,5 @@ function* pagoda(b,detail){
 }
 export const tripureshwar={
   name:'Tripureshwar Mahadev',ne:'त्रिपुरेश्वर महादेव मन्दिर',at:p(0,0),radius:26,
-  ids:[113693615],solids,floor,trees,stops:[[...p(0,13.8),'South stair'],[...p(15,-7),'Trishul']],draw:withStatues(pagoda,38000)
+  ids:[113693615,905359976,905359977,905359978],solids,floor,trees,visitors:[visitor(p(4,12),3.35,'photo')],stops:[[...p(0,13.8),'South stair'],[...p(15,-7),'Trishul']],draw:withStatues(pagoda,46000)
 }

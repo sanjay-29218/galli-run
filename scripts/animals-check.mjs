@@ -30,7 +30,7 @@ const start=performance.now()
   // Independent full-width sweep. Check adjacent lanes as well as the road
   // each camera sits on, even if a narrower service lane is nearer.
   const sites=[[-1900,1200],[-1600,-1200],[4000,-1000],[3980,2390],[0,3200],
-    [50,0],[900,1350],[1200,-700],[-3380,1600],[4950,-2010]]
+    [50,0],[900,1350],[1200,-700],[-3380,1600],[4950,-2010],[-2707,1423]]
   const seen=new Set(),kinds=new Set()
   let samples=0,crossings=0,rests=0
   for(const [i,[px,pz]] of sites.entries()){
@@ -49,6 +49,8 @@ const start=performance.now()
       for(const a of h.actors){
         if(!a.circles.length)continue
         kinds.add(a.kind)
+        if(a.kind==='goat'||a.kind==='hen')
+          assert(!index.onRoad(a.x,a.z,4.5+a.radius),a.kind+' near a carriageway at '+[a.x,a.z])
         const hit=index.nearest(a.x,a.z,b=>{
           if(b.k<2&&b.w<6)return false
           const u=a.x-b.a[0],v=a.z-b.a[1],f=Math.min(1,Math.max(0,(u*b.dx+v*b.dz)/b.d2))
@@ -144,6 +146,7 @@ for(const small of [false,true]){
       peak=Math.max(peak,n);calls=Math.max(calls,d);tris=Math.max(tris,n)
       maxBirds=Math.max(maxBirds,h.birds.length)
       for(const list of [h.actors,h.birds])for(const a of list){
+        if(a.kind==='duck')assert(!index.onRoad(a.x,a.z,4.5))
         if(!Number.isFinite(a.x+a.y+a.z+a.yaw+a.phase+a.gesture+a.lie+a.move+a.air+a.scale))assert.fail('invalid pose '+JSON.stringify(a))
         if(a.perch)continue
         if(a.checkedX===a.x&&a.checkedZ===a.z)continue

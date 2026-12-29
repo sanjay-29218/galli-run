@@ -1,4 +1,6 @@
-import {statue as carve,withStatues} from '../statues.js'
+import {withStatues} from '../statues.js'
+import {statue as carve,lean,rafter,some,level} from './lean.js'
+import {life,layers,someone,timber,umber,vermilion,oldGold,deepGold,brass,copper,iron} from './bhaktapur-life.js'
 // Patan's axes follow the west elevation of the palace. Most shrine doorways
 // look east (+u) onto it. OSM sources and measured elevations in research.
 const tau=2*Math.PI, axis=Math.atan(.25)
@@ -14,7 +16,7 @@ const sides=[0,1,2,3], signs=[-1,1]
 const face=(f,i)=>offset(f,0,0,i*tau/4)
 const sandstone=0xc2daf4, limestone=0xdce7f4
 const stone=0xffedda, ash=0xc8bcad, pale=0xffedd1, wood=0xeac9ad, dark=0x986e5c
-const gilt=0xe8b040, bronze=0xc08a50, brick=0xf2d2bf, tile=0xb6c5e1
+const gilt=0xc8953e, bronze=0xc08a50, brick=0xf2d2bf, tile=0xb6c5e1
 const bhim=frame(1596,3560.16,.274), shiva=frame(1591.22,3578.08,.268)
 const kr=frame(1574.5,3587.9,.261), char=frame(1568.35,3607.25,.155)
 const hari=frame(1573.71,3633.66,.273), bell=frame(1568.85,3652.63,.295)
@@ -72,6 +74,19 @@ for(const s of signs){
 }
 block(offset(hiti,6.55,0),.45,13.2)
 block(offset(hiti,5.44,0),2,6.3)
+// Facade frames for the close work: +v looks out of the wall.
+const out=(f,u,v)=>offset(f,u,v,-tau/4),west=(u,v)=>offset(palace,u,v,tau/4)
+const tusha=offset(palace,4.9,52.9),goldDoor=offset(palace,8.6,34.9,tau/2)
+const museumDoor=west(-8.48,-28.4),sunFront=west(-7.78,49.2),bellWest=offset(bell,-4.33,0,tau/4)
+const pond=frame(1554.5,3656,axis)
+block(tusha,3.5);block(offset(palace,4.9,57),2,.8)
+for(const s of signs){
+  block(offset(museumDoor,s*3.1,1.35),1,1.1);block(offset(palace,4.9+s*1.45,55.75),.3)
+  block(offset(goldDoor,s*3.2,.5),1,.8)
+}
+for(const v of [-5.4,0,5])block(offset(sunFront,v,1.3),1.1,1.1)
+block(offset(hiti,-1.2,0),.95);block(offset(hiti,-3.2,-4.4),1.9)
+block(pond,6.6)
 function floor(x,z){
   let height=0
   for(const t of terraces){
@@ -99,7 +114,7 @@ function* draw(b,detail){
   // Turn a profile without generating interior caps. Slight alternating
   // offsets on the shikhara create the vertical stone flutes in silhouette.
   function turn(f,y,profile,c,id=33,n=8,flute=0){
-    const seg=detail?n:Math.min(8,n)
+    const seg=detail?flute?Math.max(8,2*Math.round(some(n,.8,.55)/2)):Math.max(6,some(n,.8,.6)):Math.min(8,n)
     let prev
     for(const [dy,r] of profile){
       const ring=[]
@@ -120,7 +135,7 @@ function* draw(b,detail){
   function finial(f,y,h){
     if(!detail)return b.drum(f.x,f.z,y,.23*h,h,gilt,56,.018,5)
     const shape=[[.18,0],[.21,.12],[.105,.24],[.185,.38],[.12,.53],[.07,.61],[.09,.7],[0,1]]
-    b.lathe(f.x,f.z,shape.map(([r,t])=>[r*h,y+t*h]),gilt,56,h>1.3?12:7,1)
+    b.lathe(f.x,f.z,shape.map(([r,t])=>[r*h,y+t*h]),gilt,56,h>1.3?10:5,1)
   }
   function arch(p,q,top,rise,c,id=33){
     const path=[[0,1],[.18,.39],[.5,.05],[.82,.39],[1,1]]
@@ -216,16 +231,16 @@ function* draw(b,detail){
     const rise=top-y
     const shape=rounded?[[0,1],[.21,.962],[.49,.837],[.74,.634],[.91,.396],[1,.24]]:
       [[0,1],[.22,.985],[.54,.89],[.8,.752],[1,.55]]
-    turn(f,y,shape.map(([t,k])=>[t*rise,k*r]),sandstone,53,48,.096)
+    turn(f,y,shape.map(([t,k])=>[t*rise,k*r]),sandstone,53,36,.096)
     const collar=r*(rounded?.29:.61)
-    turn(f,top,[[0,collar],[.14,collar*1.06],[.24,collar*.92],[.32,collar*.94],[.54,collar*.63]],limestone,53,32,.053)
+    turn(f,top,[[0,collar],[.14,collar*1.06],[.24,collar*.92],[.32,collar*.94],[.54,collar*.63]],limestone,53,24,.053)
     if(detail)for(let i=0;i<8;i++){
       const a=tau*i/8
       const tip=offset(f,collar*.85*Math.cos(a),collar*.85*Math.sin(a))
       b.drum(tip.x,tip.z,top+.21,.11,.39,ash,33,.032,6)
     }
   }
-  function krishna(){
+  function* krishna(){
     slab(kr,5.78,5.78,2.25,2.56,stone)
     for(const i of sides){
       const s=face(kr,i)
@@ -256,8 +271,10 @@ function* draw(b,detail){
         for(const y of [5.51,5.83])b.beam(s(5.1,-5.1),s(5.1,5.1),y,y,.067,dark,30)
         for(let k=-6;k<=6;k++)box(s,5.1,k*.75,.054,.054,5.37,.47,bronze,56)
       }
+      yield
       arcade(kr,3.41,5,5.08,2.4)
     }
+    yield
     slab(kr,7.37,7.37,7.42,.24,limestone,53)
     // Eight chhatris on each successively recessed terrace, then four
     // axial porches against the tower, then the single summit kalasha.
@@ -272,6 +289,7 @@ function* draw(b,detail){
         arch(s(1.98,k*1.37),s(1.98,0),10.04,.39,sandstone,53)
       }
     }
+    yield
     slab(kr,4.94,4.94,10.04,.4,sandstone,53)
     spire(kr,10.44,15.75,1.96,false)
     turn(kr,16.29,[[0,.74],[.49,.48],[.59,.69],[.76,.75],[.98,.55],[1.09,.32],[1.29,.52],[1.45,.54]],sandstone,53,24,.095)
@@ -282,7 +300,7 @@ function* draw(b,detail){
     }
   }
   yield
-  krishna()
+  yield* krishna()
   function chyasin(){
     const ring=(y,r,h,c)=>turn(oct,y,[[0,r],[h,r]],c===pale?limestone:c===ash?0x96b0cd:sandstone,53)
     ring(1.04,2.51,5.79,ash)
@@ -305,7 +323,9 @@ function* draw(b,detail){
     }
     finial(oct,13.96,1.73)
   }
+  yield
   chyasin()
+  yield
   turn(nara,.6,[[0,1.72],[.3,1.7],[.43,1.44],[2.46,1.44],[2.69,1.78],[2.9,1.68]],pale)
   spire(nara,3.5,7.5,1.46,false)
   finial(nara,8.04,1)
@@ -418,9 +438,13 @@ function* draw(b,detail){
   }
   yield
   pagoda(bhim,.74,[[6.12,3.84,1.93],[4.95,2.07,1.66],[3.25,1.68,1.61]],7.5,'bhim',1.57)
+  yield
   pagoda(shiva,1.32,[[6.05,3.51,2.21],[3.79,2.32,2.03]],4.36,'shiva',1.39)
+  yield
   pagoda(char,2.49,[[5.38,3.51,2],[3.49,1.92,1.89]],6.62,'char',1.28)
+  yield
   pagoda(hari,2.28,[[6.32,3.71,2.04],[4.74,2.06,1.77],[3.06,1.69,1.7]],4.4,'hari',1.37)
+  yield
   for(const f of mandaps)pagoda(f,.65,[[3.72,2.82,2.01]],0,'pavilion',.52)
 
   function entrance(f,w,h,kind){
@@ -436,8 +460,8 @@ function* draw(b,detail){
       box(s,.24,0,.8,5.26,4.41,.38,wood,28)
       box(s,.29,0,.71,4.79,4.79,2.21,dark,29)
       b.wall(s(.68,-2.4),s(.68,2.4),4.79,6.97,wood,29,5,2)
-      for(let i=-3;i<=3;i++)box(s,.72,i*.75,.17,.17,4.81,2.2,gilt,56)
-      for(const y of [4.78,5.3,6.9])box(s,.45,0,.89,5.13,y,.23,gilt,56)
+      for(let i=-3;i<=3;i++){box(s,.72,i*.75,.17,.17,4.81,2.2,gilt,32);for(let k=0;k<5;k++)blob(s,.83,i*.75,5.05+k*.42,.05,.1,.1,bronze,56,6)}
+      for(const y of [4.78,5.3,6.9])box(s,.45,0,.89,5.13,y,.23,gilt,28)
       for(let i=-2;i<=2;i++)b.beam(s(.06,i*.99),s(.8,i*.99),3.97,4.58,.16,wood,27)
       torana(s,.75,7.15,1.69,true)
       for(let j=-3;j<=3;j++){
@@ -472,7 +496,7 @@ function* draw(b,detail){
       if(detail){
         const y=h-.48
         b.wall(s(r+.09,-l),s(r+.09,l),y,h,wood,28,l*1.5)
-        for(let k=-l+.57;k<l;k+=1.72)b.beam(s(r,k),s(r+.93,k),y-.66,h-.08,.121,wood,27)
+        for(let k=-l+.57;k<l;k+=[3.44,2.58,1.72][level()])b.beam(s(r,k),s(r+.93,k),y-.66,h-.08,.121,wood,27)
       }
     }
     if(gate){
@@ -497,7 +521,7 @@ function* draw(b,detail){
     }
   }
   yield
-  for(const wing of wings)palaceWing(wing)
+  for(const wing of wings){palaceWing(wing);yield}
   // The Degu Talle mass between the museum and Mul Chowk and its
   // smaller eastern companion. The roof of Taleju stands over Mul's south wing.
   function tower(f,w,d,y){
@@ -520,6 +544,7 @@ function* draw(b,detail){
   tower(offset(palace,16.8,9.87),14.4,3.34,6.54)
   pagoda(degu,11.21,[[7.41,1.91,2.33],[4.98,1.62,1.83],[2.73,1.04,1.31]],10.14,'tower',1.12)
   pagoda(taleju,8.1,[[4.85,2.65,1.69],[3.37,1.51,1.37],[1.97,1.25,1.1]],5.48,'tower',1.06)
+  yield
   if(detail){
     entrance(degu,18,9,'degu')
     for(const [f,w] of [[whiteShrine,13.41],[mulShrine,13.49],[offset(palace,4.68,53.71),7.4]]){
@@ -550,8 +575,8 @@ function* draw(b,detail){
     carve(b,royal?'king':'garuda',f(0,0),h+(detail?.94:.58),f.a-Math.PI/2,.87,gilt,56,detail?0:2)
   }
   yield
-  column(garuda,6.68,false)
-  column(king,7.94,true)
+  column(garuda,6.68,false);yield
+  column(king,7.94,true);yield
   // Taleju bell hung between two uprights, with three spires on the canopy.
   slab(bell,8.65,12.55,0,.39,stone)
   slab(bell,7.47,8.91,.39,2.03,sandstone,53)
@@ -610,20 +635,230 @@ function* draw(b,detail){
       const s=offset(hiti,4.98,v,Math.PI)
       box(s,.11,0,.24,1.14,.13,1.31,wood,27)
       torana(s,.2,1.44,1.08,false)
-      carve(b,'makara',s(.16,0),.48,s.a-Math.PI/2,.83,bronze,56,1)
+      carve(b,'makara',s(.16,0),.48,s.a-Math.PI/2,.83,0x4a4742,53,1)
       b.drum(...s(1.03,0),.16,.019,.54,0xaccac5,50,.026,6)
       b.flat(square(offset(s,1.53,0),1.79,1.78),.162,0x8ab1ae,44)
     }
   }
 }
-export const patanDurbar={
+// ---- Close work, seen only from nearby. Photographs of the square, its
+// courts and spouts are listed in research/landmarks/patan-*/README.md.
+// Red cloth and leaf bells round a roof edge of half width r at height y.
+function* valance(b,list){
+  for(const [f,r,y,n] of list){
+    for(const i of sides){const l=life(b,face(f,i));l.fringe(0,r-.05,2*r-.3,y-.15,.3,.24,n);l.chimes(0,r-.02,2*r-.4,y-.12,n>>1,.24)}
+    yield
+  }
+}
+const north=b=>valance(b,[[bhim,6.12,4.58,30],[bhim,4.95,8.58,24],[shiva,6.05,4.83,30],[shiva,3.79,9.36,20],[mandaps[0],3.72,3.47,20],[mandaps[1],3.72,3.47,20]])
+const south=b=>valance(b,[[char,5.38,6,28],[char,3.49,9.92,18],[hari,6.32,5.99,32],[hari,4.74,10.09,22]])
+// Temple doors on the row: offerings, bells, garlands, moss on the plinths.
+function* doors(b){
+  for(const [f,z,y,w,h] of [[bhim,3.75,.74,11.4,.74],[char,3.31,2.49,11.18,2.49],[hari,2.2,2.28,12.85,2.28],[shiva,2.18,1.32,11.5,1.32]]){
+    const l=life(b,out(f,0,0))
+    l.altar(0,z+.6,y+.02,1.4,z);l.garland(0,z+.16,y+2.3,.7);l.lamps(-1.2,z+.4,y,3);l.bell(1.1,z+.7,y+2.9,.6)
+    for(const i of sides){const m=life(b,out(f,0,0).a===undefined?f:offset(out(f,0,0),0,0,i*tau/4));m.wear(0,w/2+.06,w*.9,.08,Math.min(.5,h*.6),12);for(let k=0;k<4;k++)m.tuft(-w*.36+k*w*.24,w/2-.12,h/(f===bhim||f===shiva?2:3)+.01,.6,i+k)}
+    yield
+  }
+  const l=life(b,out(bhim,0,0));l.pataka(.0,[[.4,14.6],[2.4,12.2],[3.4,11.9],[4.2,9.2],[5,8.6],[6.1,4.9],[6.2,3.2]],.22)
+}
+// Krishna Mandir: reliefs of the epics on the first beam, medallions on the
+// balcony, gods in the arches, black grease and red powder at the door.
+function* krishnaCarving(b){
+  for(const i of sides){
+    const l=life(b,offset(kr,0,0,i*tau/4-tau/4))
+    for(let k=0;k<19;k++){const x=-4.7+k*.522;l.panel(x,5.16,.44,4.72,.16,k%2?0x9c9082:0x857b70,53);l.ball(x,5.18,4.8,.07,.07,.04,0xb7ab9b,53,5)}
+    for(let k=0;k<7;k++){const x=-4.4+k*1.467;l.ball(x,5.13,5.25,.17,.15,.05,0x8b8176,53,8);l.ball(x,5.18,5.25,.08,.08,.05,0xb4a898,53,6)}
+    for(const u of [0,-4.21])l.deity(u,4.25,5.12,1.05,i?0x8a8075:oldGold,i?53:56,2)
+    l.deity(0,2.8,7.7,1,0x8a8075,53,2)
+    for(let j=0;j<3;j++)l.wear(0,7.17-j*.88,13-j*1.7,.1+j*.75,.45,14)
+    for(let j=0;j<3;j++)for(let k=0;k<4;k++)l.tuft(-5+k*3.3,6.95-j*.88,.76+j*.75,.55,i+j+k)
+    yield
+  }
+  const l=life(b,out(kr,0,0))
+  l.crest(0,3.12,4.32,1.1,{tint:0x9c9082,gilt:false});l.altar(0,3.7,2.27,1.4,4);l.garland(0,3.2,4.2,.5);l.lamps(-1,3.6,2.26,4);l.bell(.9,4.7,4.4,.5);l.bell(-.9,4.7,4.4,.5)
+  for(const s of signs){l.tika(s*1.78,7.02,1.62,.06);l.garland(s*1.78,6.95,1.75,.26,s+2);l.altar(s*1.78,7.4,.1,.7,s+5)}
+}
+// Museum front: lions, benches under the long wall, painted guardian eyes.
+function* museumFront(b){
+  const f=museumDoor,l=life(b,f)
+  for(const s of signs){
+    l.box(s*3.1,1.35,1.1,1.2,.08,.62,0xb9ae9f,53);l.box(s*3.1,1.35,1.22,1.32,.7,.12,0xcabfae,54)
+    carve(b,s<0?'singha':'singhini',f(s*3.1,1.35),.82,f.a,.78,0xa89d8f,53,1);l.tika(s*3.1,1.95,1.62,.06);l.altar(s*3.1,2.15,.1,.7,s+3)
+    l.ledge(s*9.3,0,10.4,.08);for(let k=0;k<3;k++)l.wear(s*(5.4+k*3.6),.45,3.2,.1,.3,6)
+    l.deity(s*1.9,.62,.6,1.1,deepGold,56,3,oldGold);yield
+  }
+  // Gods stand in the bays of the golden window, a flaming crest above it.
+  for(let i=0;i<6;i++){const x=-1.875+i*.75;l.deity(x,.74,5.55,1.05,i%2?oldGold:0xd6a24a,56,1)}l.crest(0,.82,7.2,1.7)
+  l.garland(0,1.15,3.3,1.3);l.altar(.0,1.6,.1,1.4,8);l.sign(5.2,.12,2.75,'PATAN MUSEUM',{k:.045,back:0x5a2a22});l.notice(-5.6,1.4,.09);l.notice(4.9,1.6,.09)
+  for(const u of [-14.4,14.4,-4.2,4.2])l.planter(u,.9,.09,1.3,u);yield
+  l.birds(0,6,.1,16,3.6,4);yield
+  // Degu Talle: the great Bhairav painted beside its door.
+  const g=west(-9,-.39),m=life(b,g)
+  for(const s of signs){
+    m.panel(s*5.4,.05,2.2,.9,1.9,0xe9dcc0);for(let i=0;i<14;i++){const a=i*tau/14,A=a+tau/14;b.quad([[g(s*5.4+.8*Math.cos(a),.07),1.85+.8*Math.sin(a)],[g(s*5.4+.8*Math.cos(A),.07),1.85+.8*Math.sin(A)],[g(s*5.4,.07),1.85],[g(s*5.4,.07),1.85]],s<0?0x2f5f8c:0xb33124,50)}
+    for(const q of signs){m.ball(s*5.4+q*.3,.09,2,.19,.12,.02,0xf4ecd8,50,8);m.ball(s*5.4+q*.3,.11,2,.07,.08,.02,0x1c1a1a,50,6)}
+    m.ball(s*5.4,.09,1.5,.42,.12,.02,0xf4ecd8,50,8);m.ball(s*5.4,.1,2.32,.08,.13,.02,0xf0b634,50,6)
+    m.ledge(s*5.8,0,5.6,.08);yield
+  }
+  m.altar(0,.7,.1,1.4,2);m.garland(0,.25,2.7,1.1)
+}
+// Sundari front: Narsingha, Ganesh and the vermilion-smeared Hanuman.
+function* sundariFront(b){
+  const f=sunFront,l=life(b,f)
+  for(const [i,u] of [-5.4,0,5].entries()){
+    l.box(u,1.3,1.1,1.1,.08,.7,0xb0a597,53);l.box(u,1.3,1.24,1.24,.78,.13,0xc7bcab,54)
+    if(i===0){l.deity(u,1.3,.9,1.35,0x5f5850,53,4,0x837a6e);carve(b,'mask',f(u,1.42),1.85,f.a,.3,0x5f5850,53,1)}
+    else if(i===1)l.ganesh(u,1.3,.9,1.15,0x9c3a2c)
+    else{l.ball(u,1.3,1.35,.36,.5,.32,vermilion,50,9);l.ball(u,1.36,1.95,.22,.24,.22,vermilion,50,8);l.box(u,1.3,.05,.05,.9,2.1,brass,56);b.lathe(...f(u,1.3),[[.75,2.75],[.6,2.95],[.3,3.15],[0,3.22]],0xb8302a,50,12)}
+    l.garland(u,1.75,1.75,.3,i);l.altar(u,2.1,.1,1,i+3);l.tika(u,1.85,1.5,.05);yield
+  }
+  for(const u of [-8,2.6,8.6]){l.pane(u,.03,1.3,.8,1)}
+  l.ledge(-9.5,0,5,.08);l.wear(0,.05,22,.1,.6,24);l.sign(8.6,.12,2.75,'SUNDARI CHOWK',{k:.04,back:0x5a2a22});l.birds(2,5,.1,9,2.4,6)
+}
+const winged=(l,xs,z,y)=>{for(const x of xs)l.pane(x,z,y,.55,.5)}
+// Mul Chowk: the golden door of Taleju with Ganga on her tortoise and
+// Yamuna on her makara, dentil cornices, small winged windows, struts.
+function* mulCourt(b){
+  const G=goldDoor,l=life(b,G)
+  l.box(0,.12,1.7,.24,.3,2.3,0x3a2a22,30);l.panel(0,.25,1.12,.36,2.15,deepGold,32,2,4);l.box(0,.27,.04,.05,.36,2.15,0x5a3d1c,56)
+  for(const s of signs){
+    for(let k=0;k<4;k++)l.box(s*(.62+.13*k),.27-.03*k,.11,.14,.3,2.3,k%2?0x4a3524:k?deepGold:oldGold,k%2?27:32)
+    for(let k=0;k<7;k++)l.ball(s*.88,.34,.55+k*.3,.06,.09,.05,oldGold,56,6)
+    l.box(s*1.05,.3,.34,.34,.1,.42,oldGold,32);carve(b,'mask',G(s*1.05,.48),.32,G.a,.16,oldGold,56,2)
+    l.ball(s*.13,.31,1.45,.05,.07,.03,oldGold,56,6)
+  }
+  l.box(0,.3,2.5,.34,.1,.2,0x9a8f82,53);l.box(0,.24,2.5,.4,2.6,.16,oldGold,32);l.crest(0,.26,2.8,1.95);l.turned(0,.35,4.05,.75,[[.18,0],[.22,.1],[.1,.25],[.17,.42],[.07,.6],[0,1]],oldGold,56,9);yield
+  for(const s of signs){
+    const x=s*3.2;l.box(x,.5,1,.8,.08,.34,0x9d9285,53);l.box(x,.5,.84,.66,.42,.1,0xb1a697,54)
+    // Gilt leaf-shaped back plate, bronze goddess, her animal.
+    for(let i=0;i<9;i++){const h=.6+i*.19,w=(t)=>.5*Math.sqrt(Math.max(0,1-((t-1.35)/1.02)**2));b.quad([[G(x-w(h),.24),h],[G(x+w(h),.24),h],[G(x+w(h+.19),.24),h+.19],[G(x-w(h+.19),.24),h+.19]],0xd9a440,56)}
+    if(s<0){l.ball(x,.55,.62,.3,.14,.24,0x7a6040,56,8);l.ball(x+.3,.62,.66,.08,.07,.08,0x7a6040,56,6);for(const a of signs)for(const c of signs)l.ball(x+a*.2,.55+c*.16,.55,.07,.06,.07,0x7a6040,56,5)}
+    else carve(b,'makara',G(x,.55),.5,G.a-1.3,.3,0x7a6040,56,2)
+    l.deity(x,.52,.74,1.75,0x8a6a42,56,2,0xcf9a3e);l.altar(x,.95,.1,.7,s+3);yield
+  }
+  for(const [f,w] of [[G,13.52],[offset(palace,8.6,20.2),13.52],[offset(palace,1.84,27.55,-tau/4),14.7],[offset(palace,15.36,27.55,tau/4),14.7]]){
+    const m=life(b,f),gap=f===G?4.6:f.x===offset(palace,1.84,27.55).x?2.6:0
+    winged(m,[-5.6,-4.3,4.3,5.6].filter(x=>Math.abs(x)>gap*.9),.02,1.35)
+    if(f!==G&&!gap)winged(m,[-2.6,0,2.6],.02,1.35)
+    for(const [y,h,q,c,id] of [[2.86,.14,.16,umber,30],[3,.14,.26,timber,27],[3.14,.09,.34,umber,28]])if(f!==G||y!==0)m.box(0,q/2,w,q,y,h,c,id)
+    for(let k=0;k<26;k++)m.box(-w/2+(k+.5)*w/26,.24,.12,.14,2.72,.13,k%2?timber:umber,27)
+    for(let k=0;k<7;k++)m.strut(-w/2+1+k*(w-2)/6,.06,3.7,-w/2+1+k*(w-2)/6,.92,5.45,.18,0xb98a70,k)
+    m.box(0,.18,w,.36,.08,.3,0xb7a08e,59);m.box(0,.2,w,.42,.38,.07,0xc8bcab,54);yield
+  }
+  // Yantaju in the middle: gilt walls with an arch on every face.
+  for(const i of sides){
+    const m=life(b,offset(mulShrine,0,0,i*tau/4));m.box(0,.72,2.3,.9,.08,.2,0xb6ab9b,54);m.box(0,.83,1.66,.05,.28,1.68,oldGold,32);m.panel(0,.87,.66,.3,.95,0x17120f);m.arch(0,.88,1.22,.33,.36,oldGold)
+    for(const s of signs){m.box(s*.72,.86,.2,.1,.28,1.68,0xc89440,56);m.ball(s*.72,.93,1.1,.05,.12,.03,deepGold,56,6)}
+    m.box(0,1,2.4,.42,1.95,.09,oldGold,32,.8);m.altar(0,1.4,.1,.8,i)
+  }
+  const m=life(b,mulShrine);for(const s of signs)for(const t of signs)m.pot(s*1.9,t*1.9,.08,.06,.6,iron,50,6);m.birds(3,-2,.09,5,1.4,2)
+}
+// Sundari Chowk: the royal bath ringed by stone gods and a coiled serpent,
+// a little stone temple on its rim, the king's slab, two tall posts.
+function* sundariCourt(b){
+  const f=tusha,l=life(b,f),R=1.55,grey=0x716a62,n=22
+  b.drum(...f(0,0),.1,1.32,.03,0x3f4743,53,1.32,16)
+  for(let i=0;i<n;i++){
+    const a=i*tau/n,A=a+tau/n,q=(t,r)=>f(r*Math.cos(t),r*1.08*Math.sin(t))
+    b.wall(q(A,1.28),q(a,1.28),.1,.62,0x5d574f,53,.4,.5);b.wall(q(a,1.74),q(A,1.74),.08,.42,0x8a8278,53,.5,.4)
+    b.quad([[q(a,1.28),.62],[q(A,1.28),.62],[q(A,1.74),.42],[q(a,1.74),.42]],0x9a9287,54,.5,.4)
+    b.beam(q(a,1.7),q(A,1.7),.5+.03*Math.sin(i*2),.5+.03*Math.sin(i*2+2),.13,0x57514a,53)
+    if(i%22!==0){const c=offset(f,R*.93*Math.cos(a),R*Math.sin(a),a-tau/4),m=life(b,c);m.box(0,0,.26,.09,.56,.34,0x69625a,53);m.ball(0,0,.9,.13,.1,.045,0x69625a,53,7);m.deity(0,.06,.56,.4,0x8a8176,53,1)}
+    const c=offset(f,1.27*Math.cos(a+.14),1.37*Math.sin(a+.14),a+tau/4+.14),m=life(b,c);if(i%2)m.deity(0,.02,.13,.42,0x7d756b,53,1)
+    if(i%6===5)yield
+  }
+  // Serpent heads meet at the west step, the golden spout faces them.
+  for(const s of signs){l.ball(-1.8,s*.24,.7,.13,.18,.12,0x57514a,53,7);l.ball(-1.86,s*.24,.86,.16,.09,.13,0x6b645b,53,7)}
+  carve(b,'makara',f(1.05,0),.36,f.a+tau/4,.34,oldGold,56,1);b.drum(...f(.62,0),.13,.012,.3,0xaccac5,50,.018,6)
+  const T=(prof,x,z,y,k)=>l.turned(x,z,y,k,prof,0x6b645b,53,10)
+  l.box(1.55,0,.56,.56,.42,.3,0x6b645b,53);l.box(1.55,0,.4,.4,.72,.34,0x7b7369,53);l.box(1.55,0,.56,.56,1.06,.07,0x8a8176,54);l.box(1.55,0,.34,.34,1.13,.2,0x7b7369,53);T([[.3,0],[.26,.2],[.16,.5],[.09,.7],[.12,.76],[0,1]],1.55,0,1.33,.62)
+  for(const s of signs)for(const t of signs)T([[.1,0],[.05,.2],[0,.3]],1.55+s*.21,t*.21,1.13,.7);yield
+  // Slab bed and lotus-topped posts.
+  const g=palace,p=life(b,offset(palace,4.9,57))
+  p.box(0,0,2,.8,.5,.14,0x5b5650,53);p.box(0,0,1.8,.66,.42,.1,0x6f6961,53);for(const s of signs)for(const t of signs)p.turned(s*.8,t*.26,.08,1,[[.12,0],[.08,.12],[.11,.34],[.1,.36]],0x5b5650,53,8)
+  for(const s of signs){p.box(s*1.45,-1.25,.3,.3,.08,.2,0x8a8278,53);p.box(s*1.45,-1.25,.19,.19,.28,4.6,0x7a6a5c,30);p.turned(s*1.45,-1.25,4.85,1,[[.12,0],[.26,.1],[.3,.2],[.16,.28],[.12,.34],[0,.4]],0x6d5c4e,27,10)}
+  yield
+  // Triple arches, gods in niches and winged windows round the court.
+  for(const [F,w,gate] of [[offset(palace,4.68,49.77),7.36],[offset(palace,4.68,57.64,tau/2),7.36],[offset(palace,8.36,53.7,tau/4),7.87],[offset(palace,1,53.7,-tau/4),7.87,true]]){
+    const m=life(b,F)
+    if(!gate)for(const x of [-1.15,0,1.15]){m.panel(x,.03,.98,.42,1.75,0x14100e);m.box(x,.09,1.05,.16,2.12,.1,timber,27);for(const s of signs){m.line(x+s*.5,.1,1.95,x,.1,2.4,.12,timber,27)}m.panel(x,.12,.9,2.22,.24,umber,27)}
+    if(!gate)for(const x of [-1.72,-.58,.58,1.72])m.turned(x,.12,.42,1,[[.11,0],[.11,.2],[.06,.3],[.08,1],[.06,1.3],[.13,1.5],[.13,1.7]],timber,27,7)
+    for(const x of gate?[-3.3,2.9]:[-3,3]){m.box(x,.05,.7,.12,.6,1.3,0x9d5f4a,59);m.crest(x,.08,1.95,.7,{gilt:false});m.deity(x,.13,.75,1,0x7d756b,53,3)}
+    for(const [y,h,q,c,id] of [[2.7,.12,.16,umber,30],[2.82,.13,.28,timber,27],[5.35,.12,.2,umber,30],[5.47,.12,.3,timber,28]])m.box(0,q/2,w,q,y,h,c,id)
+    m.pane(0,.03,3.5,.8,.95);for(const x of [-2.4,2.4])m.pane(x,.03,3.75,.55,.55)
+    for(let k=0;k<4;k++)m.strut(-w/2+.8+k*(w-1.6)/3,.06,6.2,-w/2+.8+k*(w-1.6)/3,.9,7.8,.17,0xb98a70,k)
+    m.box(0,.17,w,.34,.08,.34,0xa89d90,54);yield
+  }
+}
+// Manga Hiti: black spouts under carved hoods, moss, full pots in a queue.
+function* spouts(b){
+  const f=offset(hiti,4.92,0,tau/4),l=life(b,f)
+  for(let i=0;i<14;i++){const x=-2.9+i*.44;l.panel(x,.012+.002*(i%3),.5,.13,.5+.45*Math.abs(Math.sin(i*2.3)),[0x3b4a2c,0x2a2f28,0x55663a][i%3],50)}
+  for(const x of [-2,0,2]){
+    l.box(x,.1,1,.2,.13,1.15,0x3a3834,53);l.crest(x,.2,1.2,.85,{tint:0x4a4843,gilt:false});l.deity(x,.22,.16,.45,0x6d665d,53,2)
+    l.box(x,.62,.24,.9,.62,.2,0x37352f,53);l.ball(x,1.08,.8,.17,.18,.2,0x37352f,53,8);l.line(x,1.1,.92,x,.92,1.12,.1,0x37352f,53);yield
+  }
+  l.gagri(-1.1,1.9,.17,1);l.gagri(-.75,2.05,.17,.9,0xb9bcbf);l.gagri(1.2,1.8,.17,1);l.bucket(1.6,2.1,.17);l.bucket(-2.6,2,.17,0xb84a3a)
+  // Old stone tub and the white votive stupa.
+  const t=life(b,offset(hiti,-1.2,0));t.turned(0,0,.1,1,[[.36,0],[.47,.14],[.5,.46],[.52,.58],[.42,.58],[.38,.4],[0,.36]],0x8a8175,53,14);b.drum(...hiti(-1.2,0),.46,.4,.008,0x5a7a72,44,.4,12)
+  const c=life(b,offset(hiti,-3.2,-4.4)),w=0xe8e2d4;c.box(0,0,1.9,1.9,.1,.3,0xa89e90,53);c.box(0,0,1.6,1.6,.4,.22,w,51);c.box(0,0,1.36,1.36,.62,.2,w,51);c.box(0,0,1.08,1.08,.82,.42,w,51);c.box(0,0,1.26,1.26,1.24,.1,w,51)
+  c.turned(0,0,1.34,1,[[.5,0],[.52,.18],[.4,.42],[.18,.54],[.15,.56]],w,51,14);c.box(0,0,.3,.3,1.88,.16,w,51);c.turned(0,0,2.04,.62,[[.24,0],[.2,.25],[.13,.6],[.17,.64],[.06,.72],[0,1]],oldGold,56,9)
+  for(const i of sides){const m=life(b,offset(hiti,-3.2,-4.4,i*tau/4));m.panel(0,.56,.34,.86,.36,0x2a2320);m.deity(0,.6,.86,.34,oldGold,56,1);m.altar(0,1.05,.1,.5,i)}yield
+  for(const i of sides){const m=life(b,face(hiti,i));m.wear(0,6.35,12.4,.2,.6,14);for(let k=0;k<6;k++)m.tuft(-5.4+k*2.1,6.6,1.15,.8,i+k)}
+}
+// Craft shops under the great bell and the flower-pot pond south of it.
+function* bellMarket(b){
+  const f=bellWest,l=life(b,f)
+  l.rack(-4.6,.55,.08,2.1,1);l.sign(-4.6,.12,2.62,'THANGKA',{back:0x6d2430});l.rack(4.7,.55,.08,2.1,0);l.sign(4.7,.12,2.62,'PATAN CRAFT',{back:0x2c4a36});yield
+  // Metal workers of Patan: rows of gilt gods, bells, lamps and bowls.
+  for(let k=0;k<3;k++){l.box(-1,.3+k*.32,3.4,.3,.08,1.05-k*.32,0x7d5b48,30);for(let i=0;i<9;i++){const x=-2.5+i*.375,y=1.13-k*.32,z=.32+k*.32;(i+k)%3===0?l.deity(x,z,y,.36,i%2?oldGold:0x7a6448,56,2):(i+k)%3===1?l.gagri(x,z,y,.6,i%2?brass:copper):l.pot(x,z,y,.07,.12,brass,56,8)}if(k%2)yield}
+  l.sign(-1,.12,2.62,'METAL ART',{back:0x4a3a1e});l.rack(2.2,.55,.08,1.9,2);yield
+  for(const i of sides){const m=life(b,offset(bell,0,0,i*tau/4));m.chimes(0,i%2?1.36:3.16,i%2?6:2.5,5.95,i%2?12:6,.2)}
+  const m=life(b,offset(bell,0,0,tau/4));for(const s of signs)m.line(s*.12,0,4.75,s*1.3,0,5.45,.04,iron)
+  m.cable(-6,4.6,3.4,-13,10,5.4,.6,10,2)
+}
+function* pondLife(b){
+  const f=pond,l=life(b,f),ring=(r,y)=>Array.from({length:8},(_,i)=>[f(r*Math.cos((i+.5)*tau/8),r*Math.sin((i+.5)*tau/8)),y])
+  const a=ring(3.4,.08),c=ring(3,.08),flat=[a,c]
+  for(let i=0;i<8;i++){const j=(i+1)%8;b.wall(a[i][0],a[j][0],.08,.62,0xd8a48c,59,2,.5);b.wall(c[j][0],c[i][0],.08,.62,0xb88a74,59,2,.5);b.quad([[a[i][0],.62],[a[j][0],.62],[c[j][0],.62],[c[i][0],.62]],0xc8bcab,54,2,.3)}
+  b.flat(c.map(q=>q[0]),.4,0x5f8078,44);yield
+  for(let i=0;i<24;i++){const t=(i+.5)*tau/24,r=3.16+.5*((i%3)-1);if(i%3===1)continue;const [x,z,y]=[r*Math.cos(t)*1.04,r*Math.sin(t)*1.04,i%3?.08:.62];if(i%3===0){l.jar(x*.99,z*.99,y,.72,i,7);l.tuft(x*.99,z*.99,y+.26,1.9,i);if(i%2)l.ball(x,z,y+.62,.09,.08,.09,i%4===3?0xd8452f:0xf2c23a,50,5)}}
+  yield
+  l.box(0,0,.7,.7,.4,.5,0xa89e90,53);l.turned(0,0,.9,1,[[.3,0],[.4,.1],[.2,.2],[.16,.5],[.34,.62],[.4,.7],[0,.66]],0xa89e90,53,12)
+  for(let i=0;i<9;i++)l.flat([[1.6*Math.cos(i*.7)-.17,1.7*Math.sin(i*.7)],[1.6*Math.cos(i*.7),1.7*Math.sin(i*.7)-.15],[1.6*Math.cos(i*.7)+.17,1.7*Math.sin(i*.7)],[1.6*Math.cos(i*.7),1.7*Math.sin(i*.7)+.15]],.415,0x4f7a3a)
+}
+// The open brick floor: corn for the pigeons, trinkets, bikes, benches.
+const seats=[[1552,3663.9],[1543.8,3657.5],[1547.6,3660.5]].map(([x,z])=>frame(x,z,axis+tau/2))
+function* squareLife(b){
+  const f=west(-14.4,-14),l=life(b,f)
+  l.birds(-2,-1,.1,15,4,7);yield
+  l.petals(-2,-1,.095,2.4,50,3);l.kharpan(4,-2.6,.09,0xe0c878);l.spread(9,-2.4,.09,1.7,.95,0);yield
+  l.spread(18,-2.2,.09,1.6,.9,2);l.sign(12.6,-3.6,1,'HERITAGE WALK',{k:.03,back:0x5a2a22,legs:.92});l.birds(22,-1,.1,10,2.4,9);yield
+  for(const s of seats){const m=life(b,s);m.box(0,0,1.7,.42,.46,.07,0x8d6a4c,30);m.box(0,-.22,1.7,.05,.72,.3,0x8d6a4c,30);for(const k of signs){m.box(k*.7,0,.07,.4,.06,.4,iron,56);m.box(k*.7,-.22,.06,.06,.06,.96,iron,56)}}
+}
+export const patanDurbar=layers({
   name:'Patan Durbar Square',ne:'पाटन दरबार क्षेत्र',at:[1585,3627],radius:90,far:500,
   ids:[326472980,328903213,328994792,120443307,326482604,326694899,329823827,120443315,
     199775523,326385650,328706342,328706352,1652064,329549874,120443289,329628727,
     328584977,327942983,327942984,4604134,44386184,120443314],
-  solids,floor,draw:withStatues(draw,87000),
+  solids,floor,draw:withStatues(lean(draw),87000),
   // The square itself is paved. The trees are in the garden beyond the eastern wall.
   trees:[[1630.7,3636.8,'camphor',.94,0],[1640,3641.6,'pipal',1.04,0],
     [1647.4,3649.8,'jacaranda',.89,0],[1632,3645.7,'ashoka',.9,0]],
   stops:[[1595,3598,'Krishna Mandir'],[1587,3620,'Patan Museum'],[1574,3679,'Chyasin Dega']]
-}
+},[[bhim(6,14),17,26,north],[char(0,12),19,26,south],[char(4,8),25,6,doors],[kr(0,0),9,7,krishnaCarving],
+  [museumDoor(8,3),17,18,museumFront],[sunFront(0,2),9,24,sundariFront],[palace(8.6,27.5),9,14,mulCourt],[palace(4.7,53.7),5,14,sundariCourt],
+  [hiti(0,0),8,14,spouts],[bellWest(0,2),7,22,bellMarket],[pond(0,0),4,20,pondLife],[palace(-15,-8),16,26,squareLife]])
+const ledges=museumDoor,steps=out(kr,0,7.4),doorSteps=out(hari,0,0)
+patanDurbar.visitors=[
+  ...[-13,-11.9,-8.4,-6.6,7.4,8.5,12.2].map((u,i)=>someone(ledges,u,.42,['tea','talk','read','phone','talk','talk','tea'][i],{seat:.45,level:.08,kind:i<2?'M08':i===4?'F08':undefined})),
+  ...[-5.4,-4.3,-2.9,3.4,4.5].map((u,i)=>someone(out(kr,7.14,0),u,0,['talk','phone','read','talk','tea'][i],{seat:.7,level:.02})),
+  ...[-4.6,-3.4,4,5].map((u,i)=>someone(out(hari,6.45,0),u,0,['talk','tea','phone','talk'][i],{seat:.7,level:.02})),
+  someone(museumDoor,.6,4.6,'photo',{turn:Math.PI}),someone(out(kr,0,0),.5,3.9,'offer',{turn:Math.PI,level:2.25}),someone(out(kr,0,0),1.4,13,'photo',{turn:Math.PI}),
+  someone(sunFront,0,2.7,'offer',{turn:Math.PI}),someone(sunFront,5,2.8,'offer',{turn:Math.PI}),
+  ...[-4.6,-1,4.7].map((u,i)=>someone(bellWest,u+1.2,1.35,i%2?'call':'talk')),someone(offset(hiti,4.92,0,tau/4),-1.6,2.6,'sort',{turn:Math.PI,level:.13}),someone(offset(hiti,4.92,0,tau/4),1.4,3,'talk',{turn:Math.PI,level:.13}),
+  someone(goldDoor,-1,3,'offer',{turn:Math.PI}),someone(goldDoor,1.6,4.2,'photo',{turn:Math.PI}),
+  ...seats.map((s,i)=>someone(s,i%2?.4:-.4,.06,['read','talk','tea'][i],{seat:.52,level:.06,kind:i===2?'M02':undefined})),
+  ...['C01','C02','C03','C04'].map((kind,i)=>someone(west(-14.4,-14),-1+i*.9,1.6+i%2*.8,i%2?'photo':'talk',{kind,turn:i*1.7})),
+  someone(west(-14.4,-14),4,-3.4,'call',{turn:0}),someone(west(-14.4,-14),9,-3.3,'call')]

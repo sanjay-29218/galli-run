@@ -4,9 +4,9 @@ import {network,field} from './navigation.js'
 import {within} from './survey.js'
 
 // Time stamps from a worker are relative to its own creation.
-export function prepareMap(bytes){
+export function prepareMap(bytes,ready){
   const times={},mark=name=>times[name]=performance.timeOrigin+performance.now()
-  const valley=unpack(bytes),{head,c,start,kind}=valley
+  const valley=unpack(bytes,ready),{head,c,start,kind}=valley
   const {nodes,roads}=streetData(head,c)
   mark('valley')
   const tables=tileTables({nodes,roads,start,count:kind.length,xy:c.ring,bounds:head.bounds})

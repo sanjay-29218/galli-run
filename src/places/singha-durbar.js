@@ -1,15 +1,17 @@
+import {withStatues} from '../statues.js'
+import {civic,limewash,rich,visitor} from './civic.js'
 // Along the western processional axis, from the Prithvi Marg entrance east.
 const angle=.229, c=Math.cos(angle), s=Math.sin(angle)
 const point=(x,z)=>[1261+x*c-z*s,839.5+x*s+z*c]
 const rect=(x,z,w,d)=>[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]].map(p=>point(...p))
 const sides=[-1,1], white=0xf4f1e9, lime=0xefeae1, stone=0xd5cfc4, slate=0x535558,
-  glass=0x505d60, bronze=0x61574b, gold=0xe8b040, red=0x944a46
+  glass=0x505d60,shutter=0x2f5a4c, bronze=0x61574b, gold=0xe8b040, red=0x944a46
 const material=col=>col===glass?64:col===gold||col===bronze||col===slate?56:col===stone?52:col===lime?51:50
 const scale=id=>id===56?1:id===45?2.5:id>=47&&id<=51?3:2
 const court=[[39.5,176.5,13,101],[25.5,132.35,15,12.7],[26,220,14,14],[30,177,6,10.4]]
-const wings=[],solids=[rect(233,0,18,124),rect(132,0,106,12.08),...court.map(a=>rect(...a))]
+const wings=[],solids=[rect(-9.5,0,4.6,4.6),rect(233,0,18,124),rect(132,0,106,12.08),...court.map(a=>rect(...a))]
 for(const sign of sides){
-  solids.push(rect(20,177+sign*4,.67,.67))
+  solids.push(rect(20,177+sign*4,.67,.67),rect(222.45,sign*48,3.3,18))
   for(const a of [[265,sign*54,46,16],[288,sign*23,14,46],[13,sign*6.25,8,2.5],[13,sign*12.75,8,2.5],[27,sign*13,4,4],[7,sign*30,1,32]])
     solids.push(rect(...a))
   // Curved colonnade OSM 111965840, with three passages left clear.
@@ -32,20 +34,35 @@ for(const k of sides){
   for(let i=0;i<9;i++){
     trees.push([...point(64+i*15,20*k),'ashoka',.81+.06*Math.sin(i),.19])
     trees.push([...point(63+i*15.4,36*k),'camphor',.91+.1*Math.cos(i),.19])
+    if(i<8)for(let j=0;j<10;j++)trees.push([...point(64+j+15*i,k*31),'hedge',.95,.19,angle])
     for(let j=0;j<3;j++)trees.push([...point(62+i*15+j*1.5,27*k),'shrub',.9+.12*j,.19])
   }
 }
 export const singhaDurbar={
-  trees,
+  trees,focus:point(224,0),arrival:1,
+  visitors:sides.flatMap(k=>[visitor(point(7.7,k*5.66),angle-1.57,'listen','M07',true),
+    visitor(point(213.7,k*6.6),angle-1.57,'listen','M03',true)]),
   name:'Singha Durbar',ne:'सिंहदरबार',at:[1330,1020],radius:365,far:700,
   ids:[111965840,111965827,500033146],solids,
   stops:[[...point(1,0),'West gate'],[...point(189,0),'Singha Durbar']],
+  noTrees(x,z){
+    const u=(x-1261)*c+(z-839.5)*s,v=(z-839.5)*c-(x-1261)*s
+    return u>-45&&u<30&&Math.abs(v)<30
+  },
+  noPoles(x,z){
+    const u=(x-1261)*c+(z-839.5)*s,v=Math.abs((z-839.5)*c-(x-1261)*s)
+    return u>-14&&u<215&&v<26||u>200&&u<222&&v<70
+  },
   floor(x,z){
     const u=(x-1261)*c+(z-839.5)*s,v=Math.abs((z-839.5)*c-(x-1261)*s)
     if(u>=57&&u<=191&&((v>=14.5&&v<=41.5)||(v>=4.72&&v<=10.8)))return .19
     return null
   },
-  draw(b,detail){
+  draw:withStatues(paint,58000)
+}
+function* paint(b,detail,zone){
+    limewash(b,white,lime)
+
     function box(x,z,w,d,y,h,col,id=material(col),k=1){
       const base=rect(x,z,w,d),top=k===1?base:rect(x,z,w*k,d*k),m=scale(id)
       for(let i=0;i<4;i++){
@@ -71,6 +88,11 @@ export const singhaDurbar={
         b.wall(point(x,a+k*.21),point(front,a+k*.21),y,y+h,lime,51,.16,h/3)
       }
       const door=y<1&&Math.abs(z)<=12
+      // Dark green louvred leaves folded back over the outer panes.
+      if(!door&&x>100)for(const k of sides){
+        face(x-.09,z+k*r*.7,r*.6,y,h,shutter,41,h*2.4,1)
+        face(x-.12,z+k*r*.4,.07,y,h,shutter)
+      }
       if(!door)box(x-.25,z,.73,2*r+.63,y-.16,.16,white,52)
       else{
         for(const k of sides)box(x-.22,z+k*(r+.105),.57,.21,0,y,white,52)
@@ -132,6 +154,7 @@ export const singhaDurbar={
         face(x,z+u,.24,y+.23,.35,lime)
       }
     }
+    if(!zone||zone==='palace'){
     // Palace courtyard and three-storey west range.
     for(const [x,z,w,d] of [[233,0,18,124],...sides.flatMap(k=>[[265,k*54,46,16],[288,k*23,14,46]])]){
       box(x,z,w,d,0,17.6,lime,50)
@@ -148,6 +171,7 @@ export const singhaDurbar={
     for(const [y,h,w] of [[5.45,.46,1.3],[10.87,.28,.8],[16.82,.35,1],[17.4,.48,1.7]])
       box(224,0,w,124,y,h,white)
     for(let i=-15;i<=15;i++){
+      if(detail&&i%4===0)yield
       const z=i*4
       if(Math.abs(i)>=10&&Math.abs(i)<=14)continue
       for(let j=0;j<3;j++)windowBay(223.93,z,.7+5.45*j,1.06,3.28,.85)
@@ -156,9 +180,11 @@ export const singhaDurbar={
         for(const y of [5,10.55,16.35])box(223.7,z+1.8,.68,.75,y,.34,white)
       }
     }
+    yield
     for(const k of sides){
       const z=k*48
       box(222.6,z,3,18,0,18,lime,50)
+      yield
       for(let i=-1;i<=1;i++){
         for(let j=0;j<3;j++)windowBay(221.04,z+i*5,.7+5.45*j,1.25,3.25,1.03)
         if(detail)for(const t of sides)column(220.95,z+i*5+t*1.92,0,17.6,.34)
@@ -166,6 +192,7 @@ export const singhaDurbar={
       gable(220.95,z,18,17.9,2.7)
       railing(223.6,k*30,22,18.13)
     }
+    yield
     for(const y of [5.34,13.6]){
       box(219.5,0,9.4,33,y,.66,white)
       if(detail){
@@ -176,7 +203,9 @@ export const singhaDurbar={
       box(219.5,0,9.74,33.5,y+.4,.19,stone)
       railing(215.05,0,33,y+.66)
     }
+    yield
     for(let i=-3;i<=3;i++)arch(215.2,i*4.4,1.48,3.08,1.55,1.6,5.34)
+    yield
     for(let i=-3.5;i<=3.5;i++){
       const z=i*4.4
       box(216,z,1.6,1.44,0,5.34,lime,50)
@@ -194,12 +223,14 @@ export const singhaDurbar={
     }
     gable(214.68,0,17,14.17,2.9)
     if(detail){
+      yield
       for(const z of [-5,0,5]){
         box(225.4,z,2.6,3.1,18.15,1.26,lime)
         face(224.04,z,2.5,18.25,.94,glass)
         face(224,z,.11,18.22,1,white)
         gable(224,z,3.2,19.38,.68)
       }
+      yield
       for(const k of sides){
         box(219.4,k*16.31,9.2,.2,6.9,.14,white)
         for(let i=0;i<17;i++)box(215.4+i*.5,k*16.31,.12,.14,6,.92,white)
@@ -211,6 +242,10 @@ export const singhaDurbar={
       }
     }
     flag(215,0,16.83,7)
+    yield
+    if(detail&&rich)yield* civic.colonnade(b,point,angle)
+    }
+    if(!zone||zone==='gate'){
     // West gate. The two leaves stand open inside the vaulted passage.
     for(const [p,q,l] of wings){
       const a=Math.atan2(q[1]-p[1],q[0]-p[0])
@@ -232,6 +267,7 @@ export const singhaDurbar={
     gable(8.87,0,11,11.79,2)
     for(const k of sides){
       const z=9.5*k
+      yield
       arch(9,z,2,4,1.9,8,7.6)
       for(const a of [6.25*k,12.75*k]){
         box(13,a,8,2.5,0,7.6,lime,50)
@@ -263,9 +299,18 @@ export const singhaDurbar={
       }
       box(13,z,8.87,9.69,12.28,.52,white)
       railing(8.77,z,9.61,12.8)
-      box(13,z,8,8.8,12.8,1.46,red,57,.84)
-      box(13,z,6.72,7.39,14.26,.79,red,57,.69)
-      drum(13,z,15.05,.36,1.41,gold,0)
+      // Round russet domes on low drums, the gate's best known outline.
+      box(13,z,7.6,8.4,12.8,.34,white)
+      const r=3.9,H=14.35
+      b.lathe(...point(13,z),[[r-.2,13.1],[r-.2,H-.25],[r+.12,H-.2],[r+.12,H],[r,H],[r*.985,H+.8],[r*.9,H+1.75],[r*.73,H+2.6],[r*.48,H+3.2],[r*.2,H+3.5],[.3,H+3.56]],white,51,detail?32:10)
+      b.lathe(...point(13,z),[[r+.05,H+.02],[r*.985+.05,H+.82],[r*.9+.05,H+1.77],[r*.73+.05,H+2.62],[r*.48+.05,H+3.23],[r*.2,H+3.54],[.3,H+3.6]],0xa4584a,57,detail?32:10)
+      if(detail)for(let i=0;i<16;i++){
+        const at=q=>point(13+q*Math.cos(i*Math.PI/8),z+q*Math.sin(i*Math.PI/8))
+        for(const [q,h,u,l] of [[1.02,.1,.92,1.78],[.92,1.78,.5,3.22]])b.beam(at(r*q),at(r*u),H+h+.08,H+l+.08,.1,0x7d4036,56)
+        b.box(...at(r-.12),.2,.55,13.3,.75,0x3f5a55,angle+i*Math.PI/8,64,64)
+      }
+      drum(13,z,H+3.56,.36,.3,gold,.5,12)
+      drum(13,z,H+3.86,.42,1.1,gold,0,12)
       gable(8.6,z,5.2,6.39,.99)
       if(detail){
         for(let i=0;i<19;i++){
@@ -288,13 +333,18 @@ export const singhaDurbar={
         if(i<46)for(let j=0;j<5;j++)face(7,k*(i+j*.2),.065,1.56,1.38,bronze)
       }
     }
+    if(detail&&rich)civic.guardhouse(b,point,angle)
+    if(rich)civic.shah(b,point,angle,detail)
+    }
+    if(!zone||zone==='garden'){
     for(const [x,z,w,d,id] of [[33,0,24,9.82,47],[51,0,12,29,60],[68,0,22,10.4,54],[188,0,6,10.4,54],[195,0,8,54,60],[202.5,0,7,54,47],[215,0,18,122,54]])
       b.flat(rect(x,z,w,d),.105,white,id,undefined,scale(id))
     // Formal lawns, canal, sculpture and lamps.
+    yield
     for(const k of sides){
       for(const [z,d] of [[28,27],[7.76,6.08]]){
         const lawn=rect(124,z*k,134,d)
-        b.flat(lawn,.19,white,45,undefined,2.5)
+        b.flat(lawn,.19,0x9fdc8c,45,undefined,2.5)
         for(let i=0;i<4;i++)b.wall(lawn[i],lawn[(i+1)%4],0,.19,stone,54)
       }
       b.flat(rect(124,12.65*k,134,3.72),.105,white,60,undefined,2)
@@ -305,12 +355,27 @@ export const singhaDurbar={
         drum(x,z,0,.34,.6,slate,.18)
         drum(x,z,.6,.11,3.4,bronze,.07)
         drum(x,z,4,.13,.26,bronze,.36)
-        drum(x,z,4.26,.31,.48,0xfff3ce,.37)
+        b.drum(...point(x,z),4.26,.31,.48,0xfff3ce,89,.37,8)
         drum(x,z,4.74,.43,.37,bronze,.03)
       }
     }
-    b.flat(rect(132,0,106,8.54),.41,white,44)
-    for(const x of [79,185])box(x,0,.47,9,0,.68,white,52)
+    b.flat(rect(132,0,106,8.54),.41,0x7fc4ee,44)
+    if(detail&&rich)for(const k of sides){
+      box(132,4.235*k,106,.05,.34,.34,0x3f86c6,42)
+      for(let i=0;i<53;i++)box(80+2*i,4.48*k,1.968,.64,.685,.045,i%3?lime:stone,54)
+      for(let j=0;j<8;j++){
+        const x=68.5+j*15
+        box(x,k*29,10,1.63,.2,.036,stone,60)
+        for(const u of [-1,1]){
+          box(x+u*.81,k*29,.16,.51,.23,.43,slate,56)
+          box(x+u*.81,k*29.2,.11,.13,.57,.66,slate,56)
+        }
+        for(let i=0;i<4;i++)box(x,k*(28.75+i*.13),2.1,.118,.66,.07,0x976346,30)
+        for(let i=0;i<3;i++)box(x,k*29.19,2.1,.083,.83+i*.14,.11,0xa97554,30)
+      }
+    }
+    box(79,0,.47,9,0,.68,white,52)
+    yield* civic.cascade(b,point,angle,184.72,detail&&rich)
     function basin(x,r,y){
       const n=detail?24:10
       const edge=i=>point(x+r*Math.cos(i*2*Math.PI/n),r*Math.sin(i*2*Math.PI/n))
@@ -319,6 +384,7 @@ export const singhaDurbar={
       }
     }
     for(const x of [85,108,132,156,180]){
+      yield
       drum(x,0,.41,1.5,.26,stone,1.32,16)
       drum(x,0,.67,.61,1.35,lime,.31)
       drum(x,0,2.02,.41,.58,stone,1.65,16)
@@ -353,6 +419,8 @@ export const singhaDurbar={
         }
       }
     }
+    }
+    if(!zone||zone==='court'){
     // Supreme Court, terracotta wings and covered central drop-off.
     for(const [x,z,w,d] of court){
       box(x,z,w,d,0,12,0xd69673,50)
@@ -376,5 +444,12 @@ export const singhaDurbar={
     }
     for(const k of sides)box(20,177+k*4,.67,.67,0,3.65,0xbe7050)
 
-  }
+    }
 }
+singhaDurbar.sections=[
+  ['palace',252,0,90,33000],['gate',42,0,88,17500],
+  ['garden',124,0,110,22000],['court',34,177,58,2500]
+].map(([zone,x,z,radius,count])=>({
+  name:singhaDurbar.name,at:point(x,z),radius,far:785,
+  draw:withStatues((b,d)=>paint(b,d,zone),count)
+}))

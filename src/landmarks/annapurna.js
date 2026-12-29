@@ -17,7 +17,7 @@ export function annapurna(batch,b,detail){
 
   // Texture 32 is embossed gilt copper; the tints stand for polish and tarnish.
   const GILT=0xfff0b8, BRIGHT=0xfffbe0, AGED=0xdcb56c, DULL=0xa8834a, SHADE=0x6e5430
-  const STUD=0xf6d27a, SILVER=0xaab0b8, TARNISH=0x666c74, RED=0xb52a20, DEEPRED=0x5e1a14
+  const STUD=0xf6d27a, SILVER=0xaab0b8, TARNISH=0x666c74, RED=0x8a261f, DEEPRED=0x5e1a14
   const DARK=0x1d120e, BRONZE=0x6b4526, MARIGOLD=0xf7940f, YELLOW=0xffc414
 
   const box=(u,v,w,d,y,h,c,id=40,top=id,s=1)=>batch.box(...P(u,v),w*k,d*k,y,h,c,angle,id,top,s)
@@ -119,7 +119,7 @@ export function annapurna(batch,b,detail){
       bird(su*(E+.16),sv*(E+.16),h+.76,su,sv,GILT,32,1)
       // Guardian mask and a long leaf drop under the corner.
       bead(su*(E-.2),sv*(E-.2),h+.32,.09,BRIGHT,32,.11)
-      post(su*E,sv*E,h-.31,.2,.008,BRONZE,40,4)
+      post(su*E,sv*E,h-.31,.36,.008,BRONZE,40,4)
       lathe(su*E,sv*E,[[h-.55,.012],[h-.44,.085],[h-.3,.015]],GILT,32,6)
     }
   }
@@ -156,6 +156,16 @@ export function annapurna(batch,b,detail){
     for(let i=0;i<letters;i++){
       const u=((i+.5)/letters*2-1)*E*.97, y=h+lift(u)-.045, w=.012+.01*((i*5)%3)
       F.wall(u-w,u+w,E+.02,y+.005,y+.045+.012*(i%2),DULL,32)
+    }
+    // Small tapered backing tabs. The close-up pack adds the curled
+    // repoussé faces, chains and turned bells over the lower cornice.
+    if(level===0){
+      for(let i=0;i<40;i++){
+        const u=((i+.5)/20-1)*E,y=h+lift(u)-.163
+        const tip=F.at(u,E+.016,y-.143)
+        for(const s of [-1,1])tri([F.at(u,E+.029,y),F.at(u+s*.051,E+.01,y),tip],s<0?DULL:AGED,56)
+      }
+      return
     }
     const leaves=Math.round(E*2/(plain?.4:.245))
     const width=2*E/leaves
@@ -223,12 +233,13 @@ export function annapurna(batch,b,detail){
       // A 45 degree bar clipped to the panel.
       const from=Math.max(0,l-c), to=Math.min(t-y,h-c)
       if(to-from<.04)continue
-      F.line(c+from,dir>0?y+from:t-from,c+to,dir>0?y+to:t-to,r+dir*.004,.026,RED)
+      F.line(c+from,dir>0?y+from:t-from,c+to,dir>0?y+to:t-to,r+dir*.006,.019,dir===1?0xa43320:0x68211d,50)
     }
   }
   function lamp(F,u,r,y,s=1){
-    F.tube(u,r,y,.11*s,.022*s,GILT,32,4,.062*s)
-    F.stud(u,r,y+.165*s,.02*s,0xffd45a,40,.055*s)
+    F.tube(u,r,y,.079*s,.022*s,AGED,56,9,.066*s)
+    F.tube(u,r,y+.079*s,.015*s,.066*s,GILT,56,9,.067*s)
+    F.stud(u,r,y+.14*s,.016*s,0xffdb86,89,.047*s)
   }
   function redFrame(F,l,h,r,y,t){
     for(const at of [y,t])F.bar(l,r,at,h,r,at,.055,RED)
@@ -245,7 +256,7 @@ export function annapurna(batch,b,detail){
       F.bar(l,CORE+.03,.43,h,CORE+.03,.43,.07,AGED,32)
       F.bar(l,CORE+.03,2.68,h,CORE+.03,2.68,.085,GILT,32)
       if(!detail||i===2)continue
-      lattice(F,l+.05,h-.05,CORE+.05,1.55,2.55,front?.2:.4)
+      lattice(F,l+.05,h-.05,CORE+.05,1.55,2.55,front?.166:.208)
       redFrame(F,l,h,CORE+.085,1.52,2.6)
       // Shelf of small gilt vessels and lamps.
       F.box((l+h)/2,CORE+.13,h-l,.22,1.27,.05,AGED,32)
@@ -271,8 +282,8 @@ export function annapurna(batch,b,detail){
   if(detail){
     const ringed=[[.34,.13],[.5,.13],[.55,.085],[.68,.12],[.82,.07],[1.38,.07],[1.48,.115],[1.6,.075],[2.02,.065],[2.12,.11],[2.24,.07],[2.4,.14],[2.5,.15]]
     for(const s of [-1,1]){
-      F.lathe(s*.57,CORE+.14,ringed,n=>n%3?GILT:AGED,32,7)
-      F.lathe(s*.79,CORE+.09,ringed,n=>n%3?AGED:DULL,32,5)
+      F.lathe(s*.57,CORE+.14,ringed,n=>n%3?GILT:AGED,56,14)
+      F.lathe(s*.79,CORE+.09,ringed,n=>n%3?AGED:DULL,56,12)
       // Gilt kalash on the wings of the sill.
       F.lathe(s*1.02,CORE+.19,[[1.34,.09],[1.42,.05],[1.56,.125],[1.66,.06],[1.72,.09],[1.8,.02]],BRIGHT,32,8)
       // Silver jambs.
@@ -307,7 +318,7 @@ export function annapurna(batch,b,detail){
     }
     F.bar(.48*-1,back+.57,.99,.48,back+.57,.99,.045,BRIGHT,32)
     // The silver purna kalash of Annapurna.
-    F.lathe(0,back+.3,[[1.02,.13],[1.06,.095],[1.11,.19],[1.2,.26],[1.32,.24],[1.42,.13],[1.47,.1],[1.52,.15],[1.56,.11],[1.63,.075],[1.72,.015]],n=>n%3?0xbfc5cd:0x808790,42,10)
+    F.lathe(0,back+.3,[[1.02,.13],[1.06,.095],[1.11,.19],[1.2,.26],[1.32,.24],[1.42,.13],[1.47,.1],[1.52,.15],[1.56,.11],[1.63,.075],[1.72,.015]],n=>n%3?0xbfc5cd:0x808790,56,24)
     for(let i=0;i<16;i++){
       const a=i*Math.PI/8
       F.bead(.25*Math.sin(a),back+.3+.25*Math.cos(a),1.36-.17*Math.cos(a)*Math.cos(a),.056,i%5?MARIGOLD:RED,42)
@@ -378,7 +389,7 @@ export function annapurna(batch,b,detail){
   for(const F of [faces[0],faces[1],faces[3]])for(const s of [-1,1]){
     for(let i=1;i<wing.length;i++){
       const [a,y]=under[i-1],[c,t]=under[i],[,Y]=wing[i-1],[,T]=wing[i]
-      quad([F.at(s*(POST+a),POST,y),F.at(s*(POST+c),POST,t),F.at(s*(POST+c),POST,T),F.at(s*(POST+a),POST,Y)],GILT,32,.4,1,i*.4,0)
+      quad([F.at(s*(POST+a),POST,y),F.at(s*(POST+c),POST,t),F.at(s*(POST+c),POST,T),F.at(s*(POST+a),POST,Y)],0x806038,56,.4,1,i*.4,0)
       if(detail){
         F.line(s*(POST+a),y+.04,s*(POST+c),t+.04,POST+.025,.045,BRIGHT,32)
         F.stud(s*(POST+a+.05),POST+.03,(y+Y)/2,.045,STUD)
@@ -393,8 +404,8 @@ export function annapurna(batch,b,detail){
     redFrame(F,-.98,.98,POST,3.0,3.14)
     // Bells on short chains.
     for(const u of i?[-1.1,-.37,.37,1.1]:[-1.34,1.34]){
-      F.line(u,2.55,u,3.1,POST+.12,.016,0x2a241e)
-      F.lathe(u,POST+.12,[[2.29,.13],[2.33,.1],[2.49,.07],[2.56,.012]],n=>n%2?0x8b6a3a:0xb59250,42,6)
+      F.line(u,2.55,u,3.1,POST+.12,.009,0x312315)
+      F.lathe(u,POST+.12,[[2.3,.086],[2.35,.064],[2.46,.05],[2.53,.012]],n=>n%2?0x805427:0xac7944,56,8)
       F.stud(u,POST+.12,2.25,.028,DARK,40,.05)
     }
   }
@@ -478,7 +489,7 @@ export function annapurna(batch,b,detail){
     const swag=(l,h,r,y,drop,n,size)=>{
       for(let i=0;i<=n;i++){
         const t=i/n
-        F.bead(l+(h-l)*t,r,y-drop*4*t*(1-t),size,i%7===3?RED:i%2?MARIGOLD:YELLOW,42)
+        batch.blob(...P(l+(h-l)*t,r),y-drop*4*t*(1-t),size,size*.91,size,i%7===3?RED:i%2?MARIGOLD:YELLOW,50,5)
       }
     }
     swag(-.66,0,CORE+.3,2.52,.2,10,.048);swag(0,.66,CORE+.3,2.52,.2,10,.048)

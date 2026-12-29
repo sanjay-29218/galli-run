@@ -4,7 +4,6 @@ import {Bone,Box3,Skeleton,Vector3,PerspectiveCamera} from 'three'
 import {cachePalette} from '../src/shadow-crowd.js'
 import {Batch} from '../src/batch.js'
 import {streetVisibility,tiledMesh} from '../src/street-visibility.js'
-import {frameBudget} from '../src/frame-budget.js'
 
 const box=(...corners)=>new Box3(new Vector3(...corners),new Vector3(...corners.slice(3)))
 const batch=new Batch()
@@ -62,17 +61,4 @@ for(const x of [0,1,1,-3,0]){
   assert.equal(rig.boneTexture.version,old+Number(changed))
   assert.deepEqual(rig.boneMatrices,reference.boneMatrices)
 }
-const budget=frameBudget()
-for(const hz of [60,120]){
-  budget.reset()
-  const normal=Array(60).fill(1000/hz),slow=Array(60).fill(2000/hz)
-  assert.equal(budget.sample(normal,1),null)
-  assert.equal(budget.sample([...normal,100],1),null)
-  for(let level=1;level<=3;level++){
-    assert.equal(budget.sample(slow,1),null)
-    assert.deepEqual(budget.sample(slow,1),{level,ratio:level===3 ? .91 : 1})
-  }
-  for(let n=1;n<15;n++)assert.equal(budget.sample(normal,1),null)
-  assert.deepEqual(budget.sample(normal,1),{level:2,ratio:1})
-}
-console.log('OK: indexed attributes, wall edges, camera switch, reversible LOD masks, bone uploads, 60/120 Hz hysteresis')
+console.log('OK: indexed attributes, wall edges, camera switch, reversible LOD masks, bone uploads')

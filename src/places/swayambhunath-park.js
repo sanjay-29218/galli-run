@@ -1,3 +1,4 @@
+import {courtLife} from './court-life.js'
 import {figure} from './swayambhunath-figures.js'
 import {statue,withStatues} from '../statues.js'
 
@@ -143,3 +144,11 @@ export const buddhaPark={
     ...[-1127.1,-1124.6,-1121.6,-1110.5,-1104.7].map((z,i)=>[-2459.2-.13*(z+1115),z,'shrub',.78+i*.09,0])],
   draw:withStatues(draw,44000)
 }
+// Daily life in the court. See court-life.js for the fields.
+courtLife(buddhaPark,[-2446.685,-1114.645,Math.PI/2+.119],[
+  ['lamps',-0.12,5.11,0,2.6],['lamps',-9.65,5.15,0,2.4],['lamps',9.55,5.15,0,2.4],['bowl',-2.4,6.4,0],['bowl',2.4,6.4,0],['rope',-4.9,8,0,3],['rope',4.9,8,0,3],
+  ['stall',-14.56,15.22,-1.571,'beads',0,'umbrella'],['stall',-13.2,17.3,-1.571,'puja',2,'sheet'],['stall',14.19,13.08,1.571,'tea',3,'umbrella'],['stall',13.2,17,1.571,'cloth',1,'sheet'],
+  ['corn',6.96,20.94,3.142],['litter',6,17.6,0,5,4,46],['mast',-15.2,9.4,0],['mast',15.12,8.70,0],['bench',-13.72,20.41,-1.571],['plant',-6.9,5.4,0,2,1.4],['plant',6.9,5.4,0,2,1.4]
+],[
+  [0,7.6,3.142,'offer'],[-9.8,7.2,3.142,'offer'],[-11.9,13.4,1.571,'offer'],[11.9,16.8,-1.571,'offer'],[5.5,18.9,0,'offer'],[1.2,14,3.142,'photo'],[-3.4,12.5,3.142,'photo']
+],{y:.075})

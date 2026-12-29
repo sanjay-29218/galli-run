@@ -13,3 +13,24 @@ Way 910121098 includes an adjoining palace wing. Place the tower on its west end
 - 17 [Commons](https://commons.wikimedia.org/wiki/File:Basantapur_Tower_(17829966162).jpg)
 - 21 [Commons](https://commons.wikimedia.org/wiki/File:Basantapur_Tower_Kathmandu_Durbar_Square_Nepal.jpg)
 - 22 [Commons](https://commons.wikimedia.org/wiki/File:Basantapur_Tower,_Kathmandu.jpg)
+
+## Eye-level comparison
+
+Missing or understated in the first pass, including adjacent street activity. Study targets, not a completion checklist.
+
+1. Pale sill borders
+2. Narrow posts
+3. Lattice recesses
+4. Fine balconies
+5. Gilt nails
+6. Grey footing
+7. New brick patches
+8. Darker returns
+9. Metal grilles
+10. Lower crossbars
+11. Recessed windows
+12. Eroded brick feet
+13. Weather streaks
+14. Plaza stalls
+15. Visitor signs
+16. Bins

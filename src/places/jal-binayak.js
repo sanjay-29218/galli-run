@@ -1,3 +1,4 @@
+import {courtLife} from './court-life.js'
 // Shrine 1559324575 and river arcade 342753225. Keep 136446706 open
 // through the arrival court, and 1559324586 clear along the Bagmati.
 import {court,signs,torana,wood,brick,gold,stone} from './bhaktapur-craft.js'
@@ -97,3 +98,9 @@ function* draw(b,near){
 }
 export const jalBinayak={name:'Jal Binayak Temple',ne:'जलविनायक मन्दिर',at:p(0,0),radius:27,ids:[1559324575,342753225],
   stops:[[...p(-.27,22.76),'Temple steps']],trees:[[...p(14.5,7.5),'pipal',.88,.086],[...p(-12.22,1),'camphor',.9,.086]],solids,floor,draw:withStatues(draw,22000)}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(jalBinayak,[-1569.15,5282.74,2.026],[
+  ['row',-4.4,5.9,0,9,2],['row',4.4,5.9,0,9,2],['stall',7.4,10.4,3.142,'flower',0,'umbrella'],['stall',10.4,9.9,3.142,'puja',2,'sheet'],['shoes',-9.2,8.4,-1.571],['litter',0,8.6,0,6,3,34],['bench',12.6,-2,1.571],['line',-12.6,-6,1.571,4.6],['sadhu',-10.6,5,-1.571],['plant',9,5.9,0,3,1.2],['wood',-11.97,-10.31,0],['rope',0,11.8,0,3]
+],[
+  [7.2,9.1,0,'offer'],[.6,8,3.142,'offer'],[-1,8.4,3.142,'listen'],[-9,5.2,1.571,'offer']
+])

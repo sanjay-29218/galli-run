@@ -50,7 +50,9 @@ export function junctions(index,graph,nodes,data){
   const group=(h,dx,dz)=>Math.abs(h.dx*dx+h.dz*dz)>.707?0:1
   function update(time,player,events){
     for(const h of nearby){
-      const t=h.t=(time+h.offset)%22
+      // The officer and crossing checks share an eleven-unit phase.
+      // During rush hour each phase lasts 22 seconds.
+      const t=h.t=(time/(h.rush?2:1)+h.offset)%22
       h.go=t%11<8.4?Math.floor(t/11):-1
       if(!player||!previous||time-last<3)continue
       const x=h.x-player.x,z=h.z-player.z,fx=player.fx,fz=player.fz
@@ -118,7 +120,7 @@ export function junctions(index,graph,nodes,data){
       const u=h.x-x,v=h.z-z,d=Math.abs(u*dx+v*dz)
       if(d>h.r+10||Math.abs(u*dz-v*dx)>h.r+3)continue
       const t=(h.t+11*group(h,dx,dz))%22
-      return Math.abs(d-h.r)<1.25&&t>9&&22-t>seconds+.4
+      return Math.abs(d-h.r)<1.25&&t>9&&(22-t)*(h.rush?2:1)>seconds+.4
     }
     return null
   }

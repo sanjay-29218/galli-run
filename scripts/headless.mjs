@@ -9,16 +9,38 @@ setTimeout(()=>{console.error('Gave up after '+(process.env.GALLI_LIMIT||150)+' 
 export async function openBrowser(headless=true){
  const local=homedir()+'/Library/Caches/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-mac-arm64/chrome-headless-shell'
  const executablePath=process.env.CHROME_PATH||(!existsSync(chromium.executablePath())&&existsSync(local)?local:undefined)
- return chromium.launch({executablePath,headless,args:[...(process.env.GALLI_GPU==='metal'?['--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']),'--disable-background-timer-throttling']})
+ const gpu=process.env.GALLI_GPU
+ const args=gpu==='linux'?['--use-angle=vulkan','--ignore-gpu-blocklist','--enable-gpu']:
+   gpu==='metal'?['--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']
+ return chromium.launch({executablePath,headless,args:[...args,'--disable-background-timer-throttling']})
 }
 export async function capturePage(browser,w=1440,h=900,opening=false){
  const p=await browser.newPage({viewport:{width:w,height:h},deviceScaleFactor:1})
+ // A machine without a graphics chip draws the first pictures very slowly.
+ if(process.env.GALLI_GPU==='software')p.setDefaultTimeout(240000)
  p.on('console',msg=>{if(['warning','error'].includes(msg.type()))console.log(msg.text().slice(0,1200))})
  p.on('pageerror',e=>console.error(e))
+ // Pictures and checks compare one level; the automatic one follows the load of this machine.
+ await p.addInitScript(q=>{try{localStorage.getItem('galli-settings')??localStorage.setItem('galli-settings',JSON.stringify({quality:q}))}catch{}},process.env.GALLI_QUALITY||'high')
  await p.goto(gameURL+'#qa')
  await p.waitForFunction(()=>window.__probe)
  await p.evaluate(()=>document.fonts.ready)
  if(!opening)await p.evaluate(()=>document.getElementById('loading').remove())
  return p
+}
+// No headless browser hands over the mouse, so the page gets a stand-in that keeps the same
+// rules: ask with a recent click, wait a second after Escape, movement goes to the element.
+export function standIn(){
+  let held=null,left=-1e9
+  const tell=type=>document.dispatchEvent(new Event(type))
+  Object.defineProperty(document,'pointerLockElement',{get:()=>held})
+  document.exitPointerLock=()=>{if(held){held=null;setTimeout(()=>tell('pointerlockchange'))}}
+  window.pressEscape=()=>{left=performance.now();document.exitPointerLock()}
+  Element.prototype.requestPointerLock=function(){
+    return new Promise((ok,no)=>setTimeout(()=>{
+      if(performance.now()-left<1250||!navigator.userActivation.isActive){tell('pointerlockerror');no(new DOMException('wait','NotAllowedError'));return}
+      held=this;tell('pointerlockchange');ok()
+    }))
+  }
 }
 mkdirSync('checks',{recursive:true})

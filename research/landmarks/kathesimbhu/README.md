@@ -16,3 +16,24 @@ The drum is based on way 732171321. The square base, shrine niches and eleven ea
 - 42 [Commons](https://commons.wikimedia.org/wiki/File:Kathmandu-Kathesimbu-18-2013-gje.jpg)
 - 45 [Commons](https://commons.wikimedia.org/wiki/File:Kathmandu-Kathesimbu-24-2013-gje.jpg)
 - 53 [Commons](https://commons.wikimedia.org/wiki/File:Kathmandu-Kathesimbu-40-2015-gje.jpg)
+
+## Eye-level comparison
+
+Missing or understated in the first pass, including adjacent street activity. Study targets, not a completion checklist.
+
+1. Brick repairs
+2. Cap joints
+3. Stair nosings
+4. Lighter mortar
+5. Darkened risers
+6. Orange powder
+7. Wall streaks
+8. Chalky edges
+9. Dark damp band
+10. Green staining
+11. Soot bowls
+12. Lamps
+13. Bright cloth
+14. Pigeons
+15. Grain
+16. Small hanging ornaments

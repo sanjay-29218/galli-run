@@ -3,20 +3,23 @@
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {rider} from './rider.js'
+import {boarding} from './vehicles.js'
 import {wardrobe,characterLight} from './skin.js'
 import {receiveCityShadows} from './sunlight.js'
+import {Q} from './quality.js'
 import {LENS} from './lens.js'
 
 const seats={
-  moto:{hip:[.91,-.25],hand:[.304,.918,.347],foot:[.192,.416,-.285],lean:.86,knee:.5},
-  scooter:{hip:[.86,-.22],hand:[.306,1.119,.08],foot:[.119,.402,.11],lean:.16,knee:.18},
+  moto:{hip:[.91,-.25],hand:[.304,.918,.347],grip:[.215,.932,.336,.345,.917,.288],foot:[.192,.416,-.285],lean:.86,knee:.5},
+  upright:{hip:[.895,-.30],hand:[.318,1.018,.187],grip:[.258,1.026,.214,.378,1.012,.156],foot:[.192,.395,-.06],lean:.3,knee:.42},
+  scooter:{hip:[.86,-.22],hand:[.306,1.119,.08],grip:[.225,1.128,.156,.343,1.126,.11],foot:[.119,.402,.11],lean:.16,knee:.18},
   back:{hip:[.895,-.612],hand:[.193,1.056,-.308],foot:[.231,.456,-.571],lean:.16,knee:.56},
   cab:{hip:[0,0],hand:[.219,.51,.356],foot:[.11,-.41,.4],lean:.055,knee:.09,elbow:.16}
 }
 const V=T.Vector3
 // An open-face shell with rolled rubber piping, a sun peak and two
 // riveted side plates. Its frame is fitted before the head is tilted.
-function helmet(transform,append,short){
+export function helmet(transform,append,short){
   const pos=[],idx=[],uv=[],colors=[],n=24
   const rim=0x161923
   function ring(y,x,z,opening,paint=0xffffff,lip=0){
@@ -142,10 +145,10 @@ function bakePrep(source,kind,role,lit){
   body.traverse(o=>{if(o.isSkinnedMesh)parts.push(o)})
   const meshes=parts.filter((o,i)=>parts.findIndex(q=>q.material===o.material)===i)
   for(const o of meshes)o.userData.levels=parts.filter(q=>q.material===o.material).map(q=>q.geometry)
-  if(role==='back')wardrobe(body,meshes,kind,lit,0)
+  if(role==='back'||role==='cab')wardrobe(body,meshes,kind,lit,0)
   const head=body.getObjectByName('Bip01_Head')
   body.updateMatrixWorld(true)
-  const centre=new T.Matrix4().makeTranslation(0,kind==='F08'?1.617:1.7,kind==='F08'?-.039:.021)
+  const centre=new T.Matrix4().makeTranslation(0,kind==='F08'?1.617:kind==='F14'?1.609:1.7,kind==='F08'||kind==='F14'?-.039:.021)
   centre.premultiply(head.matrixWorld.clone().invert())
   const rest=[]
   body.traverse(o=>{if(o.isBone)rest.push([o,o.quaternion.clone(),o.position.clone()])})
@@ -161,10 +164,11 @@ function bakeFrom(prep,kind,role,lit,onlyPosNorm=false){
   root.updateMatrixWorld(true)
   const maps=[],extra=[]
   const addExtra=(g,tag,tint=0xffffff)=>extra.push([g,tag,tint])
-  if(role!=='back')helmet(centre.clone().premultiply(head.matrixWorld),addExtra,kind==='F08')
+  if(role!=='back'||Q.rich&&kind==='F14')helmet(centre.clone().premultiply(head.matrixWorld),addExtra,kind==='F08'||kind==='F14')
   if(role==='back')rests(.231,.337,-.49,addExtra)
   if(role==='moto'||role==='cab')rests(.192,.30,-.202,addExtra)
   // All alternate poses share the same vertex and index layout.
+  if(role==='upright')rests(.192,.286,-.005,addExtra)
   if(role==='scooter')rests(.121,.286,.159,addExtra)
   let totalV=0,totalI=0
   for(const mesh of meshes){
@@ -229,7 +233,7 @@ function bakeFrom(prep,kind,role,lit,onlyPosNorm=false){
 function riderMaterial(maps,lit,kind){
   const mat=receiveCityShadows(new T.MeshLambertMaterial({map:maps[0],side:T.DoubleSide,vertexColors:true}),lit)
   const patch=mat.onBeforeCompile
-  mat.customProgramCacheKey=()=>'seats-'+kind
+  mat.customProgramCacheKey=()=>'seats-2-'+kind
   mat.onBeforeCompile=s=>{
     patch(s)
     const shared='varying vec3 regionAt,shirt,shell; varying float detail;\n'
@@ -237,21 +241,29 @@ function riderMaterial(maps,lit,kind){
     s.vertexShader=shared+`
       attribute vec3 region;
       attribute vec4 paint;
-      ${kind==='M08'||kind==='F08'?'attribute vec3 scooterPosition,scooterNormal;':''}
-      ${kind==='M08'?'attribute vec3 cabPosition,cabNormal;':''}
+      ${kind==='M08'||kind==='F08'?'attribute vec3 scooterPosition,scooterNormal,uprightPosition,uprightNormal;':''}
       vec3 tint(float rgb){
         vec3 val=mod(floor(rgb/vec3(65536.,256.,1.)),256.)/255.;
         return val*val;
       }
     `+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      ${kind==='M08'||kind==='F08'?'if(paint.z==1.)transformed=scooterPosition;':''}
-      ${kind==='M08'?'if(paint.z==2.)transformed=cabPosition;':''}
+      ${kind==='M08'||kind==='F08'?`
+      if(paint.z==1.)transformed=scooterPosition;
+      if(paint.z==-1.)transformed=uprightPosition;
+      if(paint.z>2.){
+        // Lift the hips onto the saddle, reach forward and follow the
+        // two pedals half a turn apart. The feet remain horizontal.
+        vec3 p=scooterPosition;
+        float phase=paint.z-10.,side=sign(p.x),lower=1.-smoothstep(.42,.83,p.y);
+        float grip=smoothstep(.02,.16,p.z)*smoothstep(.75,1.,p.y);
+        transformed=p+vec3(0.,mix(.17,.028,grip),mix(-.07,.1,grip));
+        transformed.yz+=lower*vec2(-.16+.17*side*sin(phase),-.195-.17*side*cos(phase));
+      }`:''}
       regionAt=region;shirt=tint(paint.x);shell=tint(paint.y);detail=paint.w;
     `).replace('#include <beginnormal_vertex>',`
       #include <beginnormal_vertex>
-      ${kind==='M08'||kind==='F08'?'if(paint.z==1.)objectNormal=scooterNormal;':''}
-      ${kind==='M08'?'if(paint.z==2.)objectNormal=cabNormal;':''}
+      ${kind==='M08'||kind==='F08'?'if(paint.z==1.||paint.z>2.)objectNormal=scooterNormal;if(paint.z==-1.)objectNormal=uprightNormal;':''}
     `)
     s.fragmentShader=shared+'uniform sampler2D faceMap,hairMap,trimMap;\n'+s.fragmentShader
       .replace('#include <common>','#include <common>\n'+LENS)
@@ -311,8 +323,8 @@ function finishBatch(scene,lit,limit,groups,kind,role,g,maps){
     g.attributes.paint.setXYZW(i,shirt,helmet,pose,weight)
   }}
 }
-function seatedController(groups,man,woman,passengers,small,camera){
-  const offset=new T.Matrix4(),matrix=new T.Matrix4()
+function seatedController(groups,man,woman,driver,passengers,small,camera){
+  const offset=new T.Matrix4(),matrix=new T.Matrix4(),raised=new T.Matrix4()
   let remaining
   return {
     reset(){remaining=250000;for(const m of groups)m.count=0},
@@ -322,29 +334,25 @@ function seatedController(groups,man,woman,passengers,small,camera){
       const range=c.bike?(small?30:45):25
       if(dist>=range)return 0
       const weight=T.MathUtils.smoothstep(range-dist,0,4)
-      const scooter=c.kind==='scooter'
+      const scooter=c.kind==='scooter'||c.k.family==='scooter',pedal=c.k.family==='cycle'
       const female=c.bike&&(scooter?c.id%3!==0:c.id%3===0)
-      const pilot=female?woman:man
+      const pilot=c.bike?female?woman:man:driver
       const back=c.bike&&passengers[c.load]
       if(weight===0)return 0
       const cost=pilot.cost+(back?back.cost:0)
       if(cost>remaining)return 0
       remaining-=cost
       if(c.bike){
-        pilot.put(base,c.shirt??0x557087,c.helmet??0x222838,scooter?1:0,weight)
+        if(c.k.saddle)base=raised.multiplyMatrices(base,offset.makeTranslation(0,c.k.saddle,0))
+        pilot.put(base,c.shirt??0x557087,c.helmet??0x222838,pedal?10+c.spin*.35/.95:scooter?1:c.k.pose==='upright'?-1:0,weight)
         if(back){
           const h=scooter?-.019:.059
-          back.put(matrix.multiplyMatrices(base,offset.makeTranslation(0,h,scooter?.005:-.015)),c.fabric??0xb4431c,0,0,weight)
+          back.put(matrix.multiplyMatrices(base,offset.makeTranslation(0,h,scooter?.005:-.015)),c.fabric??0xb4431c,0x36313b,0,weight)
         }
       }else{
-        // Mirror the seat, dashboard and windscreen dimensions in vehicles.mjs.
-        const k=c.kind,bus=k==='bus'||k==='private',truck=k==='tipper'
-        const box=bus||truck||k==='micro'||k==='van'||k==='tempo'
-        const belt=bus?1.53:truck?1.65:box?1.12:c.k.height*.61
-        const front=c.l-(bus||truck?.09:box?.49:k==='jeep'?1.26:1.06)
-        const y=Math.min(belt-.386,c.k.height-1.007)
-        offset.makeTranslation(-c.w*.48,y,front-.725)
-        man.put(matrix.multiplyMatrices(base,offset),c.shirt??0x687899,0,2,weight)
+        const {across,hip,seat}=c.sit??boarding[c.kind]
+        offset.makeTranslation(across,hip,seat)
+        driver.put(matrix.multiplyMatrices(base,offset),c.shirt??0x687899,0,2,weight)
       }
       return weight
     },
@@ -359,7 +367,7 @@ function seatedController(groups,man,woman,passengers,small,camera){
 
 // Four colour draws plus at most two passenger draws in the depth pass.
 // The original fleet drivers remain as cheap depth proxies inside the
-// vehicle meshes. The car driver shares topology and maps with the motorcyclist.
+// vehicle meshes. Every car is driven by a brown-skinned man in Nepali dress.
 export function seatedTraffic(scene,models,lit,small,camera,limit){
   if(!['M08','F08','M02','F14'].every(k=>models[k]))return null
   const groups=[]
@@ -371,13 +379,12 @@ export function seatedTraffic(scene,models,lit,small,camera,limit){
       g.setAttribute(name+'Position',position)
       g.setAttribute(name+'Normal',normal)
     }
-    if(role==='moto')pose('scooter')
-    if(kind==='M08')pose('cab')
+    if(role==='moto'){pose('scooter');pose('upright')}
     return finishBatch(scene,lit,limit,groups,kind,role,g,maps)
   }
-  const man=batch('M08','moto'),woman=batch('F08','moto')
+  const man=batch('M08','moto'),woman=batch('F08','moto'),driver=batch('M02','cab')
   const passengers=[null,batch('M02','back'),batch('F14','back')]
-  return seatedController(groups,man,woman,passengers,small,camera)
+  return seatedController(groups,man,woman,driver,passengers,small,camera)
 }
 
 export async function seatedTrafficAsync(scene,models,lit,small,camera,limit,pace){
@@ -394,12 +401,11 @@ export async function seatedTrafficAsync(scene,models,lit,small,camera,limit,pac
       g.setAttribute(name+'Position',position)
       g.setAttribute(name+'Normal',normal)
     }
-    if(role==='moto')await pose('scooter')
-    if(kind==='M08')await pose('cab')
+    if(role==='moto'){await pose('scooter');await pose('upright')}
     await pace()
     return finishBatch(scene,lit,limit,groups,kind,role,g,maps)
   }
-  const man=await batch('M08','moto'),woman=await batch('F08','moto')
+  const man=await batch('M08','moto'),woman=await batch('F08','moto'),driver=await batch('M02','cab')
   const passengers=[null,await batch('M02','back'),await batch('F14','back')]
-  return seatedController(groups,man,woman,passengers,small,camera)
+  return seatedController(groups,man,woman,driver,passengers,small,camera)
 }

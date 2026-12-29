@@ -14,3 +14,39 @@ In-game camera positions in metres, eye → target
 
 - West at street level `[-255.5,2.55,214.45] → [-239.4,7,219.5]`
 - Raised southern view `[-237.2,12.8,260] → [-219,7.2,229]`
+
+## Street study
+
+Reference photographs only, excluded from the game.
+
+- [view-00](https://commons.wikimedia.org/wiki/File:Basantapur_At.jpg)
+- [view-01](https://commons.wikimedia.org/wiki/File:Bhaktapur_durbar_square_20180908_104145.jpg)
+- [view-02](https://commons.wikimedia.org/wiki/File:Bhaktapur_durbar_square_20180908_103935.jpg)
+- [view-03](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_36.jpg)
+- [view-04](https://commons.wikimedia.org/wiki/File:Durbar_Square_%28Catmandu%29_1.jpg)
+- [view-05](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_11.jpg)
+- [view-06](https://commons.wikimedia.org/wiki/File:Basantapur_Kathmandu_Nepal_%288528247533%29.jpg)
+- [view-07](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_Premise_2026_34.jpg)
+- [view-08](https://commons.wikimedia.org/wiki/File:Gaddi_Baithak_%2817848608742%29.jpg)
+- [view-09](https://commons.wikimedia.org/wiki/File:Gaddi_Baithak,_Kathmandu_%282023%29_-_img_05.jpg)
+
+## Eye-level comparison
+
+Missing or understated in the first pass, including adjacent street activity. Study targets, not a completion checklist.
+
+1. Grey plinth
+2. Wash beneath sills
+3. Damp edges
+4. Less uniform render
+5. Black rain pipes
+6. Metal elbows
+7. Stone edging
+8. Guardrail uprights
+9. Crossing bars
+10. Chain stanchions
+11. Gate lamps
+12. Nearby benches
+13. Visitor boards
+14. Bins
+15. Pavement drains
+16. Warning stripes

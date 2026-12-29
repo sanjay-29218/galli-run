@@ -52,7 +52,7 @@ export function compoundSolids(block){
   for(const list of tiles.values())for(const k of list)plot(k,(poly,h)=>block(poly,{b:{2:Math.round(h*10)}}))
 }
 const finish=[0xffecdd,0xf1dac0,0xf9d6bb,0xe7e2d3,0xe5d0a3,0xd2dad3]
-export function compoundsIn(b,i,j,lod){
+export function compoundsIn(b,i,j,lod,dress){
   ensure()
   const list=tiles.get(i*8192+j)
   if(!list)return
@@ -71,9 +71,10 @@ export function compoundsIn(b,i,j,lod){
     const {at,s,h,w,a}=plot(k,run)
     const d=rows[k+4]/100,iron=s%2?0x543732:0x324246
     const paving=(l,t,z,Z,y,c,id)=>b.cut([at(l,z),at(t,z),at(t,Z),at(l,Z)].map(p=>[...p,y,p[0]/2,p[1]/2]),c,id)
-    paving(-w,w,-d,d,.012,0xe2dea9,63)
+    paving(-w,w,-d,d,.012,0xe5dfd8,46)
     paving(-1.49,1.49,d-3.5,d+.83,.022,0xe6d7c5,s%2?60:55)
     if(!lod)continue
+    dress?.(b,at,w,d,a,s)
     // A sliding gate is parked against the outside of the right-hand wall.
     const L=Math.min(w-1.94,3.09)
     const bar=(x,y,width,height,c)=>b.box(...at(x,d+(c===iron?.25:width<.1?.278:.289)),width,.052,y,height,c,a)

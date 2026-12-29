@@ -67,6 +67,12 @@ export function fightingPose(rig,female){
       rotate(back,X,-.19*alarm)
       for(const arm of arms)arm.reach(point.set(arm.sign*.24,1.32,.36).applyMatrix4(rig.matrixWorld),alarm)
     }
+    if(b.report==='point'){
+      const pointAt=smooth(t,.45,.83)*out
+      right.reach(point.set(-.21,1.39,.71).applyMatrix4(rig.matrixWorld),pointAt)
+      right.aim(aim.set(-.21,1.42,.93).applyMatrix4(rig.matrixWorld),pointAt)
+      for(const n of right.fingers)if(!n.name.includes('Finger1'))n.rotateZ(.6*pointAt)
+    }
     if(b.watch||b.anchored)return
     // Transfer the planted ankle on alternate beats. Shorten each stride
     // as balance returns. The underlying idle clip keeps the feet still.
@@ -124,6 +130,28 @@ export function fightingPose(rig,female){
   }
   function apply(f){
     save()
+    if(f.transfer||f.grab){
+      weight=1
+      const {sit=0,step=0,lean=.29,reach=1,grip=1.28,side=1,bike,tall,owner}=f
+      hip.position.set(0,(f.hip??.83)-(female?.04:0),0)
+      hip.quaternion.copy(rootHip)
+      rotate(hip,X,lean*.44);rotate(back,X,lean*.31);rotate(chest,X,lean*.25);rotate(neck,X,-lean*.6)
+      for(let i=0;i<2;i++){
+        const arm=arms[i],leg=legs[i],s=arm.sign,swing=side===s
+        const stride=s*(f.stride||0)
+        const y=mix(.105,bike?.41:tall?.79:.15,sit)+step*(swing?(bike?.64:.24):.09)+Math.max(0,stride)*.18
+        const z=mix(.12*s,bike?-.03:.44,sit)-(swing&&bike?.5*step:0)+stride*.31
+        leg.reach(point.set(s*(.17+.13*step),y,z).applyMatrix4(rig.matrixWorld),1,.28,1)
+        leg.lower.getWorldQuaternion(q).invert().multiply(root).multiply(feet[i])
+        leg.end.quaternion.copy(q)
+        const dy=mix(grip,bike?1.04:hip.position.y+.48,sit)
+        const dz=mix(owner?.27:.58,bike?.52:.37,sit)
+        arm.reach(point.set(s*(.17+.12*sit),dy,dz).applyMatrix4(rig.matrixWorld),reach,.4,-.25)
+        arm.aim(aim.set(s*.16,dy+.04,dz+.14).applyMatrix4(rig.matrixWorld),reach)
+        for(const n of arm.fingers)n.rotateZ(.44*reach)
+      }
+      return
+    }
     if(f.action==='dead'){collapse(f);return}
     const {action:a,t,contact:c,side,phase,step}=f
     weight=f.weight

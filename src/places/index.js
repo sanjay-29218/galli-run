@@ -65,6 +65,13 @@ import {bishnumatiGhat} from './bishnumati-ghat.js'
 import {labimMall} from './labim-mall.js'
 import {banseswor} from './banseswor.js'
 import {santaneshwor} from './santaneshwor.js'
+import {balkumariThimi} from './balkumari-thimi.js'
+import {tuGate} from './tu-gate.js'
+import {birHospital} from './bir-hospital.js'
+import {nepalAcademy} from './nepal-academy.js'
+import {civilMall} from './civil-mall.js'
+import {kathmanduMall} from './kathmandu-mall.js'
 export const places=[swayambhunath,boudhanath,pashupatinath,dharahara,raniPokhari,patanDurbar,narayanhiti,singhaDurbar,airport,stadium,
   gardenOfDreams,maitighar,conventionCentre,goldenTemple,kumbheshwar,charumati,ghantaghar,bhadrakali,
-  ratoMachhindranath,baghBhairab,umaMaheshwor,chilancho,balaju,kopan,nyatapolaTemple,bhairavnath,palace,stoneTemples,yaksha,dattatreya,pujariMath,pottery,pokhari,janaBahal,guhyeshwari,mahabauddha,tripureshwar,kalmochan,ukuBahal,kathesimbhu,buddhaPark,patanDhoka,jagannath,jameMasjid,kashmiriTakiya,hanumanDhoka,basantapurTower,kumariGhar,pratapMalla,centralZoo,jawalakhel,naradevi,hotelAnnapurna,ashokNorth,ashokSouth,ashokEast,ashokWest,mandalaStreet,bhagwanBahal,adinath,shobhaBhagwati,chobharBridge,jalBinayak,bishnumatiGhat,labimMall,banseswor,santaneshwor].filter(Boolean)
+  ratoMachhindranath,baghBhairab,umaMaheshwor,chilancho,balaju,kopan,nyatapolaTemple,bhairavnath,palace,stoneTemples,yaksha,dattatreya,pujariMath,pottery,pokhari,janaBahal,guhyeshwari,mahabauddha,tripureshwar,kalmochan,ukuBahal,kathesimbhu,buddhaPark,patanDhoka,jagannath,jameMasjid,kashmiriTakiya,hanumanDhoka,basantapurTower,kumariGhar,pratapMalla,centralZoo,jawalakhel,naradevi,hotelAnnapurna,ashokNorth,ashokSouth,ashokEast,ashokWest,mandalaStreet,bhagwanBahal,adinath,shobhaBhagwati,chobharBridge,jalBinayak,bishnumatiGhat,labimMall,banseswor,santaneshwor,
+  balkumariThimi,tuGate,birHospital,nepalAcademy,civilMall,kathmanduMall].filter(Boolean)

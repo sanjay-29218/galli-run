@@ -1,4 +1,5 @@
 import {heroes} from './people.js'
+import {Q,unfinished} from './quality.js'
 const $=id=>document.getElementById(id)
 const key='galli-settings'
 export function preferences(world,audio,setMute){
@@ -12,17 +13,25 @@ export function preferences(world,audio,setMute){
     const values={quality:$('quality').value,sound:!audio.muted,ease:+$('ease').value,character:world?.character??character,look:style}
     values.talkBack=$('talkBack').checked
     values.blood=$('blood').checked
+    values.turnMap=$('turnMap').checked
+    values.signs=$('placeSigns').checked
     values.mouse=$('mouseLook').checked;values.mouseSpeed=+$('mouseSpeed').value
     try{localStorage.setItem(key,JSON.stringify(values))}catch{}
   }
-  for(const id of ['quality','ease','talkBack','blood','mouseLook','mouseSpeed'])$(id).addEventListener('change',save)
+  for(const id of ['quality','ease','talkBack','blood','turnMap','placeSigns','mouseLook','mouseSpeed'])$(id).addEventListener('change',save)
+  // Automatic says which level it has settled on.
+  const level=()=>$('levelNow').textContent=[$('quality').value==='auto'&&Q.turn&&'Now '+Q.name,unfinished()&&'Reload for the closest detail'].filter(Boolean).join(' · ')
+  $('quality').addEventListener('change',level);addEventListener('galli-level',level);level()
   const buttons=[]
-  function select(id){
+  let requested
+  function select(id,persist=false){
+    requested=id
     if(world.hasHero&&!world.hasHero(id)){
-      world.ensureHero(id).then(()=>select(id))
+      world.ensureHero(id).then(()=>{if(id===requested)select(id,persist)})
       return
     }
     world.setHero(id)
+    if(persist)save()
     $('outfit').textContent=heroes.find(h=>h.id===world.character).name
     for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.hero===world.character))
   }
@@ -32,16 +41,21 @@ export function preferences(world,audio,setMute){
       btn.dataset.hero=h.id;btn.title=h.name;btn.setAttribute('aria-label',h.name)
       pic.width=pic.height=192
       btn.append(pic);$('portraits').append(btn);buttons.push(btn)
-      btn.onclick=()=>{select(h.id);save()}
+      btn.onclick=()=>select(h.id,true)
     }
     select(character??world.character)
   }else $('chooser').hidden=true
   let next=0
   function portraits(){
     if(next>=buttons.length)return
+    // The lobby photos move into Pause with their buttons. Only build a
+    // 3D fallback for a missing photo or a start without the lobby.
+    while(next<buttons.length&&buttons[next].querySelector('img')?.naturalWidth)next++
+    if(next>=buttons.length)return
     const b=buttons[next++],id=b.dataset.hero
-    const paint=()=>{
-      b.firstChild.getContext('2d').putImageData(world.portrait(id),0,0)
+    const paint=async()=>{
+      const pic=await world.portrait(id)
+      b.firstChild.getContext('2d').putImageData(pic,0,0)
       if(next<buttons.length)requestAnimationFrame(portraits)
     }
     if(world.hasHero&&!world.hasHero(id))world.ensureHero(id).then(()=>requestAnimationFrame(paint))
@@ -51,7 +65,16 @@ export function preferences(world,audio,setMute){
     $('controlsBtn').setAttribute('aria-expanded',String(open))
     $('pauseSettings').hidden=open;$('controls').hidden=!open
   }
-  $('controlsBtn').onclick=()=>controls($('controls').hidden)
+  $('controlsBtn').onclick=()=>{
+    const open=$('controls').hidden,guide=$('guide')
+    controls(open)
+    // Keep the toggle below the sticky Close button, with the first few
+    // controls visible even in a landscape phone's short pause sheet.
+    if(open&&innerHeight<510){
+      const top=guide.querySelector('#pauseFriends:not([hidden]),#jobsOpen,#pauseTools')
+      guide.scrollTop+=Math.max(0,top.getBoundingClientRect().top-guide.getBoundingClientRect().top-38)
+    }else if(!open)guide.scrollTop=0
+  }
   function pause(){
     controls(false);$('options').open=false
     $('pauseSettings').append($('chooser'),$('options'))

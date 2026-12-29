@@ -2,10 +2,11 @@
 // GALLI_OUT=build.html node scripts/play-fly.mjs outDir
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
+import {checkedBrowser} from './webgl-check.mjs'
 process.env.GALLI_GPU??='metal'
 const {openBrowser,capturePage}=await import('./headless.mjs')
 const out=process.argv[2]??'checks/fly';mkdirSync(out,{recursive:true})
-const b=await openBrowser()
+const b=checkedBrowser(await openBrowser())
 try{
   const errors=[],p=await capturePage(b,1440,900);p.on('pageerror',e=>errors.push(e.message))
   await p.waitForTimeout(1500)
@@ -36,6 +37,7 @@ try{
   await p.screenshot({path:out+'/landed.png'})
   await p.keyboard.press('Escape');await p.waitForTimeout(200);await p.click('#flyBtn');await p.waitForTimeout(200);assert.ok(await on(),'starts from the pause menu')
   await p.keyboard.press('Escape');assert.ok(!await on(),'Escape ends it')
+  b.assertClean()
   assert.deepEqual(errors,[])
   console.log('Test flight OK:',names.length,'names,',built,'built places')
 }finally{await b.close()}

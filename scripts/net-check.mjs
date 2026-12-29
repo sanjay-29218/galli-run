@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url'
 import {setTimeout as wait} from 'node:timers/promises'
 import WS from '../server/node_modules/ws/wrapper.mjs'
 import {createNet} from '../src/net/client.js'
-import {encode,decode,RIDES,validRoom} from '../src/net/wire.js'
+import {ACTIONS,legacyFrame,encode,decode,RIDES,validRoom} from '../src/net/wire.js'
 import {BIKES} from '../src/ride.js'
 import {CARS} from '../src/car.js'
 import {CRAFT} from '../src/flight.js'
@@ -103,7 +103,24 @@ async function silent(){
 }
 
 async function rules(){
-  assert.deepEqual(RIDES.slice(1),Object.keys({...BIKES,...CARS,...CRAFT}))
+  assert.deepEqual(RIDES.slice(1,18),['cycle','scooter','cargo','moto','taxi','hatch','jeep','micro','bus',
+    'private','tempo','tipper','pickup','van','police','heli','plane'])
+  assert.deepEqual(RIDES.slice(1).sort(),Object.keys({...BIKES,...CARS,...CRAFT}).sort())
+  // Rooms of before know the first fifteen actions and close the line on any other.
+  for(const a of ACTIONS){const f=decode(legacyFrame(encode({...pose,action:a,ride:'classic'})));assert.equal(f.action,ACTIONS.indexOf(a)<15?a:'idle');assert.equal(f.ride,'moto')}
+  const hd=await enter('freer22222?fleet=1'),old=await enter('freer22222')
+  await hd.next('in')
+  assert.equal(hd.you.fleet,1)
+  const bike=encode({...pose,ride:'classic'})
+  assert.equal(bike.byteLength,22)
+  hd.send(bike)
+  assert.equal((await old.next()).ride,'moto')
+  hd.send(encode({...pose,action:'dance',ride:null}))
+  assert.equal((await old.next()).action,'idle')
+  const modern=await enter('freer22222?fleet=1'),late=await enter('freer22222')
+  assert.equal((await modern.next()).action,'dance')
+  assert.equal((await late.next()).action,'idle')
+  for(const ws of [hd,old,modern,late])ws.close()
   assert.equal(validRoom('abcdefghij'),true)
   assert.equal(validRoom('abcdefghil'),false)
   const deployed='wss://galli-run-rooms.kurakani.workers.dev'

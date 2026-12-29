@@ -1,3 +1,4 @@
+import {life,layers,someone,umber,timber} from './bhaktapur-life.js'
 import {court,place,stone,ash,wood,lightWood,brick,signs,tile,pinnacle} from './bhaktapur-craft.js'
 // Talako Tole. Leave the diagonal through the drying yard for traffic.
 const s=court(11710,4000,-.02),{p,block}=s
@@ -16,7 +17,7 @@ function* draw(b,near){
   const bx=(f,u,v,w,d,y,h,c,id=40,top=id)=>b.box(...f(u,v),w,d,y,h,c,f.a,id,top)
   // Kiln with a thatched swept roof and a tall brick chimney.
   masonry(-6.7,9.5,5.65,5.63,.06,2.27,brick,37)
-  roof(-6.7,9.5,6.5,6.5,2.33,1.25,.22,0,63,0xd0b18c)
+  roof(-6.7,9.5,6.5,6.5,2.33,1.25,.22,0,58,0xa89a88)
   if(near){
     b.drum(...p(-8.7,11.35),2.5,.64,2.55,brick,37,.45,8)
     b.drum(...p(-8.7,11.35),5.05,.72,.2,ash,54,.68,10)
@@ -111,13 +112,13 @@ function* draw(b,near){
         const h1=(i*17+j*7+ri*13)%11,h2=(i*7+j*13+ri*5)%13
         const px=x+.56*i+.026*Math.sin(24*i+57*j+x),pz=z+.56*j+.023*Math.cos(i+j)
         if(h2===4){
-          b.lathe(...p(px,pz),bowl.map(([r,h])=>[r*.86,base+h*.86]),clay[(i+j+ri)%clay.length],50,7)
+          b.lathe(...p(px,pz),bowl.map(([r,h])=>[r*.86,base+h*.86]),clay[(i+j+ri)%clay.length],50,10)
         }else if(h1<2){
           const k=.86+((i+j)%4)*.05
-          b.lathe(...p(px,pz),surahi.map(([r,h])=>[r*k,base+h*k]),clay[(i*3+j+ri)%clay.length],50,7)
+          b.lathe(...p(px,pz),surahi.map(([r,h])=>[r*k,base+h*k]),clay[(i*3+j+ri)%clay.length],50,10)
         }else{
           const k=.9+Math.sin(24*i+57*j+x)*.083,r=j%3===2?1.82:1
-          b.lathe(...p(px,pz),matka.map(([r0,h0])=>[r0*k,base+h0*k*(h0>.32?r:1)]),clay[(i*5+j*2+ri)%clay.length],50,7)
+          b.lathe(...p(px,pz),matka.map(([r0,h0])=>[r0*k,base+h0*k*(h0>.32?r:1)]),clay[(i*5+j*2+ri)%clay.length],50,10)
         }
       }
       if(j%2===1)yield
@@ -125,6 +126,36 @@ function* draw(b,near){
   }
 }
 export const pottery=place('Pottery Square','तालाक्व चोक',p(0,0),25,[1162226320,1162226323],[s],[[...p(0,1),'Drying yard'],[...p(4,11),'Potters’ wheels']],draw)
+
+// Straw, ash and grain between the pots, a smoking heap being fired the old
+// way, carts of clay, wet pots carried on boards, washing over the shops.
+s.block(-11.4,9.6,3,3)
+function* yard(b){
+  const f=s.frame(0,0),l=life(b,f)
+  l.straw(-11.4,9.6,.06,1.95,1.05,2,0x8f8371);l.straw(-11.1,9.4,.6,1.1,.75,7,0xc9ab69);for(let i=0;i<9;i++)l.jar(-11.4+1.9*Math.cos(i*.7),9.6+1.9*Math.sin(i*.7),.07,.8,i,7)
+  yield
+  l.straw(-3.1,6.6,.09,1.2,.4,3);l.straw(9.6,9.7,.09,1.3,.45,5);l.straw(-9.6,-1.7,.09,1.1,.3,9)
+  l.drying(-7.4,-2.4,.095,2.7,1.9,0,2);l.drying(8.4,2.4,.095,2.4,1.8,2,6);l.drying(10.8,2.5,.095,1.4,1,1,8);yield
+  for(let i=0;i<7;i++)l.sack(-4+.43*(i%4),8.1+.42*(i>>2),.08,1,i);l.doko(-2.6,8.9,.08,1);l.bucket(1.6,12.3,.09);l.bucket(5.2,12.4,.09,0x8d3a30);l.broom(-1.6,8.3,.09)
+  // Boards of small wet bowls, a clay heap under a cloth.
+  for(let k=0;k<3;k++){l.box(1+k*2.6,11.55,1.9,.3,.09,.05,0x9c7450,30);for(let i=0;i<7;i++)l.bowl(.2+k*2.6+i*.26,11.55,.14,.6,k+i,6)}
+  l.ball(9.9,13.6,.2,.8,.5,.65,0x7d6650,55,8);l.ball(10.3,13.2,.34,.5,.2,.45,0x3e5a72,50,7);l.bicycle(9.6,15.4,.08,1,2);yield
+  l.birds(-1,-1,.1,7,2,3);l.kharpan(8.4,-1.2,.09,0xb5694a)
+  for(let i=0;i<9;i++)l.wear(-7+i*1.7,17.4-.02,1.4,.1,.4,3)
+}
+const north=court(11721.9,3992.3,.014).p,east=court(11723.9,4014.3,1.659).p
+function* shops(b){
+  let l=life(b,north);
+  for(let k=0;k<3;k++){l.box(-1.4,.3+k*.34,3.8,.34,.03,.95-k*.3,0x8d6a4c,30);for(let i=0;i<9;i++)(i+k)%3?l.jar(-3.2+i*.42,.3+k*.34,.98-k*.3,.62,i+k,7):l.bowl(-3.2+i*.42,.3+k*.34,.98-k*.3,.9,i,7)}
+  yield
+  l.washing(-3.4,.3,4.3,3.4,.3,4.4,7,5);l.rack(2.3,.6,.03,1.7,0);l.doko(1.1,.6,.03,.9);yield
+  l=life(b,east);l.ledge(-3.6,0,3.6,.03);l.box(1.8,.8,1.6,.6,.03,.75,umber,30);l.gagri(1.4,.8,.8,.8,0xb9bcbf);l.cable(-6,.1,4.9,6,.1,5,.5,10);l.planter(5,.5,.03,1,1);l.tuft(5,.5,.45,2,4)
+}
+layers(pottery,[[p(0,5),13,26,yard],[p(4,-13),16,24,shops]])
+pottery.visitors=[...[[3.51,14.95],[.72,14.95],[6.3,14.95]].map(([u,v],i)=>someone(p,u,v,'sort',{turn:Math.PI,kind:i?undefined:'M08'})),
+  someone(p,-8.8,-3.9,'sort',{turn:.6}),someone(p,-2.6,2.9,'sort',{turn:2.4}),someone(p,6.6,2.4,'sort',{turn:4.6}),someone(p,-9.4,5.4,'talk',{turn:1.6}),
+  someone(p,2.3,11,'photo',{turn:Math.PI}),someone(north,.6,1.4,'call'),someone(north,-1.6,1.5,'photo',{turn:Math.PI}),
+  ...[-4.4,-3.3].map((u,i)=>someone(east,u,.42,i?'phone':'tea',{seat:.44,level:.03})),...['C02','C04'].map((kind,i)=>someone(p,-3.4+i,.6+i*.3,'talk',{kind,turn:i*3}))]
 
 const lake=court(10988.6,3775.38,-.029)
 // The mapped water (38605233) already provides the reflective surface
@@ -229,3 +260,30 @@ function* pond(b,near){
   }
 }
 export const pokhari=place('Siddha Pokhari','सिद्ध पोखरी',lake.p(0,0),105,[341481895,341481947],[lake],[[...lake.p(9,42),'Southern bank'],[...lake.p(88,0),'East gate']],pond)
+// Life round the pond: people on the wall, puffed rice for the carp, lamps and
+// small shrines at the gate, weeds and stains on the lime-washed walls.
+function* gateLife(b){
+  const f=lake.frame(97.2,0,-Math.PI/2),l=life(b,f)
+  l.sign(0,-1.72,2.75,'SIDDHA POKHARI',{k:.04,back:0x7a2a24});l.fringe(0,-1.62,16,3.5,.3,.3,46);yield
+  for(const s of signs){l.wear(s*4.5,-2.5,5.6,.2,.9,12);l.ledge(s*6.2,-2.6,2.4,.09);l.altar(s*1.95,-1.9,.1,.8,s+3);l.planter(s*3.2,-1.9,.1,1.2,2);l.tuft(s*3.2,-1.9,.58,2.2,s+2)}
+  yield
+  l.kharpan(4,1.2,.09,0xd9c48a);l.spread(-4.6,1,.09,1.6,.9,1);l.notice(6.6,.6,.09);yield
+  l.birds(0,2.6,.1,12,2.6,3);l.bicycle(7.4,-1.2,.09,2)
+  yield
+  for(let i=0;i<22;i++){l.perch(-4.5+i*.41+.12*Math.sin(i*5),-5.2,5.46,i);if(i%8===7)yield}
+}
+function* bankLife(b){
+  const f=lake.frame(7,38.1),l=life(b,f)
+  for(let i=0;i<7;i++){l.wear(-22+i*7.4,.36,6.6,.12,.5,14);l.tuft(-20+i*7,-.1,.85,1,i)}
+  yield
+  l.spread(-6,1.5,.09,1.6,.9,2);l.kharpan(3,1.6,.09,0xe8dcb4);l.sign(9,1.2,1,'FISH FOOD',{k:.035,back:0xe8e2d2,ink:0x7a2a24,legs:.92})
+  for(const u of [-17,12]){l.box(u,3.6,1.9,.45,.42,.08,0x8d6a4c,30);for(const s of signs)l.box(u+s*.7,3.6,.12,.4,.08,.36,ash,53)}
+  yield
+  l.birds(0,4,.1,10,3.4,6);l.altar(-17,1,.1,1.1,4);l.bucket(3.9,1.3,.09)
+}
+layers(pokhari,[[lake.p(97,0),10,30,gateLife],[lake.p(7,40),24,26,bankLife]])
+const bank=lake.frame(7,38.45),gateBench=lake.frame(97.2,0,-Math.PI/2)
+pokhari.visitors=[...[-21,-19.8,-16,-15,0,7,16,17.2].map((u,i)=>someone(bank,u,0,['talk','talk','phone','talk','tea','read','talk','tea'][i],{seat:.75,level:.08})),
+  someone(f1(-17),0,0,'read',{seat:.48,level:.08}),someone(f1(12),0,0,'phone',{seat:.48,level:.08}),someone(bank,2.4,2.4,'call'),
+  ...[-6.6,-5.7,6].map((u,i)=>someone(gateBench,u,-2.15,['tea','talk','read'][i],{seat:.45,level:.09,kind:i?undefined:'M08'})),someone(gateBench,3.4,2.1,'call'),someone(gateBench,.6,4,'photo',{turn:Math.PI})]
+function f1(u){return lake.frame(7+u,41.75)}

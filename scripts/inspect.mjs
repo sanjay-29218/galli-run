@@ -6,7 +6,7 @@ const go=(p,at)=>p.evaluate(at=>{document.querySelector('#action').click();retur
 const shots={
   street:async p=>{await go(p,130);await p.keyboard.press('c')},
   roof:async p=>{await go(p,130);await p.keyboard.press('c');await p.keyboard.press('c')},
-  rain:async p=>{await go(p,300);await p.locator('[data-weather=rain]').click()},
+  rain:async p=>{await go(p,300);await p.locator('[data-weather=rain]').dispatchEvent('click')},
   night:async p=>{await go(p,300);await p.evaluate(()=>window.__probe.light(1,0))},
   map:async p=>{await go(p,130);await p.keyboard.press('m')},
   mobilemap:async p=>{await go(p,130);await p.keyboard.press('m')},

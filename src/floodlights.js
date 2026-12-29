@@ -1,4 +1,5 @@
 import {ShaderMaterial,Vector4} from 'three'
+import {cityMaterial} from './quality-shaders.js'
 import {sites} from './landmarks/index.js'
 import {places} from './places/index.js'
 
@@ -15,8 +16,8 @@ export function floodMaterial(base,p){
   const [kind,r,x=p.at[0],z=p.at[1]]=profile(p)
   if(!kind||!base.isShaderMaterial)return base
   const {vertexShader,fragmentShader,side,defines,uniforms}=base
-  return new ShaderMaterial({vertexShader,fragmentShader,side,defines,
-    uniforms:{...uniforms,monument:{value:new Vector4(x,z,r,kind)}}})
+  return cityMaterial(new ShaderMaterial({vertexShader,fragmentShader,side,defines,
+    uniforms:{...uniforms,monument:{value:new Vector4(x,z,r,kind)}}}))
 }
 
 // Local spill shares the blue channel of the street light field with the

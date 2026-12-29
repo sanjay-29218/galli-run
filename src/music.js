@@ -11,11 +11,14 @@ export function instruments(empty,add,dust){
   ]){
     const d=empty('fm'+name,2.3),wind=name==='flute'||name==='bow'
     add(d,0,2.3,t=>{
-      const p=hz*t+(wind?.56*Math.exp(-26*t)+.048*sin(5.3*t)*Math.min(1,4*t):.015*sin(2.7*t))
+      // Let the pitch settle before vibrato develops, with a slower bow attack.
+      const vibrato=(name==='bow'?.086:.048)*sin(5.15*t+.13*sin(.84*t))*Math.min(1,3*t)
+      const p=hz*t+(wind?.56*Math.exp(-26*t)+vibrato:.015*sin(2.7*t))
       let v=0
       for(let i=0;i<partials.length;i++)v+=partials[i]*sin((i+1)*p+i*i*.011*t)
-      return v*Math.exp(-decay*t)
+      return v*Math.exp(-decay*t)*(wind?.91+.09*sin(1.23*t):1)
     },attack)
+    if(wind)dust(d,0,2.3,name==='bow'?1320:2820,.73,.022,.74)
     if(wind||name==='guitar'||name==='lute')dust(d,0,.28,wind?1760:2600,.68,wind?.065:.13,wind?7:41)
   }
   for(const [name,f] of [['dum',105],['tak',224],['rim',340],['soft',77]]){
@@ -23,9 +26,7 @@ export function instruments(empty,add,dust){
     add(d,0,.49,t=>.52*Math.exp(-(f>200?20:11)*t)*(sin(f*t+.54*(1-Math.exp(-60*t)))+.24*sin(f*1.54*t)))
     dust(d,0,.12,1670,.76,name==='soft'?.035:.32,40)
   }
-  const tune=empty('fmTune',.24)
-  dust(tune,0,.22,1980,.81,.55,12)
-  add(tune,.045,.11,t=>.065*sin(610*t+2500*t*t))
+
 }
 
 const phrases=[

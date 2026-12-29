@@ -1,3 +1,5 @@
+import {body as waterBody} from '../water-body.js'
+import {limewash,rich,visitor} from './civic.js'
 import {statue as carve,withStatues} from '../statues.js'
 // Local frames follow the individual OSM shore segments and building axes.
 const pi=Math.PI, white=0xdad5ca, trim=0xc2bbae, dark=0x292b31, gold=0xe8b040, brick=0xf2ddcf
@@ -8,15 +10,16 @@ function frame(x,z,a){
 const rect=({p},w,d,u=0,v=0)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>p(u+i*w/2,v+j*d/2))
 const bridge=frame(543.275,-202.05,.01973), shrine=frame(624.11,-199.8,.0278)
 const corners=[[543.55,-264.75],[709.41,-260.54],[701.71,-135.68],[540.16,-140.15]]
+// Keep the south railing on the water side of lanes 2987–2992.
 const banks=corners.map(([x,z],i)=>{
   const [X,Z]=corners[(i+1)%4],l=Math.hypot(X-x,Z-z)
-  return {...frame(x,z,Math.atan2(Z-z,X-x)),l,gate:i===3?62:i===2?l*.61:l/2,strip:[7,9,4,6][i]}
+  return {...frame(x,z,Math.atan2(Z-z,X-x)),l,gate:i===3?62:i===2?l*.61:l/2,strip:[7,9,2.55,6][i]}
 })
 const schools=[
   {...frame(490.135,-197.765,-1.508),w:89,d:15.62,n:23,levels:4},
   {...frame(742.6,-218.4,1.72),w:36,d:10,n:9,levels:2}
 ]
-const tower=frame(771.1,-167.15,.264),statue=frame(625,-133.1,.027)
+const tower=frame(771.1,-167.15,.264),statue=frame(629,-130.2,.027)
 const chapels=banks.map(b=>frame(...b.p(1,1),b.a))
 const solids=[rect(shrine,8,8),rect(statue,3.1,4.3),
   ...chapels.map(f=>rect(f,3.6,3.6)),...schools.map(f=>rect(f,f.w,f.d))]
@@ -56,8 +59,10 @@ for(const s of [-1,1]){
 }
 const metres=id=>id===59?1.6:id===56?1:id>=48&&id<=51?3:2
 function* draw(B,detail){
+  limewash(B,white,0xece7dc)
   // Continue the water across the bridge notch and under the arch openings.
-  B.flat(corners,.099,0xe0e8de,44)
+  B.body=waterBody('tank')
+  B.flat(corners,.099,0xc2e0ef,44)
   function box(f,u,v,w,d,y,h,c,id=50,top=id,k=1){
     const foot=rect(f,w,d,u,v),cap=k===1?foot:rect(f,w*k,d*k,u,v),m=metres(id)
     for(let i=0;i<4;i++){
@@ -74,8 +79,9 @@ function* draw(B,detail){
     for(let i=0;i<n;i++)B.quad([pt(i,r),pt(i,R),pt(i+1,R),pt(i+1,r)],c,c===gold?56:50,R*end/n/3,R/3)
   }
   for(const f of banks){
+    yield
     const {l,strip,gate,p}=f
-    B.flat([p(0,-strip),p(l,-strip),p(l,0),p(0,0)],.073,0xe2e5d8,45,undefined,2.5)
+    B.flat([p(0,-strip),p(l,-strip),p(l,0),p(0,0)],.073,0xc4e2b0,45,undefined,2.5)
     B.flat([p(0,-3.5),p(l,-3.5),p(l,-1.55),p(0,-1.55)],.1,brick,60,undefined,2)
     for(let i=0;i<4;i++){
       const v=-1.6+.6*i
@@ -99,6 +105,10 @@ function* draw(B,detail){
       for(let i=0;i<=n;i++){
         const u=a+d*i/n
         box(f,u,-strip,.12,.12,.38,1.42,dark)
+        if(rich){
+          B.drum(...p(u,-strip),1.8,.104,.19,dark,56,0,6)
+          panel(f,u,-strip-.072,.14,1.56,.09,gold,56)
+        }
         if(i<n)for(let j=1;j<11;j++)panel(f,u+j*d/n/11,-strip,.041,.4,1.29,dark)
       }
     }
@@ -129,6 +139,14 @@ function* draw(B,detail){
   box(bridge,36,0,72,3.68,1.52,.48,white,53,54)
   for(let i=0;i<=16;i++)box(bridge,i*4.5,0,1,3.67,0,1.52,brick,59)
   for(const s of [-1,1]){
+    yield
+    if(detail&&rich)for(let i=0;i<=16;i++){
+      const x=i*4.5
+      box(bridge,x,s*1.68,.46,.47,2,1.16,brick,59)
+      box(bridge,x,s*1.68,.59,.58,3.16,.13,white,53)
+      box(bridge,x,s*1.68,.44,.44,3.29,.084,trim,54)
+      if(i%4===0)B.lathe(...bridge.p(x,s*1.68),[[.16,3.37],[.1,3.59],[.17,3.71],[0,3.96]],white,52,10)
+    }
     box(bridge,36,s*1.68,72,.32,2,.96,brick,59)
     panel(bridge,36,s*1.49,72,2,.96,brick,59,45,.6)
     panel(bridge,36,s*1.87,72,2,.96,brick,59,45,.6)
@@ -146,6 +164,7 @@ function* draw(B,detail){
       }
     }
   }
+  yield
   box(shrine,0,0,18.1,18.1,0,2,white,53,54)
   for(let i=0;i<4;i++){
     const w=11.8-i*.84
@@ -210,15 +229,17 @@ function* draw(B,detail){
   }
   yield
   // College grounds. Ghantaghar now has its own place module.
-  B.flat(rect(tower,20,23),.081,0xe2e5d8,45,undefined,2.5)
+  B.flat(rect(tower,20,23),.081,0xc4e2b0,45,undefined,2.5)
   B.flat(rect(tower,20,3.6),.106,brick,60,undefined,2)
   for(const s of [-1,1])B.flat(rect(tower,3.6,9.7,0,s*6.65),.106,brick,60,undefined,2)
   for(const f of schools){
+    yield
     const {w,d,n,levels}=f,h=levels*4.3,v=d/2
     box(f,0,0,w,d,0,h,white,51)
     box(f,0,0,w+.9,d+.9,h,.48,trim)
     box(f,0,0,w+.6,d+.6,h+.48,1.6,0x786359,58,58,.72)
     for(let i=0;i<levels;i++){
+      yield
       const y=4.3*i
       box(f,0,0,w+.4,d+.52,y,.32,trim)
       for(const side of [-1,1])for(let j=0;j<n;j+=detail?1:2){
@@ -242,6 +263,7 @@ function* draw(B,detail){
         }else box(f,u,v+.15,2.18,.3,y+3.36,.21,trim)
       }
     }
+    yield
     for(const u of [-6,-2,2,6]){
       B.drum(...f.p(u,v+3),0,.43,4.4,white,51,.34,detail?20:10)
       if(detail)B.lathe(...f.p(u,v+3),[[.57,0],[.57,.37],[.5,.45],[.44,.55],[.44,.63]],trim,51,16,3)
@@ -268,10 +290,12 @@ function* draw(B,detail){
   const stone=0x68615b
   box(statue,0,0,3.1,4.3,0,1.54,brick,59,53)
   box(statue,0,0,3.45,4.61,1.54,.24,white,53,54)
+  yield
   carve(B,'rider',statue.p(0,0),1.78,statue.a+Math.PI,1.82,stone,53,detail?0:2)
 }
 export const raniPokhari={
   name:'Rani Pokhari',ne:'रानी पोखरी',at:[624,-200],radius:166,far:600,
   ids:[1413199978,112448570,300634292,221690464],trees,solids,floor,
+  visitors:[visitor(bridge.p(11,.92),1.5,'photo'),visitor(bridge.p(62,-.8),2.2,'listen')],
   stops:[[533,-202.25,'West gate'],[614,-132,'South bank'],[761,-168,'Ghantaghar']],draw:withStatues(draw)
 }

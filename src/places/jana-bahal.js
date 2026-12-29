@@ -146,7 +146,7 @@ function* draw(b,d){
       box(p,x,s*z,1.02,1.02,.081,.35,stone,53)
       b.lathe(...q,[[.5,.43],[.39,.56],[.31,.64],[.23,h-.63],[.37,h-.54],[.33,h-.45],[.48,h-.32],[.49,h-.12],[.41,h],[0,h]],ash,53,d?24:7)
       if(!d)continue
-      statue(b,x>9?'king':x>8?'singha':'garuda',q,h,east.a+pi,.42,copper,56,1,true)
+      statue(b,x>9?'king':x>8?'singha':'garuda',q,h,east.a+pi,.42,copper,56,2,true)
       for(let i=0;i<14;i++){
         const a=i*pi/7
         b.blob(...p(x+.406*Math.cos(a),s*z+.406*Math.sin(a)),h-.22,.089,.158,.089,0xa89270,53,6)

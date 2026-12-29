@@ -1,3 +1,4 @@
+import {crossings} from './junctions-map.js'
 import {facets} from './terrain.js'
 // Each piece owns just the part of its footprint left after clipping out wider
 // or higher-priority streets. This also handles crossings without a shared node,
@@ -150,10 +151,26 @@ export function meshContext(index,data){
   if(!contexts.has(index))contexts.set(index,makeContext(index,data))
   return contexts.get(index)
 }
-function material(l,brick){
+// Half extents of the public paving, in metres. Use the same test for
+// surfacing, dropped kerbs, paint and repairs. Road priority, footprint,
+// stationing and the traffic graph stay untouched.
+const courts=[
+  [-267,202,84,69,96],[-183,159,50,46,96],[318,-151,24,21,96],
+  [1584,3623,36,76,96],[5228,-1715,58,55,96],
+  [11744,3753,79,26,36],[11856,3852,43,38,36],[12434,3602,42,22,36]
+]
+export function courtSurface(l){
+  const x=(l.a[0]+l.b[0])*.5,z=(l.a[1]+l.b[1])*.5
+  for(const [u,v,w,d,id] of courts)if(Math.abs(x-u)<w&&Math.abs(z-v)<d)return id
+  return 0
+}
+// 90 main road, 91/92 asphalt, 93 and 94 gravel and earth, 95 concrete, 96 and 36 paving.
+export function material(l,brick){
+  const court=courtSurface(l)
+  if(court)return court
   if(l.k>=2)return 90
   const roll=hash((l.road??l.id)+23)
-  if(brick)return roll<.28?96:36
+  if(brick)return roll<(l.a[0]>7000?.25:.68)?96:36
   const suburb=Math.hypot(...l.a)>3100
   if(l.k===1&&l.w>=4.45)return roll<(suburb?.23:.09)?92:91
   if(suburb&&roll<.38)return roll<.16?94:93
@@ -163,10 +180,19 @@ function material(l,brick){
 export function pave(b,f,ctx,brick){
   const {l,along,across,h,d,at}=f,id=material(l,brick)
   const n=l.w<5.4?1:l.w>=11?4:l.way&&l.w>=9?3:2
-  const paint=(Math.round(l.w*10)<<16)|((n+(l.way?10:0))<<8)
+  const paint=(Math.round(l.w*10)<<16)|((n+(l.way?10:0)+(l.k===3?20:0)+(id===96&&courtSurface(l)?40:0))<<8)
+  // Bits 1..7 of blue point at the same surveyed junction from every
+  // approach. Bit zero remains the lane-paint mask.
+  let junction=0
+  if(id===90)for(let j=0;j<crossings.length;j++){
+    const [x,z,r]=crossings[j]
+    if(Math.abs(x-l.a[0])>d+r+f.r+2||Math.abs(z-l.a[1])>d+r+f.r+2)continue
+    const p=at(Math.min(d,Math.max(0,along([x,z]))))
+    if(Math.hypot(x-p[0],z-p[1])<r+f.r+2){junction=(j+1)*2;break}
+  }
   const draw=(poly,mark)=>facets(poly,p=>emit(p,mark))
   function emit(poly,mark){
-    const c=id===36?0xf9eada:paint+mark
+    const c=id===36?0xf9eada:paint+junction+mark
     for(let i=2;i<poly.length;i++){
       if(Math.abs(side(poly[0],poly[i-1],poly[i]))<1e-7)continue
       for(const p of [poly[0],poly[i-1],poly[i]])id===36?b.vert(p,h,c,id,p[0]/1.75,p[1]/1.75):b.vert(p,h,c,id,across(p),along(p)+f.station)

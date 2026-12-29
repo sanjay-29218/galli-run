@@ -1,0 +1,415 @@
+
+/* ---------- playing: the lobby's colours, straight on the picture ----------
+   Yatra for names, Barlow for labels and figures, DM for sentences. Writing sits on the city
+   with a soft dark edge; only what can be pressed gets a plate. Red is the one thing chosen. */
+:root{
+ --plate-2:#17110eeb;--press:#17110eb0;--soft:#d8cab0;
+ --on:0 1px 2px #000,0 2px 5px #000c,0 0 18px #0009;
+ --moment:1px 1px var(--sindoor),2px 2px var(--sindoor),3px 3px var(--sindoor),4px 4px var(--sindoor-deep),6px 6px var(--lac),0 10px 34px #000c
+}
+#wash{position:absolute;inset:0;pointer-events:none;background:
+ radial-gradient(46% 42% at 0 0,#140d09b8,#140d0900 78%),radial-gradient(34% 30% at 100% 0,#140d0996,#140d0900 80%),
+ radial-gradient(48% 48% at 0 100%,#120c0899,#120c0800 75%),radial-gradient(46% 50% at 100% 100%,#120c08a6,#120c0800 75%)}
+.brand{display:none}
+header{position:absolute;right:var(--right);top:var(--top);z-index:1}
+.tools,.tools .weather,#modes{display:flex;align-items:center;gap:6px}
+#stage{--head:240px}#stage.touch{--head:140px}
+.tool{color:var(--chuna);background:var(--press);border-radius:4px;min-width:44px;min-height:44px;font-size:14px;transition:background-color .12s,color .12s,opacity .24s}
+.tool svg{width:22px;height:22px}
+.tool[aria-pressed=true],.tool[aria-expanded=true]{color:#fff;background:var(--sindoor);box-shadow:inset 0 0 0 2px var(--haldi)}
+@media(hover:hover){.tool:hover{color:var(--haldi)}.tool[aria-pressed=true]:hover,.tool[aria-expanded=true]:hover{color:#fff}}
+.weather.tool{gap:0;padding:0}
+.weather button{min-width:44px;height:44px;border-radius:3px;font:700 14px DM,sans-serif}
+.weather button[aria-pressed=true]{color:#fff;background:var(--sindoor);box-shadow:inset 0 0 0 2px var(--haldi)}
+#skyMenu{width:84px;padding:0;font-variant-numeric:tabular-nums}
+#skyControls{position:absolute;inset:calc(var(--top) + 54px) var(--right) auto auto;margin:0;border:2px solid var(--brass);border-radius:4px;padding:14px;width:min(300px,85vw);max-height:70vh;color:var(--chuna);background:var(--lac)}
+#skyControls .weather{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#skyControls .weather button{padding:0 4px;background:#3a2b20}
+#skyControls .weather button[aria-pressed=true]{background:var(--sindoor)}
+#skyControls #tihar{grid-column:1/-1;margin-top:5px}
+#skyControls label{display:flex;justify-content:space-between;margin:12px 3px 3px;font-size:14px}
+#skyControls output{color:var(--haldi);font-variant-numeric:tabular-nums}
+#skyDial{accent-color:var(--haldi);margin:0 0 5px;width:100%;height:32px;touch-action:pan-y}
+#modes{position:absolute;right:calc(var(--right) + var(--head));top:var(--top)}
+#modes .tool{padding:0 11px;gap:7px}
+#stage:not(.atlas) #modes .tool span{display:none}
+#stage:not(.atlas) #modes .tool{padding:0}
+
+/* While the mouse steers, no pointer can reach a button: they step aside. */
+.looking:not(.atlas) :is(header,#modes,#action,#dropJob,#autoJob[aria-pressed=false],#chatBtn,#horn,#radioBtn){opacity:0;pointer-events:none;transition:opacity .24s}
+
+/* The job, top left */
+#mission,#taskHUD{position:absolute;left:var(--left);top:var(--top);display:flex;align-items:center;gap:14px;max-width:min(480px,46vw);color:var(--chuna);text-shadow:var(--on)}
+#package svg{width:36px;height:36px;color:var(--haldi);filter:drop-shadow(0 1px 2px #000)}
+.kicker{display:flex;gap:12px;white-space:nowrap;font:800 15px/1.2 var(--cond);letter-spacing:.11em;color:var(--haldi);font-variant-numeric:tabular-nums}
+#distance,#taskTime{color:var(--chuna);letter-spacing:.03em}
+#mission h2,#taskTitle{font-size:26px;line-height:1.2}
+#track{display:none}
+#action{flex:none;white-space:nowrap;min-height:44px;padding:0 13px 0 10px;border:2px solid var(--brass);border-radius:3px;background:var(--press);font-size:14px;text-shadow:none}
+#action svg{width:15px;height:15px}
+@media(hover:hover){#action:hover{border-color:var(--haldi)}}
+#taskHUD{display:grid;grid-template-columns:minmax(0,auto) auto;gap:0 16px;align-items:start;align-content:start}
+#taskHUD>:is(p,#taskTrack){grid-column:1/-1}
+#taskTools{grid-area:1/2/3/3;display:flex;gap:8px}
+#taskInstruction{font-size:15px;font-weight:700;line-height:1.35;margin-top:2px}
+#taskTime.due{font-size:21px;line-height:18px}
+#taskTime.urgent{color:#ff8a72}
+/* An optional stop, a run of clean passes: a line that runs out, gone when it no longer matters */
+.mark{position:relative;justify-self:start;display:flex;align-items:baseline;gap:9px;margin-top:9px;padding-bottom:6px;font-size:14px;font-weight:700;line-height:1.25;color:var(--soft);animation:drop .24s cubic-bezier(.2,.8,.2,1)}
+.mark b{font:800 19px/1 var(--cond);color:var(--haldi);font-variant-numeric:tabular-nums}
+.mark i{position:absolute;left:0;bottom:0;width:100%;height:2px;background:var(--soft);transform-origin:0 0}
+#taskTrack{height:4px;margin-top:9px;background:#f4ead244;opacity:0}
+#taskTrack:has(.holding){opacity:1}
+#taskBar{height:100%;background:var(--haldi)}
+#taskTools button{min-height:44px;padding:0 13px;font-size:14px;border:2px solid var(--brass);border-radius:3px;background:var(--press);text-shadow:none}
+#autoJob svg{width:15px;height:15px}
+#autoJob[aria-pressed=true]{color:#fff;background:var(--sindoor);border-color:var(--haldi)}
+@media(hover:hover){#taskTools button:hover{border-color:var(--haldi)}}
+#mission.exitOnly :is(#package,.dispatch){display:none}
+.onTask #mission,.onTask #hint,.onTask #stamps{display:none}
+#stamps{display:flex;gap:6px;position:absolute;left:calc(var(--left) + 50px);top:calc(var(--top) + 66px);pointer-events:none}
+#stamps:not(:has(.yes)){display:none}
+#stamps span{display:grid;place-items:center;width:26px;height:26px;padding-top:2px;border-radius:50%;font:14px/1 var(--sign);color:var(--soft);background:var(--press)}
+#stamps .yes{color:var(--haldi);background:var(--sindoor);box-shadow:inset 0 0 0 1.5px var(--haldi);animation:press .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes press{from{transform:scale(1.8);opacity:0}}
+
+/* The round map: health on its left edge, the job on its right. All of it opens the big one. */
+#minigroup{position:absolute;left:var(--left);bottom:var(--foot);z-index:1}
+#minibtn{display:block;border-radius:50%;box-shadow:0 5px 18px #0009}
+#mini{display:block;width:clamp(168px,14.8vw,224px);aspect-ratio:1;border-radius:50%;background:var(--lac)}
+#vital{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#where{position:absolute;left:calc(var(--left) + clamp(168px,14.8vw,224px) + 18px);bottom:calc(var(--foot) + 8px);max-width:min(26vw,calc(50vw - 252px - var(--left) - clamp(168px,14.8vw,224px)));color:var(--chuna);font:400 21px/1.25 var(--sign);text-shadow:var(--on);text-transform:capitalize;pointer-events:none}
+#where svg{display:none}
+#chatBtn{position:absolute;left:0;bottom:calc(100% + 12px);padding:0 13px}
+
+/* The name of a place, once, like the title of a film */
+#streetMoment{position:absolute;right:var(--right);bottom:calc(var(--foot) + 112px);text-align:right;pointer-events:none;opacity:0;visibility:hidden}
+#streetMoment i{display:block;font:400 clamp(44px,5.8vw,88px)/1.2 var(--sign);color:var(--haldi);text-shadow:var(--moment)}
+#streetMoment i:empty{display:none}
+#streetMoment b{display:block;font:400 clamp(22px,2.4vw,36px)/1.15 var(--sign);letter-spacing:.03em;text-transform:capitalize;color:var(--chuna);text-shadow:1px 1px var(--sindoor),2px 2px var(--sindoor-deep),3px 3px var(--lac),0 4px 16px #000}
+#streetMoment.play{animation:moment 4.2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes moment{0%{opacity:0;visibility:visible;transform:translateX(26px)}9%,84%{opacity:1;visibility:visible;transform:none}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#streetMoment.play{animation:hold 4.2s steps(1,end) both!important}}
+@keyframes hold{0%,99%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+/* It waits its turn: hidden, its film starts again from the beginning once the words are gone. */
+#stage:has(#speech p,#toast:not([hidden]),#jobFinish:not([hidden]),.friendChat:not([hidden])) #streetMoment,.touch.paid #streetMoment{display:none}
+
+#speed{position:absolute;right:var(--right);bottom:var(--foot);display:flex;align-items:baseline;gap:8px;color:var(--chuna);text-shadow:var(--on);pointer-events:none;font-variant-numeric:tabular-nums}
+#speed b{font:800 clamp(56px,5.4vw,80px)/.82 var(--cond)}
+#speed span{font:700 16px/1 DM,sans-serif}
+#altimeter{position:absolute;right:0;bottom:calc(100% + 12px);display:flex;gap:14px;white-space:nowrap}
+#altimeter span{font-size:19px}
+.touch.driverView.riding #speed{display:none}
+:is(#horn,#radioBtn){position:absolute;right:var(--right);bottom:calc(var(--foot) + 92px)}
+#radioBtn{right:calc(var(--right) + 50px)}
+#stage:has(#streetMoment.play):not(.touch) :is(#horn,#radioBtn){visibility:hidden}
+
+/* What you can do here and now */
+/* The middle of the foot: what is said, what the game has to tell, what a key does here.
+   They stand on each other, so none can ever cover another. */
+#lower{position:absolute;left:50%;bottom:calc(var(--foot) + 10px);translate:-50% 0;z-index:2;display:flex;flex-direction:column;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 2*var(--left));pointer-events:none}
+#actions{display:flex;justify-content:center;gap:12px;align-items:stretch;min-height:52px}
+#actions button{pointer-events:auto}
+#stage:not(.touch) #actions:not(:has(>:not([hidden]))){display:none}
+#speech p{max-width:460px;padding:11px 20px 12px;border-radius:4px;text-align:center;text-wrap:balance;font-size:17px;font-weight:600;line-height:1.4;color:var(--chuna);background:#17110ed4;animation:rise .24s cubic-bezier(.2,.8,.2,1)}
+#speech b{display:block;width:fit-content;margin:auto;font:400 20px/1.3 var(--sign);color:var(--haldi)}
+@keyframes rise{from{transform:translateY(8px);opacity:0}}
+#ride,#jobOffer{min-height:52px;max-width:330px;padding:7px 20px 6px 10px;gap:12px;text-align:left;border-radius:4px;font:400 21px/1.15 var(--sign);color:var(--chuna);background:var(--plate-2);border:2px solid var(--brass)}
+#jobOffer{padding-top:12px;color:#fff;background:var(--teeth) repeat-x top/12px 7px,var(--sindoor);border-color:var(--haldi);box-shadow:0 0 0 3px var(--lac)}
+#jobOffer b{font-weight:400}
+#jobOffer small{display:block;font:700 13px/1.35 DM,sans-serif}
+:is(#ride,#jobOffer) kbd{font:800 14px/1 DM,sans-serif;color:var(--lac);background:var(--chuna);border-radius:4px;border-bottom:3px solid #b9a983;padding:7px 10px 6px}
+.touch :is(#ride,#jobOffer) kbd{display:none}.touch :is(#ride,#jobOffer){padding-left:18px}
+@media(hover:hover){#ride:hover{border-color:var(--haldi)}#jobOffer:hover{background-color:#d8371f}}
+#hint{position:absolute;left:50%;bottom:calc(var(--foot) + 84px);translate:-50% 0;width:max-content;max-width:calc(100% - 24px);color:var(--chuna);font-weight:700;font-size:16px;text-shadow:var(--on);pointer-events:none}
+.riding #hint{display:none}
+#toast{max-width:460px;padding:9px 16px;text-align:center;text-wrap:balance;font-size:15px;font-weight:700;line-height:1.35;color:var(--chuna);background:#17110ed4;border-radius:4px;animation:rise .24s cubic-bezier(.2,.8,.2,1)}
+@keyframes drop{from{transform:translateY(-12px);opacity:0}}
+#stage:has(#toast:not([hidden]),#speech p) #hint{visibility:hidden}
+#money,#pauseMoney{color:var(--haldi);font:800 28px/1 var(--cond);font-variant-numeric:tabular-nums}
+#money{position:absolute;display:none;right:var(--right);top:calc(var(--top) + 60px);text-shadow:var(--on);pointer-events:none}
+.looking #money{top:var(--top)}
+.paid #money,.atlas #money{display:block}
+#pauseMoney{display:inline-block;vertical-align:middle;padding:7px 10px 5px;border-radius:3px;background:var(--lac);text-shadow:none;white-space:nowrap}
+#airCue{position:absolute;top:var(--top);left:50%;translate:-50% 0;display:flex;align-items:center;gap:10px;color:var(--chuna);font:800 24px/1 var(--cond);font-variant-numeric:tabular-nums;text-shadow:var(--on);pointer-events:none}
+#airCue svg{width:26px;height:26px;color:var(--haldi);filter:drop-shadow(0 1px 2px #000)}
+#jobFinish{position:absolute;left:50%;top:22%;translate:-50% 0;z-index:4;display:flex;flex-direction:column;gap:4px;padding:26px 44px 20px;white-space:nowrap;font-size:15px;color:var(--chuna);background:var(--teeth) repeat-x top/12px 7px,var(--plate-2);border:2px solid var(--brass);border-radius:4px;animation:drop .3s cubic-bezier(.2,.8,.2,1)}
+#jobFinish>b{font:400 40px/1.2 var(--sign);color:var(--haldi);text-shadow:1px 1px var(--sindoor),2px 2px var(--sindoor),3px 3px var(--sindoor-deep)}
+#jobFinish strong{font:800 30px/1.1 var(--cond)}
+#finishMedal{font:800 15px/1 var(--cond);letter-spacing:.14em;text-transform:uppercase;color:var(--lac);background:var(--haldi);padding:6px 14px 5px;border-radius:2px}
+[data-medal=silver] #finishMedal{background:#ccd6df}[data-medal=bronze] #finishMedal{background:#e9a270}
+#perf{position:absolute;pointer-events:none;top:calc(var(--top) + 60px);right:var(--right);padding:7px 11px;border-radius:3px;background:var(--plate-2);font:600 11px/1.6 ui-monospace,monospace;white-space:pre;text-align:right;color:#cfe8b8}
+#credit{position:absolute;right:var(--right);bottom:max(3px,env(safe-area-inset-bottom));color:var(--chuna);font-size:11px;line-height:15px;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 6px #000}
+#credit button{font-size:inherit;font-weight:600;text-decoration:underline;position:relative}
+#credit button::after{content:"";position:absolute;inset:-16px -4px}
+#leaveTaskVehicle,#flightControls,#brake,#handBtns,#jumpBtn,#gestureBtn{display:none}
+.onTask.riding:not(.atlas) #leaveTaskVehicle{display:flex}
+.onTask:not(.atlas) #resetBtn{display:none}
+
+/* ---------- touch: thumbs at the foot, map and job at the top ---------- */
+#stick{position:absolute;left:calc(var(--left) + 74px);bottom:calc(var(--foot) + 74px);width:0;height:0;pointer-events:none;opacity:.8;z-index:1}
+#stick::before{content:"";position:absolute;inset:-62px;border-radius:50%;background:#17110e59;border:2px solid #f4ead266}
+#stick i{position:absolute;inset:-26px;border-radius:50%;background:var(--chuna)}
+#stick.on{opacity:1}#stick.fast::before{border-color:var(--haldi)}
+.touch{--thumb:74px}
+.touch :is(#jumpBtn,#brake,#horn,#radioBtn,#gestureBtn,#flightControls button,#handBtns button){position:absolute;display:grid;place-items:center;padding:0;width:54px;height:54px;border-radius:50%;border:2px solid #f4ead27a;background:var(--press);touch-action:none;font-size:13px}
+.touch :is(#jumpBtn,#brake,#flightControls #ascend,#handBtns #fistBtn){width:var(--thumb);height:var(--thumb)}
+.touch :is(#jumpBtn,#brake,#flightControls #ascend){right:var(--right);bottom:var(--foot)}
+.touch :is(#jumpBtn,#ascend) svg{width:32px;height:32px}
+#descend svg{rotate:180deg}
+.touch :is(#gestureBtn,#horn){right:calc(var(--right) + 4px);bottom:calc(var(--foot) + 86px)}
+.touch #radioBtn{right:calc(var(--right) + 70px);bottom:calc(var(--foot) + 66px)}
+.touch #flightControls,.touch #handBtns:not([hidden]){display:contents}
+.touch #flightControls #descend{right:calc(var(--right) + 86px);bottom:var(--foot)}
+.touch #handBtns #fistBtn{right:calc(var(--right) + 86px);bottom:var(--foot);color:#fff;background:var(--sindoor);border-color:var(--haldi)}
+.touch #handBtns #guardBtn{right:calc(var(--right) + 72px);bottom:calc(var(--foot) + 84px)}
+.touch #handBtns #kickBtn{right:calc(var(--right) + 140px);bottom:calc(var(--foot) + 72px)}
+.touch #handBtns #dodgeBtn{right:var(--right);bottom:var(--foot);width:var(--thumb);height:var(--thumb)}
+.touch.fighting #jumpBtn,.touch:not(.fighting) #dodgeBtn{display:none!important}
+.touch :is(#brake,#ascend,#descend,#guardBtn,#fistBtn,#kickBtn,#dodgeBtn,#jumpBtn):active{color:#fff;background:var(--sindoor)}
+.touch.riding :is(#jumpBtn,#gestureBtn,#handBtns),.touch:not(.riding) #brake,.touch.flying :is(#brake,#horn,#radioBtn),.touch:not(.flying) #flightControls,
+.touch.unconscious #gestureBtn,.atlas :is(#stick,#jumpBtn,#brake,#horn,#radioBtn,#gestureBtn,#flightControls,#handBtns){display:none!important}
+.touch #minigroup{top:var(--top);bottom:auto}
+.touch #mini{width:112px}
+.touch #mission,.touch #taskHUD{left:calc(var(--left) + 126px);max-width:none;right:calc(var(--right) + 300px)}
+.touch #package{display:none}
+.touch #taskHUD{display:block}
+.touch #taskTools{position:absolute;grid-area:auto;left:-126px;top:120px;gap:5px}.touch #taskTools button{padding:0 7px;gap:4px}
+.touch #airCue{left:auto;right:var(--right);translate:none;top:calc(var(--top) + 58px);width:max-content}
+.touch:has(#airCue:not([hidden])) #money{top:calc(var(--top) + 92px)}
+.touch #where{left:calc(var(--left) + 126px);bottom:auto;top:calc(var(--top) + 62px);font-size:16px;max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.touch.onTask #where,.touch :is(#mute,#meter){display:none}
+.touch #stamps{left:var(--left);top:calc(var(--top) + 120px)}
+.touch #chatBtn{top:calc(100% + 8px);bottom:auto}
+.touch #speed{right:auto;left:calc(var(--left) + 158px);bottom:var(--foot)}
+.touch #altimeter{right:auto;left:calc(100% + 16px);bottom:2px}.touch #altimeter span{font-size:16px}.touch #speed b{font-size:46px}.touch #speed span{font-size:13px}
+.touch #streetMoment{bottom:auto;top:calc(var(--top) + 108px)}
+.touch #lower{bottom:calc(var(--foot) + 4px);gap:8px}
+/* Leave the phone cockpit's speed and altitude readable through a hint. */
+@media(orientation:portrait){
+ .touch.driverView.riding:not(.atlas) #lower{bottom:calc(min(266px,32.5vh) + 36px)}
+}
+@media(orientation:landscape){
+ .touch.driverView.riding:not(.atlas) #lower{bottom:calc(36px + min(13.34vh,6.42vw))}
+}
+@media(max-width:740px) and (min-height:511px){
+ .touch #mission,.touch #taskHUD{top:calc(var(--top) + 54px);right:var(--right)}
+ .touch #taskTools{top:66px;flex-direction:column}.touch #taskTools button{width:82px}
+ .touch #where{top:calc(var(--top) + 118px);left:var(--left);max-width:60vw}
+ #mission h2,#taskTitle{font-size:20px}.kicker{font-size:13px;gap:8px;letter-spacing:.06em}#taskInstruction{font-size:14px}
+ .touch #mission{gap:8px}#action{padding:0 9px 0 6px}
+ #mission,#taskHUD{top:calc(var(--top) + 104px);max-width:calc(100% - var(--left) - var(--right))}
+ #stage:not(.touch):not(.atlas) #modes{top:calc(var(--top) + 50px);right:var(--right)}
+ #where{left:var(--left);bottom:calc(var(--foot) + 180px);max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
+ #lower{bottom:calc(var(--foot) + 214px)}#actions{min-height:0}
+ #stage:not(.atlas) #modes #mapBtn{display:none}
+ .touch #stamps{top:calc(var(--top) + 146px)}
+ .touch #streetMoment{top:max(34%,calc(var(--top) + 240px));left:var(--left);right:var(--right);text-align:center}
+ .touch #lower{bottom:calc(var(--foot) + 170px)}
+ .touch #actions{flex-direction:column;align-items:center;gap:8px}
+ .touch #speed{left:calc(var(--left) + 146px);bottom:calc(var(--foot) + 4px)}
+ .touch.flying #speed{bottom:calc(var(--foot) + 84px)}.touch #altimeter{left:0;bottom:calc(100% + 12px)}
+ .touch #airCue{left:50%;right:auto;translate:-50% 0;top:calc(var(--top) + 236px)}
+ .touch:has(#airCue:not([hidden])) #streetMoment{top:max(38%,calc(var(--top) + 276px))}
+ #money{top:calc(var(--top) + 118px)}
+ .touch #money,.touch:has(#airCue:not([hidden])) #money{left:var(--left);right:auto;top:calc(var(--top) + 150px)}.touch.onTask #money{top:calc(var(--top) + 236px)}.touch.onTask:has(#airCue:not([hidden])) #money{top:calc(var(--top) + 268px)}
+ .touch.paid #stamps{display:none}
+ .touch #jobFinish{top:max(24%,calc(var(--top) + 190px))}
+ #hint{bottom:calc(var(--foot) + 250px)}
+}
+@media(max-height:510px){
+ #mission h2,#taskTitle{font-size:19px}.kicker{font-size:13px}#taskInstruction{font-size:13px}
+ #mini{width:112px}
+ #where{left:calc(var(--left) + 126px);font-size:16px}
+ #streetMoment i{font-size:40px}#streetMoment b{font-size:19px}
+ .touch{--thumb:70px}
+ #speech p{padding:7px 16px 8px;font-size:15px;line-height:1.35;max-width:calc(100vw - 2*var(--left) - 340px)}#speech b{font-size:17px}
+ #toast{font-size:14px;padding:7px 14px}#actions{min-height:46px}
+ #ride,#jobOffer{min-height:46px;font-size:17px;max-width:min(210px,calc(50vw - 170px))}.touch.riding #jobOffer{max-width:min(210px,max(140px,calc(100vw - 2*var(--left) - 504px)))}
+ #money{font-size:22px}
+ #jobFinish{top:12%;padding:18px 30px 12px}#jobFinish>b{font-size:28px}
+}
+
+@media(max-width:380px){.touch :is(.tools,#modes){gap:4px}#stage.touch{--head:124px}.touch #skyMenu{width:72px;min-width:0}}
+@media(max-width:1499px){#stage:not(.touch) #actions{flex-direction:column;align-items:center}}
+/* A narrow window with a mouse */
+@media(max-width:740px) and (max-height:510px){
+ #stage:not(.touch).onTask #where{display:none}
+ #stage:not(.touch).onTask #airCue{top:auto;bottom:calc(var(--foot) + 62px)}
+ #stage:not(.touch) #taskHUD{top:calc(var(--top) + 52px);max-width:min(440px,calc(100vw - var(--left) - var(--right)))}
+}
+@media(max-width:1200px){#stage:not(.touch) #airCue{top:calc(var(--top) + 60px)}#stage:not(.touch) #where{left:var(--left);bottom:calc(var(--foot) + 178px);max-width:min(26vw,calc(50vw - 252px))}#stage:not(.touch) #chatBtn{bottom:calc(100% + 66px)}}
+@media(max-width:1100px){#stage:not(.touch) #streetMoment{bottom:calc(var(--foot) + 190px)}}
+@media(max-height:510px){.touch:has(#speech p) #where{display:none}.touch .mark{display:inline-flex;margin:5px 16px 0 0}}
+@media(max-height:380px){#stage:has(#speech p) #toast{display:none}}
+.touch:has(#jobOffer:not([hidden])) #altimeter{display:none}
+.flying:not(.touch) :is(#horn,#radioBtn){bottom:calc(var(--foot) + 124px)}
+.flying:not(.touch) #taskHUD{max-width:calc(50vw - 130px)}
+@media(max-height:340px),(max-width:740px) and (min-height:511px) and (max-height:600px){.touch #streetMoment{display:none}}
+
+/* The smallest phones: a smaller map, one message at a time, every button free */
+@media(max-height:340px),(max-width:350px){#stage:has(#speech p) #toast{display:none}.touch #where{display:none}#speech p{max-width:min(290px,calc(100vw - 28px))}}
+@media(max-height:340px){.touch #mini{width:84px}.touch #mission,.touch #taskHUD{left:calc(var(--left) + 94px)}.touch #taskTools{left:-94px;top:90px}.touch #action{position:absolute;left:-94px;top:90px}.touch .mark{margin-top:2px}.touch #ride,.touch #jobOffer{max-width:130px;padding-inline:10px;font-size:15px}#offerMeta{display:none}#speech p{max-width:236px;font-size:14px}}
+@media(max-width:350px){.touch #mini{width:70px}.touch #mission,.touch #taskHUD{left:calc(var(--left) + 88px)}.touch #taskTools{left:-88px;top:26px}}
+
+/* ---------- the big map ---------- */
+#atlasUI,#stage.atlas{--guide:380px;--sheet:178px}
+.atlas #lower{bottom:auto;top:calc(max(16px,var(--top)) + 60px)}
+.atlas:is(.guideOpen,.carded) #lower{left:calc((100% - var(--guide))/2)}
+.atlas :is(#minigroup,#where,#stamps,#streetMoment,#mission,#taskHUD,#speed,#speech,#actions,#airCue,#hint,#perf),.atlas>header,.atlas #wash,.atlas :is(#camera,#resetBtn,#leaveTaskVehicle){display:none!important}
+#atlasNav,#mapZoom,#mapFooter,#mapFilters,#placeList,#placeCard{position:absolute;z-index:2}
+.atlas :is(.tool,#mapFooter,#mapFilters){background:var(--lac);box-shadow:0 0 0 2px var(--brass)}
+.atlas .tool[aria-expanded=true]{color:#fff;background:var(--sindoor);box-shadow:0 0 0 2px var(--haldi)}
+#atlasNav{display:flex;gap:10px;left:max(16px,var(--left));top:max(16px,var(--top))}
+#atlasNav button{padding:0 15px 0 11px;gap:8px;font-size:15px}
+.atlas #modes{top:max(16px,var(--top));right:max(16px,var(--right))}
+#mapFilters{display:flex;gap:4px;padding:5px;left:max(16px,var(--left));bottom:max(24px,var(--foot));border-radius:3px;color:var(--chuna)}
+#mapFilters button{flex-direction:column;gap:5px;width:70px;padding:8px 0 6px;font:700 13px/1.1 DM,sans-serif;border-radius:2px;background:#3a2b20}
+#mapFilters svg{width:26px;height:26px}
+#mapFilters [aria-pressed=false]{background:none;color:#a3937f}#mapFilters [aria-pressed=false] svg{color:#7c6d5c!important}
+@media(hover:hover){#mapFilters button:hover{color:var(--haldi)}}
+#mapZoom{display:grid;gap:8px;right:max(16px,var(--right));bottom:max(44px,var(--foot))}
+#mapZoom button{width:46px;height:46px;font:700 24px DM,sans-serif}
+#mapZoom #me{font-size:12px;flex-direction:column;gap:0}#me svg{width:19px;height:19px}
+#mapFooter{display:flex;align-items:center;gap:12px;left:50%;top:max(16px,var(--top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 640px);min-height:44px;padding:0 15px;border-radius:4px;color:var(--chuna);font-weight:700;font-size:15px}
+#mapReadout{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#unmark{min-height:44px;color:var(--haldi)}
+.atlas #money{top:auto;bottom:34px;right:calc(var(--right) + 66px);background:var(--lac);padding:7px 10px 5px;border-radius:3px}
+.atlas #credit{background:#17110ecc;padding:1px 7px;text-shadow:none}
+.atlas:is(.guideOpen,.carded) :is(#modes,#mapZoom){right:calc(var(--guide) + 16px)}
+.atlas:is(.guideOpen,.carded) #credit{right:calc(var(--guide) + 16px)}
+.atlas:is(.guideOpen,.carded) #money{right:calc(var(--guide) + 80px)}
+.atlas:is(.guideOpen,.carded) #mapFooter{left:calc((100% - var(--guide))/2 + 60px);max-width:calc(100% - var(--guide) - 520px)}
+
+#placeList,#placeCard{top:0;bottom:0;right:0;width:var(--guide);color:var(--chuna);background:var(--lac);border-left:2px solid var(--brass);z-index:3;scrollbar-color:#6a5442 transparent}
+#placeList{display:flex;flex-direction:column;padding-right:env(safe-area-inset-right)}
+#placeList header{position:static;flex:none;display:flex;align-items:flex-start;justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 12px 4px 20px}
+#placeList header h2{font-size:17px;line-height:1.2}
+#placeList header h2 span{display:block;font-size:34px;color:var(--haldi);text-shadow:1px 1px var(--sindoor),2px 2px var(--sindoor),3px 3px var(--sindoor-deep)}
+#foldList{min-width:44px;min-height:44px}
+#mapSearch{flex:none;margin:8px 20px 0;height:46px;padding:0 13px;border:2px solid var(--brass);border-radius:3px;background:#2a1f18;color:var(--chuna);font:600 16px DM,sans-serif;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#mapSearch::placeholder{color:var(--soft);opacity:1}
+#mapSearch:focus{outline:0;border-color:var(--haldi)}
+#placeGroups{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:11px 20px 12px}
+.chip{flex-direction:column;gap:1px;min-height:46px;border-radius:2px;background:#33271e;font:700 12px/1.15 DM,sans-serif}
+.chip .ne{font:16px/1.15 var(--sign)}
+.chip[aria-pressed=true]{color:#fff;background:var(--sindoor);box-shadow:inset 0 0 0 2px var(--haldi)}
+#placeRows{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+:is(#placeRows,#placeNear) h3{padding:15px 20px 8px;font:800 15px/1.2 var(--cond);letter-spacing:.12em;text-transform:uppercase;color:var(--haldi)}
+#placeRows h3{position:sticky;top:0;z-index:1;background:var(--lac)}
+#placeRows .none{padding:12px 20px;line-height:1.45;font-size:15px}
+.place{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:13px;width:100%;padding:6px 20px;text-align:left;touch-action:pan-y;content-visibility:auto;contain-intrinsic-size:auto 68px}
+@media(hover:hover){.place:hover{background:#33271e}}
+.place:focus-visible{outline-offset:-3px;box-shadow:none;background:#33271e}
+.thumb{position:relative;width:84px;height:56px;border:2px solid #f4ead270;border-radius:3px;background-color:#33271e}
+.thumb.drawn{display:grid;place-items:center;border-color:#0000}
+.thumb canvas{width:52px;height:52px}
+.thumb .seen{position:absolute;right:-7px;top:-7px;width:19px;height:19px;border-radius:50%;background:var(--sindoor);border:1.5px solid var(--haldi);color:#fff;font:700 11px/16px DM,sans-serif;text-align:center}
+.words{display:flex;flex-direction:column;min-width:0}
+.words .ne{order:-1;font:400 18px/1.35 var(--sign);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.words .en{font:700 14px/1.25 DM,sans-serif;color:var(--soft)}
+.words .ne:empty+*,.words:has(.ne:empty) .en{color:var(--chuna);font-size:15px}
+.far{font:700 14px/1.25 DM,sans-serif;color:var(--soft);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.far small{display:block;font-size:12px;color:var(--haldi)}
+#placeCard{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;z-index:4}
+#placePhoto{position:relative;width:100%;aspect-ratio:3/2}
+#placePhoto::after{content:'';position:absolute;inset:38% 0 -1px;background:linear-gradient(#17110e00,var(--lac))}
+.cardBody{position:relative;display:flex;flex-direction:column;padding:20px 22px max(20px,env(safe-area-inset-bottom))}
+#placePhoto:not([hidden])+.cardBody{margin-top:-84px}
+#placeNe{order:-3;font:400 42px/1.25 var(--sign);color:var(--haldi);text-shadow:1px 1px var(--sindoor),2px 2px var(--sindoor),3px 3px var(--sindoor-deep),5px 5px var(--lac)}
+#placeNe[lang=en]{font-size:21px;text-shadow:none}
+#placeNe:empty{display:none}
+#placeCard h2{order:-2;font-size:24px;line-height:1.2}
+.cardTop{display:flex;align-items:center;gap:12px;margin-top:8px;font-size:14px;font-weight:700;color:var(--soft)}
+#placeKind{font:800 15px/1 var(--cond);letter-spacing:.12em;text-transform:uppercase;color:var(--haldi)}
+#placeDistance{margin-left:auto;font-size:15px;color:var(--chuna);white-space:nowrap;font-variant-numeric:tabular-nums}
+#placeCard p#placeFact{margin:10px 0 18px;font-size:15.5px;line-height:1.5}
+.cardActions{display:grid;grid-template-columns:1.2fr 1fr;gap:11px}
+.cardActions button{min-height:50px;border:2px solid var(--brass);border-radius:3px;font:400 19px/1 var(--sign)}
+.cardActions #travel{color:#fff;padding-top:5px;background:var(--teeth) repeat-x top/12px 7px,var(--sindoor);border-color:var(--haldi)}
+.cardActions #closeCard{grid-column:1/-1;min-height:44px;border:0;font:700 15px DM,sans-serif}
+@media(hover:hover){.cardActions button:hover{border-color:var(--haldi)}.cardActions #travel:hover{background-color:#d8371f}}
+#placeNear{margin:12px -22px 0}
+
+@media(max-width:1240px){
+ #mapFooter{display:none}
+ /* Leave the route action reachable even when its readout will not fit. */
+ #atlasUI #mapFooter:has(#unmark:not([hidden])){
+   display:flex;left:max(16px,var(--left));top:calc(max(16px,var(--top)) + 58px);
+   max-width:none;transform:none
+ }
+ #mapReadout{display:none}
+}
+/* A phone held sideways */
+@media(max-height:510px) and (orientation:landscape){
+ #atlasUI,#stage.atlas{--guide:320px}
+ #mapFilters{padding:3px;gap:2px;bottom:24px}#mapFilters button{width:44px;height:44px;padding:0}#mapFilters span{display:none}#mapFilters svg{width:24px;height:24px}
+ #mapZoom{grid-auto-flow:column;bottom:26px}#mapZoom button{width:44px;height:44px}
+ .atlas #modes{padding:0}#atlasNav button{padding:0 10px 0 8px;font-size:14px}
+ #placeList header{padding:8px 8px 0 16px;align-items:center}
+ #placeList header h2{font-size:14px;display:flex;align-items:baseline;gap:9px}#placeList header h2 span{font-size:23px}
+ #mapSearch{margin:4px 16px 0;height:44px}
+ #placeGroups{display:flex;overflow-x:auto;padding:8px 16px;touch-action:pan-x;scrollbar-width:none}.chip{flex:0 0 64px;min-height:44px}
+ .place{padding-inline:16px}
+ #placePhoto{aspect-ratio:auto;height:140px}#placePhoto:not([hidden])+.cardBody{margin-top:-62px}
+ .cardBody{padding:14px 16px}#placeNe{font-size:30px}#placeCard h2{font-size:19px}#placeCard p#placeFact{font-size:14px;margin:7px 0 11px}
+ .cardActions{grid-template-columns:1fr 1fr auto;gap:8px}.cardActions button{min-height:46px;font-size:16px}.cardActions #closeCard{grid-column:auto;padding:0 8px}
+ #placeNear{margin-inline:-16px}
+ .atlas #money{display:none}
+}
+/* A phone held upright: the guide is a sheet at the foot, peeking or open */
+@media(max-width:740px) and (orientation:portrait){
+ #atlasUI #mapFooter:has(#unmark:not([hidden])){left:12px;top:130px}
+ #atlasNav{left:12px;top:12px;gap:8px}#atlasNav button{padding:0 9px 0 7px;font-size:13px;gap:5px}#atlasNav svg{width:18px;height:18px}
+ .atlas #modes,.atlas:is(.guideOpen,.carded) #modes{top:12px;right:12px}
+ #mapFilters{left:12px;right:12px;top:68px;bottom:auto;padding:3px;gap:2px;justify-content:space-between}#mapFilters button{flex:1;width:auto;min-width:0;height:44px;padding:0}#mapFilters span{display:none}#mapFilters svg{width:24px;height:24px}
+ #placeList,#placeCard{top:auto;left:0;width:auto;border-left:0;border-top:2px solid var(--brass);padding-right:0}
+ #placeList{height:var(--sheet)}#atlasUI[data-guide=open] #placeList{height:72%}
+ #placeList header{display:none}
+ #atlasUI[data-guide=open] #placeList header{display:flex;align-items:center;padding:8px 8px 0 16px}
+ #placeList header h2{font-size:14px;display:flex;align-items:baseline;gap:9px}#placeList header h2 span{font-size:25px}
+ #mapSearch{margin:12px 16px 0}
+ #placeGroups{display:flex;overflow-x:auto;padding:10px 16px;touch-action:pan-x;scrollbar-width:none}.chip{flex:0 0 66px}
+ .place{padding-inline:16px}
+ #placeCard{max-height:76%}#placePhoto{aspect-ratio:2/1}
+ .cardBody{padding:16px 16px max(16px,env(safe-area-inset-bottom))}#placeNe{font-size:36px}#placeCard p#placeFact{margin:8px 0 14px}
+ .cardActions{grid-template-columns:1fr 1fr auto;gap:8px}.cardActions #closeCard{grid-column:auto;padding:0 10px}
+ #placeNear{margin-inline:-16px}
+ .atlas #money,.atlas:is(.guideOpen,.carded) #money{display:none}
+ .atlas #mapZoom,.atlas:is(.guideOpen,.carded) #mapZoom{right:12px;bottom:calc(var(--foot) + 24px)}
+ .atlas.guideOpen #mapZoom{bottom:calc(var(--sheet) + 32px)}
+ .atlas #credit,.atlas:is(.guideOpen,.carded) #credit{right:12px}.atlas.guideOpen #credit{bottom:calc(var(--sheet) + 8px)}
+ .atlas.carded #mapZoom,#atlasUI[data-guide=open] #mapZoom{display:none}
+}
+
+/* ---------- settings: the same rows on the title and in the pause sheet ---------- */
+#options label{min-height:44px;gap:14px}
+#options small{display:block;margin:1px 0 0;padding:0;font:600 13px/1.2 DM,sans-serif;letter-spacing:0;color:var(--haldi)}
+#options small::first-letter{text-transform:capitalize}
+#options select{appearance:none;-webkit-appearance:none;min-height:40px;min-width:136px;padding:0 34px 0 13px;border:2px solid var(--brass);border-radius:3px;color:var(--chuna);font:700 15px DM,sans-serif;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%23f7b71d' d='M0 0h12L6 8z'/%3E%3C/svg%3E") no-repeat right 12px center,var(--lac)}
+#options option{color:var(--chuna);background:var(--lac)}
+#options :is(select,input):focus-visible{outline:3px solid #fff;outline-offset:2px}
+#options input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;margin:0;border-radius:13px;border:2px solid var(--brass);background:radial-gradient(circle at 11px 50%,var(--soft) 7px,#0000 7.6px),var(--lac);cursor:pointer}
+#options input[type=checkbox]:checked{border-color:var(--haldi);background:radial-gradient(circle at 29px 50%,#fff 7px,#0000 7.6px),var(--sindoor)}
+/* Graphics: what the device can carry, each part of the picture, and its dials. */
+#options select{max-width:62%}
+/* While the picture is being set the sheet steps aside and lets the street show. */
+#guide:has(#options[open] #graphics[open]){margin-right:18px}
+#guide:has(#options[open] #graphics[open])::backdrop{background:#0000}
+#qualityWarning{margin:2px 0 8px;padding:7px 10px;border-left:4px solid var(--haldi);background:#f7b71d24;font:600 14px/1.35 DM,sans-serif}
+#graphics{margin:4px 0;border-block:1px solid #b98a3c66}
+#options #graphics summary{justify-content:flex-start;min-height:44px;align-items:center;padding:0}
+#graphics summary small{margin:0 0 0 auto}
+#strain{height:9px;border:2px solid var(--brass);border-radius:6px;overflow:hidden;background:var(--lac)}
+#strain i{display:block;height:100%;background:#57b36a;transition:width .25s}
+#strain[data-state=warn] i{background:var(--haldi)}#strain[data-state=bad] i{background:#e03a22}
+#strainText{margin:6px 0 8px;font:600 13px/1.35 DM,sans-serif}
+#graphics .looks{border-top:1px solid #b98a3c66;margin-top:6px;padding-top:6px}
+#plainGraphics{width:100%;min-height:42px;margin:8px 0 12px;border:2px solid var(--brass);border-radius:3px;background:var(--lac);color:var(--chuna);font:700 15px DM,sans-serif;cursor:pointer}
+#guide #options #graphics summary{padding-left:0}
+#deviceNote{margin:0;text-align:center;font:600 13px/1.3 DM,sans-serif;color:var(--chuna);text-shadow:0 1px 4px #000}
+#options[open]+#deviceNote{visibility:hidden}
+/* Clear of the close button, which stays in its corner while the sheet scrolls. */
+#guide #options{padding-right:54px}#guide #options summary{padding-left:54px}
+#guide #options small{color:var(--sindoor-deep)}
+#guide #options :is(select,input):focus-visible{outline-color:var(--enamel)}

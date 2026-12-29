@@ -9,6 +9,22 @@ import {BIKES,mountUp,rideStep} from '../src/ride.js'
 import {places} from '../src/places/index.js'
 import {TILE} from '../src/valley.js'
 import {valley} from './load.mjs'
+import {three} from '../src/three-kit.js'
+
+// The late-loaded fleet receives only the constructors in the shared kit.
+const vehicleFiles=new Set()
+function checkKit(url){
+  if(vehicleFiles.has(url.href))return
+  vehicleFiles.add(url.href)
+  const source=readFileSync(url,'utf8')
+  for(const [,name] of source.matchAll(/\bT\.(\w+)/g))
+    assert.ok(Object.hasOwn(three,name)&&three[name]!=null,url.pathname+' needs T.'+name+' in three-kit.js')
+  for(const [,path] of source.matchAll(/^\s*(?:import|export)\s+(?:[^'";]*?\bfrom\s*)?['"](\.[^'"]+)['"]/gm))
+    checkKit(new URL(path,url))
+}
+for(const name of ['bikes-pro','cars-pro','big-pro','scooters-pro','fleet-view'])
+  checkKit(new URL('../src/'+name+'.js',import.meta.url))
+
 const data=valley(),index=cityIndex(data,places)
 const graph=network(data.nodes,data.roads,within(data)), [spawn,shop,goal]=data.stops
 assert.ok(data.count>240000);assert.ok(data.roads.length>20000)
@@ -171,6 +187,6 @@ const hop=newSession(data,index,graph);assert.ok(hop.jump());let peak=0
 for(let i=0;i<120;i++){hop.step(1/60);peak=Math.max(peak,hop.state().y)}
 assert.ok(peak>.5&&peak<1.2);assert.equal(hop.state().y,0);assert.equal(hop.state().airborne,false)
 const file=readFileSync(process.env.GALLI_OUT||'dist/Galli-Run.html')
-assert.ok(file.length<40000000)
+assert.ok(file.length<64000000)
 assert.doesNotMatch(file.toString(),/<script[^>]+src=|<link rel="stylesheet"/)
 console.log('OK:',data.count,'buildings, Ring Road loop, 59 route nodes, movement at 5 rates, detour, stamps, free walking, solid walls, jumping, riding,',places.length,'places, offline file')

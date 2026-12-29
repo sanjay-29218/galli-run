@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {Q} from './quality.js'
+import {look} from './look.js'
 
 const vertexShader=`varying vec2 st;
 void main(){st=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
@@ -32,11 +34,13 @@ const finish=`
 varying vec2 st;
 uniform sampler2D frame,soft;
 uniform vec2 pixel;
-uniform float sharpness;
+uniform float sharpness,night,brightness,contrast,colour;
 vec3 film(vec3 x){
-  // ACES-style shoulder with a softer toe for cool nighttime shadows.
+  // ACES-style shoulder. A softer toe keeps cool shadows open at night; by day a firm one
+  // keeps shade, dark wood and wet joints dark instead of grey.
   x=max(vec3(0.),x*.78);
-  return (x*(2.51*x+.16))/(x*(2.43*x+.82)+.16);
+  float toe=mix(.06,.16,night);
+  return (x*(2.51*x+toe))/(x*(2.43*x+mix(.62,.82,night))+mix(.14,.16,night));
 }
 void main(){
   vec3 c=texture(frame,st).rgb;
@@ -58,24 +62,27 @@ void main(){
   #endif
   vec2 q=st-.5;
   c*=1.-.32*dot(q,q);
-  c=film(c);
-  c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,.944);
+  c=film(c*brightness);
+  c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,mix(1.07,.944,night)*colour);
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5;
-  gl_FragColor=vec4(sRGBTransferOETF(vec4(c,1.)).rgb+grain*.006,1.);
+  c=sRGBTransferOETF(vec4(max(c,0.),1.)).rgb;
+  gl_FragColor=vec4((c-.46)*contrast+.46+grain*.006,1.);
 }`
 
-export function picture(renderer,camera,small){
+export function picture(renderer,camera,small,night={value:0}){
   const gl=renderer.getContext(),hdr=!!gl.getExtension('EXT_color_buffer_float')
   const type=hdr?T.HalfFloatType:T.UnsignedByteType
   const support=gl.getInternalformatParameter(gl.RENDERBUFFER,hdr?gl.RGBA16F:gl.RGBA8,gl.SAMPLES)
   const samples=Math.min(4,support[0]??0)
-  let low=small
-  const frame=new T.WebGLRenderTarget(1,1,{type,samples:low?0:samples,depthTexture:low?null:new T.DepthTexture(1,1)})
+  // The inner picture can be smaller than the canvas; the last pass spreads it out.
+  let low=!Q.post,scale=Q.start
+  const count=()=>small&&!Q.post?0:Math.min(samples,Q.samples)
+  const frame=new T.WebGLRenderTarget(1,1,{type,samples:count(),depthTexture:low?null:new T.DepthTexture(1,1)})
   const soft=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
   const pixel=new T.Vector2(),flat=new T.Camera(),geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
   const uniforms={frame:{value:frame.texture},soft:{value:soft.texture},zbuffer:{value:frame.depthTexture},
-    pixel:{value:pixel},nearZ:{value:camera.near},farZ:{value:camera.far},sharpness:{value:0}}
+    pixel:{value:pixel},nearZ:{value:camera.near},farZ:{value:camera.far},...look,night}
   const pass=(fragmentShader,defines={})=>{
     const mesh=new T.Mesh(geo,new T.ShaderMaterial({uniforms,defines,vertexShader,fragmentShader,depthTest:false,depthWrite:false}))
     mesh.frustumCulled=false
@@ -83,27 +90,27 @@ export function picture(renderer,camera,small){
   }
   const half=pass(gather),final=pass(finish),simple=pass(finish,{LOW:1})
   // Link the passes ahead of the first picture, against the targets they draw to.
-  function warm(){
+  function warm(simply=low){
     const saved=renderer.getRenderTarget(),work=[]
-    for(const [mesh,target] of low?[[simple,null]]:[[half,soft],[final,null]]){
+    for(const [mesh,target] of simply?[[simple,null]]:[[half,soft],[final,null]]){
       renderer.setRenderTarget(target);work.push(renderer.compileAsync(mesh,flat))
     }
     renderer.setRenderTarget(saved)
     return Promise.all(work)
   }
-  function resize(level=0){
-    const quality=document.getElementById('quality')?.value
-    const simpleMode=quality==='low'||(small&&quality!=='high')
-    if(low!==simpleMode){
-      low=simpleMode
+  function resize(inner=scale){
+    scale=inner
+    if(low===Q.post||frame.samples!==count()){
+      low=!Q.post
       frame.dispose()
-      frame.samples=low?0:samples
+      frame.samples=count()
+      frame.depthTexture?.dispose()
       frame.depthTexture=low?null:new T.DepthTexture(1,1)
       uniforms.zbuffer.value=frame.depthTexture
     }
-    const {width:w,height:h}=renderer.domElement
+    const w=Math.round(renderer.domElement.width*scale),h=Math.round(renderer.domElement.height*scale)
     frame.setSize(w,h)
-    const divisor=level>=2?2.5:2
+    const divisor=Q.name==='medium'?2.5:2
     soft.setSize(low?1:Math.ceil(w/divisor),low?1:Math.ceil(h/divisor))
     pixel.set(1/w,1/h)
   }
@@ -142,9 +149,14 @@ export function picture(renderer,camera,small){
       throw Error('No GPU timing result')
     }finally{for(const q of Object.values(records))gl.deleteQuery(q)}
   }
-  function render(scene){
-    renderer.setRenderTarget(frame);renderer.render(scene,camera)
+  function render(scene,first,after){
+    uniforms.nearZ.value=camera.near
+    renderer.setRenderTarget(frame)
+    const clear=renderer.autoClear
+    if(first){first.render(camera);renderer.autoClear=false}
+    try{renderer.render(scene,camera)}finally{renderer.autoClear=clear}
     renderer.setRenderTarget(null);mark('scene')
+    after?.(frame,camera)
     compose()
   }
   function compose(){
@@ -183,5 +195,5 @@ export function picture(renderer,camera,small){
     }
     return result
   }
-  return {render,warm,resize,mark,inspect,sharpen:value=>{uniforms.sharpness.value=T.MathUtils.clamp(value,0,1)}}
+  return {render,warm,resize,mark,inspect}
 }

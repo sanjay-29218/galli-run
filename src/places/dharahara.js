@@ -1,3 +1,4 @@
+import {limewash,rich,visitor} from './civic.js'
 import {statue as carve,withStatues} from '../statues.js'
 // The two centres are distinct. See research/landmarks/dharahara.
 const X=312.53,Z=604.30, tau=Math.PI*2
@@ -48,8 +49,10 @@ export const dharahara={
     }
     return null
   },
+  visitors:[visitor([304,590],1.8,'photo'),visitor([323,584],-.4,'phone')],
   stops:[[309,586,'Tower steps'],[341,589,'Sundhara'],[289,582,'Old Dharahara']],
   draw:withStatues(function*(b,detail){
+    limewash(b,white,cream)
     // Size repeats by the real length of each wall, including the curved profiles.
     function box(x,z,w,d,y,h,c,a=0,id=material(c),roof=id){
       const corners=rect(x,z,w,d,a),m=metres(id)
@@ -77,7 +80,7 @@ export const dharahara={
     if(detail){
       for(let i=0;i<steps;i++){
         const r=outer-i*tread,y=.08+i*.23
-        turn(X,Z,[[y,r],[y+.23,r,0xdad5cf,48],[y+.23,i===9?7.35:r-tread,0xd4dbe0,54]],96)
+        turn(X,Z,[[y,r],[y+.23,r,0xdad5cf,48],[y+.23,i===9?7.35:r-tread,0xd4dbe0,54]],72)
         // Stagger the narrow joints between the curved facing stones.
         for(let j=0;j<36;j++){
           const a=(j+.5*(i%2))*tau/36
@@ -86,8 +89,10 @@ export const dharahara={
         }
       }
     }else drum(X,Z,.05,outer,2.33,cream,54,8.8,24)
+    yield
     b.lathe(X,Z,[[7.7,2.36],[7.7,2.91],[7.7,2.91],[radius(3.14),3.14],
       [radius(3.14),3.14],[radius(61),61]],white,50,detail?80:48,3)
+    yield
     for(let i=1;i<=7;i++){
       const y=3+i*7.2,r=radius(y)
       if(detail)turn(X,Z,[[y-.46,r+.005],[y-.21,r+.073,0xcac6bb,51]],80)
@@ -96,6 +101,7 @@ export const dharahara={
     }
     // Circular lights spiral with the stairs. The glass is inset in a plaster reveal.
     for(let i=0;i<27;i++){
+      if(i%9===0)yield
       const a=.36+i*.84,level=5.7+i*2.04,band=3+7.2*Math.round((level-3)/7.2)
       const y=Math.abs(level-band)<.99?band+(level<band?-.99:.99):level,r=radius(y)
       if(!detail){
@@ -126,6 +132,7 @@ export const dharahara={
     tower([[72.27,.98],[72.63,.98,bronze],[72.81,.72,gold],[73.52,.64,bronze],[73.88,.31,gold],
       [74.23,.45,bronze],[74.56,.2,gold],[79.6,.096,bronze],[80,0,gold]])
     if(detail)for(let i=0;i<11;i++)drum(X,Z,74.64+i*.43,.32-i*.014,.19,gold,56,.2-i*.009)
+    yield
     // Arched north entrance with stepped stone architrave.
     for(const a of [-1.38,1.76]){
       radial(a,7.43,3.25,.52,2.38,3.55,cream)
@@ -201,15 +208,25 @@ export const dharahara={
         box(...at(0,d/2+.13),w,.16,h-.92,.11,iron,a)
       }
     }
+    yield
     halls.forEach(p=>hall(p))
     arcs.forEach(p=>hall(p,true))
     if(!detail)return
     yield
     // Paving and landscaped courts.
     park.forEach((p,i)=>b.flat([[341,583],p,park[(i+1)%park.length]],.063,0xc7cbd0,60,[0,1,2],2))
+    // Darker stone bands lay the open plaza out in bays around the tower.
+    const covered=(x,z)=>Math.hypot(x-X,z-Z)<17||Math.hypot(x-282.93,z-597.38)<11||Math.hypot(x-334.82,z-609.34)<9||
+      Math.abs(x-340)<14.5&&Math.abs(z-573)<12||lawns.some(([u,v,w,d])=>Math.abs(x-u)<w/2+1&&Math.abs(z-v)<d/2+1)||x<276||z<546||z>616||x>403||(x>374&&z>600)
+    for(let i=0;i<27;i++)for(let j=0;j<15;j++){
+      const x=275+i*5,z=545+j*5
+      if(!covered(x+2.5,z))b.flat(rect(x+2.5,z,5,.42),.078,0x8d8a88,54,undefined,2)
+      if(!covered(x,z+2.5))b.flat(rect(x,z+2.5,.42,5),.086,0xb09a8c,54,undefined,2)
+      if(!covered(x+2.5,z+2.5)&&(i+j)%2)b.flat(rect(x+2.5,z+2.5,2.1,2.1,Math.PI/4),.08,0xb7a596,60,undefined,2)
+    }
     for(const [x,z,w,d] of lawns){
       box(x,z,w,d,.06,.14,cream,0,49,54)
-      b.flat(rect(x,z,w-.55,d-.55),.23,0xe0e4d1,45,undefined,2.5)
+      b.flat(rect(x,z,w-.55,d-.55),.23,0xbfe3a8,45,undefined,2.5)
     }
     for(const [x,z] of [[298,586],[321,587],[321,564],[353,591],[375,581],[355,564],[298,550],[370,606]]){
       drum(x,z,.06,.29,.56,iron,56,.21,8)
@@ -218,16 +235,42 @@ export const dharahara={
       drum(x,z,4.13,.26,.56,0xf4e6ad,52,.36,8)
       drum(x,z,4.69,.47,.34,iron,56,0,8)
     }
-    for(const r of [14.3,15.1,16.6])turn(X,Z,[[.108,r],[.108,r+.27,0xb8aba0,54]],96)
+    for(const r of [14.3,15.1,16.6])turn(X,Z,[[.108,r],[.108,r+.27,0xb8aba0,54]],72)
+    yield
     for(const [x,z,w,d,a] of fences){
       box(x,z,w,d,.07,.39,cream,a,53,54)
       box(x,z,w,.1,1.37,.1,iron,a)
       const n=Math.ceil(w/.78)
       for(let i=0;i<n;i++){
         const t=i%6===0?.25:.065
-        box(...point(x,z,w*((i+.5)/n-.5),a),t,t,.46,1.12,t>.1?cream:iron,a)
+        const u=w*((i+.5)/n-.5)
+        if(t>.1)box(...point(x,z,u,a),t,t,.46,1.12,cream,a)
+        else b.wall(point(x,z,u-t/2,a),point(x,z,u+t/2,a),.46,1.58,iron,56)
       }
     }
+    yield
+    if(rich){
+      // Stone seats at the perimeter of the raised beds and recessed step lights.
+      for(const [x,z,w,d] of lawns){
+        for(const t of [-1,1]){
+          const u=x+t*w*.24,v=z+d*.5-.26
+          for(const k of [-1,1])box(u+k*.75,v,.32,.4,.21,.32,cream)
+          for(let j=0;j<4;j++)box(u,v-.18+j*.12,2,.105,.53,.08,0x926349,0,30)
+        }
+      }
+      for(let j=0;j<36;j++){
+        const a=j*tau/36
+        for(let i=0;i<9;i+=4)radial(a,outer-i*tread+.018,.32,.046,.15+i*.23,.08,0xffdfaa,89)
+      }
+      for(const t of [-1.38,1.76])for(const k of [-1,1]){
+        const a=t+k*.29
+        radial(a,7.49,.43,.44,2.4,2.82,iron)
+        radial(a,7.55,.36,.46,5.22,.72,0xfed49b,89)
+        radial(a,7.55,.61,.68,5.94,.14,bronze)
+        for(const y of [2.46,3.18,5.02])radial(a,7.49,.54,.59,y,.13,bronze)
+      }
+    }
+    yield
     for(const [x,z,r] of pools){
       turn(x,z,[[.06,r],[.61,r,cream,53],[.61,r-.52,white],[.42,r-.52,cream],[.42,0,white,44]],36)
       drum(x,z,.4,.86,1.4,cream,53,.4)
@@ -237,12 +280,14 @@ export const dharahara={
         const a=j*tau/10
         b.blob(...point(x,z,.15,a),2.58+.14*Math.sin(j*7),.025,.057,.025,0xd3e5ec,52,6)
       }
+      yield
       for(let i=0;i<12;i++){
         const at=t=>point(x,z,(r-.94)*(1-t)+1.32*t,i*tau/12),height=t=>.41+t*1.75+3.15*t*(1-t)
         for(let j=0;j<8;j++)b.beam(at(j/8),at((j+1)/8),height(j/8),height((j+1)/8),.023,0xc7d6df,52)
         b.blob(...at(.01),.434,.095,.029,.093,0xc6d7dd,52,8)
       }
     }
+    yield
     // Sundhara. Recess the five gilt makara mouths between tiers of masonry.
     const sx=340.22,sz=572.97
     b.flat(rect(sx,sz,27,22),.096,0xaba69a,54,undefined,2)
@@ -253,7 +298,9 @@ export const dharahara={
         box(sx,sz+s*(d-1)/2,w-2,1,.09,h-.025,0xc9b8a2,0,53,54)
       }
     }
+    yield
     for(let i=-2;i<=2;i++){
+      if(i%2)yield
       const x=sx+i*4,z=sz-7.8+Math.abs(i)*.74
       box(x,z-1,2.15,3,.1,1.44,0x998579,0,53,54)
       box(x,z+.54,1.47,.16,.19,1.24,iron,0,31)

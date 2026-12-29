@@ -2,6 +2,7 @@
 // After player physics: missions.update(dt,player); drain missions.events (shift), show missions.state().
 // On interact: missions.start(missions.near(player.pos)?.id); consume missions.request once, then set it to null.
 // Cancel: missions.quit(). Before render: view.update(missions.state(),missions.list(),camera,dt,index.level).
+import {neighbourhood} from './jobs-story.js'
 import {BIKES} from './ride.js'
 import {CARS} from './car.js'
 import {CRAFT} from './flight.js'
@@ -16,11 +17,13 @@ export function lanePoint(index,n){
 }
 // Map bake
 const runs=[[[1785,-85,265,-192,-1475,251,-1770,1785],[385,618,1071,675,1026,550,328]],[[135450,-135090,-135082,-135079,136023,135494,135806,135450],[516,270,123,2904,1300,1159,477]],[[27726,-27412,28255,-28248,27767,-41122,40239,27726],[806,875,255,470,524,572,1860]],[[95579,96439,-95635,95659,95855,95862,-2082,95579],[1333,242,656,610,200,469,1468]],[[53083,-53579,-53066,53246,-53943,53450,55050,53083],[287,441,527,730,437,462,648]],[[14192,14229,14248,14270,15396,7912,-8025,14192],[233,447,631,700,871,1230,1182]],[[717,685,1143,43600,-92496,-1561,1974,717],[498,718,1092,689,382,273,450]],[[-97436,-97453,-94125,94420,94582,1042,2081,-97436],[328,539,680,1093,969,398,401]],[[41129,38817,39000,-38881,40746,41142,41341,41129],[608,1869,412,659,612,591,665]],[[85307,-85169,-84958,-84681,84473,83505,84068,85307],[297,324,413,299,394,571,344]]]
+const ways=[[385,382,751,363,697,386,328],[516,270,123,870,506,588,477],[293,295,255,470,382,527,546],[213,242,652,501,200,469,384],[287,441,527,657,410,462,648],[233,447,631,603,871,1037,621],[497,278,529,689,382,273,386],[328,539,470,444,500,398,401],[608,587,412,659,612,369,519],[297,324,413,299,394,571,344]]
 const gullies=[[[642,299,302,306,-178,-655,-652,-648,-61,-57,-54,-47,-42,1787],[111,79,89,72,76,68,90,66,90,85,86,75,102]],[[600,-581,-127,-125,-116,-109,95601,95604,703,263,-2082,-95685],[80,96,66,78,74,64,64,85,67,73,62]],[[1055,-805,-796,-792,-678,-676,-674,92452,-92649,-92641,-92635,-92496,-92494],[67,68,66,93,76,65,88,65,65,69,66,81]],[[95745,-95741,95758,95761,95707,95710,95738,95740,-95851,-95847,-95840,-95833,-95830,96438,96439,96441,96443,-97465,-2081,-516],[65,76,74,76,92,93,73,65,83,68,65,80,95,68,72,83,76,147,123]],[[39948,-39947,40028,40032,-39784,-39781,39738,39742,39746,27556,27561,-40007,-27728,-27722,-27717,-40262,41204,40453,40300,40302,27572,-28350,-28346],[104,89,69,91,77,84,65,69,90,80,76,69,64,65,74,65,81,65,68,80,73,53]],[[79176,79180,79137,79141,92719,-92721,-667,-662,-657,-652,-62],[67,80,75,96,88,69,76,75,95,124]],[[78927,78929,78937,20685,20672,20362,20366,20367,43011,-43151,-43146,-43266,-43263],[66,72,73,68,68,97,66,96,69,75,93,53]]]
 const circuit=[[18929,19033,77688,77695,77702,78503,77711,81717,81737,81774,81782,84499,84513,110099,110943,111685,110654,110665,111115,111125,113534,113541,113549,126021,126041,125261,-120385,-120375,-123748,-123268,-108663,-108651,-109316,108647,107588,103321,103775,103336,103232,103252,103265,70726,56711,56732,55948,-50935,50911,51215,49436,49520,34232,33736,34009,33122,23979,24628,23967,25851,25855,25866,26652,25796,25802,16108,16117,16146,13935,13943,13951,13960,18617,18929],[393,379,360,386,357,375,355,375,354,398,515,433,363,420,380,357,357,356,361,355,371,360,298,372,357,378,354,383,355,364,353,293,363,362,415,358,358,355,365,352,569,361,379,401,415,491,359,365,411,442,431,352,364,364,559,392,365,394,420,370,509,371,379,380,539,418,357,361,352,418,340]]
 const taxis=[1012,97567,-70717,-109459,-19117,53418,41129,-95738,45410,92489,51230,85423,135442,27593]
 const fares=[[0,1346,5452,5031,5281,4309,4692,1922,2330,2197,5406,4132,6292,6269],[3770,0,4805,4384,7725,4465,5914,1719,2486,3419,5562,3930,5645,7491],[7838,4711,0,3204,11696,3381,8808,5690,4862,7488,2105,7901,4465,7075],[7408,3980,3189,0,10268,4037,9553,4262,5042,7058,5234,6472,1856,10204],[5051,6397,10070,10426,0,7474,4626,6051,5494,4700,8571,4423,11687,6231],[6763,4477,3083,4326,9497,0,8193,5456,1984,6413,1584,7667,5587,6461],[5363,6709,9013,9408,6465,6456,0,7284,4477,5012,7553,8382,10669,2128],[5357,1112,5804,4629,6006,5577,6557,0,3598,5007,6674,2211,6373,8134],[4993,2707,4790,5146,7727,2194,7138,3686,0,4643,3291,5897,6407,7781],[350,1696,5803,5381,5301,4659,4713,2272,2680,0,5757,4483,6642,6290],[8143,5857,1842,5045,10497,1884,6987,6836,3364,7793,0,9047,6306,5255],[5830,3285,7978,6802,4405,7750,7030,2288,5771,5480,8848,0,8547,8607],[8663,5236,4445,1937,12320,5293,10808,6313,6298,8313,6490,8524,0,11460],[6655,8001,6984,10187,6429,6984,1844,8577,5769,6305,6070,9592,11448,0]]
 const outings={"firstRide":[[1977,683],[443]],"firstDrive":[[683,1],[785]],"climb":[[-14201,13612,-11610,11881],[1413,656,253]],"descent":[[11595,13159,-13240,13874],[666,994,406]],"kopan":[[136152,141481,143657],[2171,2310]],"tihar":[[1512,825,-264,-95829],[427,552,1415]],"night":[[-53379,45585,92971,-97543],[1836,926,3104]],"bus":[[84502,125261,107574,50913,24623,13937,18927],[5073,2875,5253,3381,4890,1593]]}
+const hillWay=[1538,1727]
 // End bake
 
 const areas=[
@@ -48,32 +51,6 @@ const ranks=['New Road','Durbar Marg','Tribhuvan airport','Chabahil','Kalanki','
 const lines=['Namaste! I have a bus to catch.','A little shade at the other end would be lovely.','My family is already at the table.','I promised I’d be there before the tea went cold.','Bistārai, please. I’m carrying a cake.']
 const drops=['The steam’s still in the box!','Dhanyabad. Just in time.','You remembered the achar!','Come back for tea sometime.','Everyone’s here. Let’s eat!']
 const medalNames=['bronze','silver','gold']
-const facts=[
-  'The eastern staircase climbs 365 steps to the stupa.',
-  'The path around the stupa is called a kora. Walk clockwise with the pilgrims.',
-  'The temple stands on the west bank of the Bagmati.',
-  'Look for the remains of the older tower beside the new one.',
-  'A narrow causeway leads to the temple in the middle of the pond.',
-  'Look for the stone spires of Krishna Mandir among the tiered roofs.',
-  'The former royal palace is now a museum.',
-  'The name Singha Durbar means Lion Palace.',
-  'The runway stretches more than three kilometres from end to end.',
-  'The stadium has an oval running track around its football pitch.',
-  'The garden has a small amphitheatre with grassy terraces.',
-  'Look for the painted petals of a lotus on the traffic island.',
-  'The broad forecourt faces New Baneshwor.',
-  'Two stone lions keep watch at the entrance to this monastery.',
-  'Look up to count the five tiers of the temple roof.',
-  'The stupa sits in a courtyard just off the busy streets of Chabahil.',
-  'Ghantaghar means clock tower. Look west for Rani Pokhari.',
-  'The temple sits beside the open ground of Tundikhel.',
-  'A tall wooden chariot carries the deity through Patan during the jatra.',
-  'Look for the swords hanging under the temple roof.',
-  'A pair of elephants guards the steps on the Kirtipur ridge.',
-  'Four small chaityas stand around the central stupa.',
-  'Bais means twenty-two. Count the spouts beside the pool.',
-  'The monastery looks south over Boudha from Kopan hill.'
-]
 const bearing=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1])
 const dist2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2
 const stop=(at,instruction,radius=4,other)=>({at,instruction,radius,...other})
@@ -93,25 +70,26 @@ function job(id,kind,title,place,blurb,vehicle,at,steps,extra){
 }
 // Time budget includes acceleration, bends and the hand-offs. No time
 // pressure for walking, sightseeing, collecting stamps or taking pictures.
-function timing(vehicle,distance,pace,overhead=4){
+// `way` is the length of the shown route where that ignores one-way streets.
+function timing(vehicle,distance,pace,overhead=4,way=distance){
   const top=(BIKES[vehicle]??CARS[vehicle]??CRAFT[vehicle]).top
-  const par=distance/(top*pace)
-  return {distance,gold:Math.ceil(overhead+par),silver:Math.ceil(overhead+par*1.26),bronze:Math.ceil(overhead+par*1.68)}
+  const par=way/(top*pace)
+  return {distance,gold:Math.ceil(overhead+par),silver:Math.ceil(overhead+par*1.26),bronze:Math.ceil(overhead+par*1.85)}
 }
 function momo(index,i,seed){
   const [place,title,blurb,start,count]=areas[i],rand=random(seed^0x51ed270b)
   const [path,ds]=runs[i],n=ds.length,steps=[],extra=seed!==undefined
-  let j=extra?(start+1+rand(n-1))%n:start,distance=0
+  let j=extra?(start+1+rand(n-1))%n:start,distance=0,way=0
   while(extra&&(j===start||taxis.includes(path[j])))j=(j+1)%n
   const first=lanePoint(index,path[j]),total=extra?3+rand(3):count
   for(let k=0;k<total;k++){
-    distance+=ds[j];j=(j+1)%n
+    distance+=ds[j];way+=ways[i][j];j=(j+1)%n
     const p=lanePoint(index,path[j])
     steps.push(stop(p.at,'Slow to deliver · '+p.street,5,{...p,slow:3.8}))
   }
   return job(extra?'special':'momo-'+i,'momo',extra?'Momo rush #'+(seed+1):title,place,
     extra?total+' hot deliveries around '+place+'.':'Momo rush · '+blurb,'cargo',first.at,steps,
-    {...first,...timing('cargo',distance,.72,4+total*4),generated:extra})
+    {...first,...timing('cargo',distance,.72,4+total*4,way),generated:extra})
 }
 function race(index,id,kind,vehicle,[place,title,blurb],[path,ds],first=0,last=ds.length){
   const start=lanePoint(index,path[first]),steps=[],ring=kind==='ring'
@@ -150,7 +128,7 @@ function walks(places,index){
   const order=[4,6,0,1,2,8,7,9,5,3,17,11,12,14,13,18,21,19,20,22,23,15,16,10]
   for(let i=order.length;i<places.length;i++)order.push(i)
   out.push(job('wonders','wonders','Valley album',pond.name,'Visit all '+order.length+' places. Collect stamps as you explore or follow this trail.',null,
-    spot(pond,1),order.map(i=>stop(spot(places[i]),places[i].name+' · '+places[i].stops[0][2],i===4?30:9,{fact:facts[i]??places[i].stops[0][2],name:places[i].name}))))
+    spot(pond,1),order.map(i=>stop(spot(places[i]),places[i].name+' · '+places[i].stops[0][2],i===4?30:9,{page:i,fact:places[i].stops[0][2],name:places[i].name}))))
   const photos=[
     [hill,1,2,hill.at,'Above the steps'],[dome,1,2,dome.at,'Eyes of Boudha'],
     [tower,2,0,tower.at,'Against the sky'],[pond,2,1,pond.at,'Still water'],
@@ -162,22 +140,23 @@ function walks(places,index){
     out.push(job('photo-'+out.length,'photo',title,p.name,'Find the frame at '+p.stops[end][2]+'.',null,Array.isArray(start)?start:spot(p,start),[
       stop(at,'Stand still facing '+dir+' · '+p.stops[end][2],3,{heading,photo:true,hold:1,slow:.65})]))
   }
-  // One small string of flags at each public approach, then detours
-  // to viewpoints, bridges and corners away from the main road.
+  // Place IDs are append-only. Opt in shrine precincts, historic squares,
+  // monasteries, ghats and hills only. Preserve gaps in pre-filter journals.
+  const sites=new Set([0,1,2,5,13,14,15,17,18,19,20,21,23,24,25,26,27,28,29,30,31,33,34,35,36,37,38,39,40,42,45,46,47,48,51,53,54,55,56,58,59,60,62,63,66,67])
   const flags=[]
-  for(const p of places)for(const [x,z,name] of p.stops){
+  let slot=0
+  for(const [i,p] of places.entries())for(const [x,z,name] of p.stops){
     if(name==='Apron'||name==='Grand staircase'||name==='Singha Durbar')continue
-    flags.push(stop([x,z],p.name+' · '+name,2.8,{token:true}))
+    if(sites.has(i))flags.push(stop([x,z],p.name+' · '+name,2.8,{token:true,slot,site:i}))
+    slot++
   }
+  // The old journal ended with six hillside and stupa stops, then eight
+  // street detours. Keep the old numbering, even for the retired detours.
   for(const [x,z,name] of [
     [-1635.35,-933.75,'Eastern steps'],[-1714.35,-966.75,'Eastern steps'],[-1778.35,-978.75,'Eastern steps'],
     [5278,-1716,'Boudhanath'],[5211,-1662,'Boudhanath'],[5230,-1663,'Boudhanath']
-  ])flags.push(stop([x,z],name,2.8,{token:true}))
-  for(const [i,j] of [[0,4],[1,7],[2,7],[3,9],[4,8],[5,4],[6,5],[4,13]]){
-    const p=lanePoint(index,gullies[i][0][j])
-    flags.push(stop(p.at,p.street,2.8,{token:true}))
-  }
-  out.push(job('flags','flags','Strings of colour','Asan','Find '+flags.length+' strings of prayer flags on foot. You can collect them even between jobs.',null,lanePoint(index,-54).at,flags,{tokens:flags}))
+  ])flags.push(stop([x,z],name,2.8,{token:true,slot:slot++}))
+  out.push(job('flags','flags','Strings of colour','Asan','Find '+flags.length+' strings of prayer flags on foot. You can collect them even between jobs.',null,lanePoint(index,-54).at,flags,{tokens:flags,slots:slot+8}))
   return out
 }
 
@@ -230,7 +209,7 @@ function stories(data,index,places){
       return stop(p.at,instruction,vehicle==='micro'?10:6,{...p,line,slow:pass?undefined:opts.dwell ? .9 : 2.4,hold:opts.dwell})
     })
     return job(id,opts.kind??'story',title,place,blurb,vehicle,first.at,steps,{...first,distance,...opts,
-      ...(opts.pace?timing(vehicle,distance,opts.pace,12):{})})
+      ...(opts.pace?timing(vehicle,distance,opts.pace,12,sum(ds.map((d,i)=>opts.way?.[i]??d))):{})})
   }
   // The lane first bends south around Kasthamandap before turning east.
   const start=data.nodes[data.stops[0]].slice()
@@ -255,8 +234,8 @@ function stories(data,index,places){
     ],{requires:'climb',coast:true}),
     ride('kopan','Steam on the hill','Boudha','Two plates of momo for the gardeners up at Kopan. Keep the lid on.','cargo',[
       ['Slow to collect the achar','Almost forgot the pickle!'],['Slow down near Kopan']
-    ],{kind:'momo',pace:.65,requires:'kora'}),
-    ride('tihar','Three marigold strings','Asan','Three homes need sayapatri for Tihar. Deliver the garlands before deusi.','scooter',[
+    ],{kind:'momo',pace:.65,way:hillWay,requires:'kora'}),
+    ride('tihar','Three marigold strings','Asan','Three homes need sayapatri for Tihar. Deliver the garlands before deusi.','chari',[
       ['Slow at the first doorstep','One over the door, please.'],['Stop for the second family','The children made the rangoli.'],['Last garland for Thamel']
     ],{hour:19,tihar:true}),
     ride('night','One more story','New Baneshwor','The meeting ran late. Your passenger has enough stories for the ride home.','taxi',[
@@ -270,7 +249,7 @@ function stories(data,index,places){
       stop([5340,-3920,125],'Hover by Kopan · 125 m',58,{slow:4,hold:4,alt:25,line:'Team aboard. Back to the apron.'}),
       stop([4910,790,0],'Land and stop on the apron',26,{land:true,slow:1.5})
     ],{spawn:[4910,790]}),
-    job('dawn','photo','Three white domes','Swayambhu','Make a dawn photo diary on foot, from the hill to Boudha.',null,[-1736.35,-972.75],dawn,{hour:6.25}),
+    job('dawn','photo','Three white domes','Swayambhu','Three stupas from the hill to Boudha, 7 km. Take any ride in between and get off for each picture.',null,[-1736.35,-972.75],dawn,{hour:6.25,any:true}),
     job('chariot','walk','A coil of rope','Patan','The chariot crew needs rope for the jatra. Ask along the way.',null,at(14,1),[
       stop(at(13),'Meet the weaver at the lion gate',5,{line:'The rope is ready. Take both ends.'}),
       stop(at(5,1),'Gather helpers at Patan Museum',5,{line:'La, let’s carry it together.'}),
@@ -295,104 +274,74 @@ function stories(data,index,places){
   ]
 }
 
-// Bhaktapur and the highway east. Stops use the same signed lane references
-// and travel rules as the old-town jobs.
-function bhaktapur(index,places){
-  const airport=places[8]
-  const nyat=places[24],bhai=places[25],palace=places[26],datt=places[29],pujari=places[30],pokhari=places[32]
-  const directions=['north','north-east','east','south-east','south','south-west','west','north-west']
-  const dir=h=>directions[(Math.round(h*4/Math.PI)+8)%8]
-  const lane=n=>lanePoint(index,n)
-  const startJuju=lane(163937),endJuju=lane(taxis[0])
-  const startPots=lane(163798),endPots=lane(153372)
-  const busLanes=[49995,65646,67284,152783,151048,-163443]
-  const busNames=[['Jadibuti','Jadibuti! Aau, aau.'],['Kaushaltar','Kaushaltar! Room inside.'],
-    ['Thimi · Gatthaghar','Sano Thimi! Bhaktapur next.'],['Sallaghari','Sallaghari! Hold tight.'],
-    ['Drop off in Bhaktapur','Bhaktapur pugyo! Dhanyabad.']]
-  const startBus=lane(busLanes[0])
-  const busSteps=busLanes.slice(1).map((n,i)=>{
-    const p=lane(n),[instruction,line]=busNames[i]
-    return stop(p.at,instruction,10,{...p,line,slow:.9,hold:1.4})
-  })
-  const oldLane=lane(-163288)
-  const shots=[
-    [nyat.stops[1],nyat.at,'Nyatapola’s five tiers'],
-    [palace.stops[1],[11790.61,3747.3],'the 55 windows'],
-    [datt.stops[0],[12463.05,3603.64],'Dattatreya’s carvings'],
-    [pujari.stops[0],[12479.76,3609.96],'the Peacock Window']
-  ]
-  const photoSteps=shots.map(([p,look,name])=>{
-    const at=p.slice(0,2),heading=bearing(at,look)
-    return stop(at,'Stand still facing '+dir(heading)+' · '+name,3,{heading,photo:true,hold:1,slow:.65})
-  })
-  const pad=[4910,790]
-  const hover=(x,z,y,name)=>stop([x,z,y],'Hover at '+y+' m · '+name,66,{slow:5,hold:2.5,alt:32})
-  return [
-    job('juju','story','Juju dhau to New Road','Taumadhi','Bhaktapur’s juju dhau, straight from Taumadhi to New Road before it warms.','moto',startJuju.at,[
-      stop(startJuju.at,'Load the juju dhau at Taumadhi',6.5,{...startJuju,slow:1.5,line:'Set firm in its clay pot. Keep it steady to New Road.'}),
-      stop(endJuju.at,'Deliver to New Road · '+endJuju.street,6.5,{...endJuju,slow:1.5,line:'Dhanyabad! Still cool.'})
-    ],{...startJuju,distance:17831,mode:'cab',...timing('moto',17831,.7,6)}),
-    job('pottery-run','story','Clay pots for Thimi','Pottery Square','A gentle run from Pottery Square to a shop in Thimi. Not one pot should crack.','tempo',startPots.at,[
-      stop(startPots.at,'Load the clay pots at Pottery Square',6,{...startPots,slow:1.6,line:'Pots stacked. Bistārai, please.'}),
-      stop(endPots.at,'Stop gently at the Thimi shop',6,{...endPots,slow:2.2,line:'Dhanyabad. Not a single crack.'})
-    ],{...startPots,distance:7983,mode:'cab',...timing('tempo',7983,.65,8)}),
-    job('micro-bhaktapur','story','Bhaktapur microbus','Koteshwor','A morning shift on the Araniko Highway, calling at every stop to Bhaktapur.','micro',startBus.at,busSteps,
-      {...startBus,distance:7641,mode:'cab',...timing('micro',7641,.62,16)}),
-    job('photo-bhaktapur','photo','Four Bhaktapur frames','Bhaktapur','A slow photo walk to Nyatapola, the 55-Window Palace, Dattatreya and the Peacock Window.',null,photoSteps[0].at,photoSteps),
-    job('dawn-bhaktapur','story','Sayapatri at dawn','Siddha Pokhari','Carry sayapatri from Siddha Pokhari through the old lanes to Bhairavnath and Dattatreya.',null,spot(pokhari,1),[
-      stop([...oldLane.at],'Follow the old lane east',5,{line:'The shutters are just opening.'}),
-      stop(bhai.stops[0].slice(0,2),'Leave flowers at Bhairavnath',6,{line:'Baje hangs the first garland.'}),
-      stop(datt.stops[0].slice(0,2),'Bring the last bunch to Dattatreya',6,{line:'The morning puja can begin.'})
-    ],{hour:6.25}),
-    job('heli-bhaktapur','flight','Bhaktapur sky charter',airport.name,'Fly from Kathmandu airport to circle Bhaktapur’s temples, then land back at the apron.','heli',[4640,840],[
-      hover(11873,3831,160,'Nyatapola'),
-      hover(11773,3747,150,'Bhaktapur Durbar Square'),
-      stop([...pad,0],'Land and stop on the apron',26,{land:true,slow:1.5})
-    ],{spawn:pad})
-  ]
-}
 const valid=n=>Number.isSafeInteger(n)&&n>=0?n:0
 function read(save){
-  try{return save?.get()??{}}catch{return {}}
+  try{
+    const data=save?.get()
+    return data&&typeof data==='object'&&!Array.isArray(data)?data:{}
+  }catch{return {}}
 }
-export function createMissions({data,index,graph,places=index.places,save}){
+// Offline tools use the full catalogue. The page adds the second part with the map book.
+export function createMissions(options){
+  const game=openingJobs(options)
+  game.extend(neighbourhood)
+  return game
+}
+// Jobs without a clock pay by the way to go. Doing one again pays about a third.
+function strolls(m){
+  if(m.intro||m.fight||m.steps[0].fight||m.kind==='wonders'||m.kind==='flags')return 120+m.steps.length*20
+  const metres=m.steps.reduce((n,t,i)=>n+Math.sqrt(dist2(t.at,i?m.steps[i-1].at:m.spawn??m.at)),0)
+  return (m.kind==='photo'?40:m.kind==='flight'?120:50)+m.steps.length*20+(m.kind==='flight'?.012*metres:.15*Math.min(3500,metres))
+}
+export function openingJobs({data,index,graph,places=index.places,save}){
   // All the pathfinding happens in missions-check. Creation and play touch
   // only the referenced lanes, never the whole graph or the building atlas.
   const saved=read(save),events=[],records=Object.create(null)
   let money=valid(saved.money),seed=valid(saved.seed)>>>0,rides=valid(saved.rides)>>>0
   const list=areas.map((_,i)=>momo(index,i))
-  for(let i=0;i<trials.length;i++)list.push(race(index,'dash-'+i,'gully',i%2?'scooter':'cycle',trials[i],gullies[i],0,i===4?14:undefined))
+  for(let i=0;i<trials.length;i++)list.push(race(index,'dash-'+i,'gully',i%2?'chari':'cycle',trials[i],gullies[i],0,i===4?14:undefined))
   list.push(
-    race(index,'north','ring','moto',['Kalanki','North sprint','Ride through Balaju and finish in Chabahil.'],circuit,0,32),
+    race(index,'north','ring','baagh',['Kalanki','North sprint','Ride through Balaju and finish in Chabahil.'],circuit,0,32),
     race(index,'south','ring','hatch',['Koteshwor','South sprint','Take the southern arc to Kalanki.'],circuit,45),
-    race(index,'lap','ring','moto',['Balaju','All the way round','One complete lap of Ring Road, back to Balaju.'],
+    race(index,'lap','ring','baagh',['Balaju','All the way round','One complete lap of Ring Road, back to Balaju.'],
       [circuit[0].slice(11).concat(circuit[0].slice(1,12)),circuit[1].slice(11).concat(circuit[1].slice(0,11))]),
     ...walks(places,index),...flights(places[8]),
     job('thieves','walk','The missing satchel','Thamel','Two bag thieves are cornered off Thamel Marg. Make them give up.',null,[224,-953],
       [{at:[224,-953],radius:19,instruction:'Chase off both bag thieves',fight:2}],
-      {opening:'“That’s my bag!”  ·  Three punches in a row finish with a kick.'}))
+      {opening:'“That’s my bag!”  ·  Block what comes, then hit back. A kick opens a guard.'}))
   for(const m of stories(data,index,places)){
     if(!m.intro)m.opening=m.blurb
     list.push(m)
   }
-  for(const m of bhaktapur(index,places))list.push(m)
   const flags=list.find(m=>m.kind==='flags'),wonders=list.find(m=>m.kind==='wonders')
   const tokens=flags.tokens,stamps=wonders.steps
   let found=0,visited=0
-  for(const m of list){
+  let extra
+  function extend(factory){
+    if(extra)return
+    extra=factory({index,places,spot,taxis,lanePoint,job,stop,bearing,timing,events,saved,persist,
+      spend(cost){if(money<cost)return false;money-=cost;return true}})
+    for(const t of stamps)t.fact=extra.facts[t.page]??t.fact
+    for(const m of extra.jobs){restore(m);list.push(m)}
+    unlock()
+  }
+  for(const m of list)restore(m)
+  function restore(m){
     const r=saved.records?.[m.id]
     if(r&&Number.isFinite(r.best)&&r.best>=0&&medalNames.includes(r.medal)){
       records[m.id]={best:r.best,medal:r.medal}
       Object.assign(m,records[m.id],{done:true})
     }
   }
-  // Each version ends with 14 detours, after its landmark approaches.
+  // Added places precede the last 14 slots. Retired sites keep their old
+  // bits and money, but never count toward a different location.
   const oldCount=Array.isArray(saved.flags)?saved.flags.length:0
-  const added=oldCount>=38&&oldCount<tokens.length?tokens.length-oldCount:0
-  for(const [i,t] of tokens.entries()){
-    const slot=added&&i>=oldCount-14?(i<tokens.length-14?-1:i-added):i
-    if(slot>=0&&saved.flags?.[slot]===true){t.done=true;found++}
-  }
+  const added=oldCount>=38&&oldCount<flags.slots?flags.slots-oldCount:0
+  const journal=Array.from({length:flags.slots},(_,i)=>{
+    const slot=added&&i>=oldCount-14?(i<flags.slots-14?-1:i-added):i
+    return slot>=0&&saved.flags?.[slot]===true
+  })
+  for(const t of tokens)if(journal[t.slot]){t.done=true;found++}
   for(const [i,t] of stamps.entries()){
     if(saved.stamps?.[i]!==true)continue
     t.done=true;visited++
@@ -413,12 +362,12 @@ export function createMissions({data,index,graph,places=index.places,save}){
   const cab=list.push(taxi(index,rides,rank))-1
   let active=null,s=null,goal=null,inTaxi=false,hold=0,hit=false,pickup=0,wait=0
   function persist(){
-    try{save?.set({money,seed,rides,rank,records:{...records},flags:tokens.map(t=>!!t.done),stamps:stamps.map(t=>!!t.done)})}
+    try{save?.set({...saved,money,seed,rides,rank,wardrobe:extra?.wardrobe??saved.wardrobe,records:{...saved.records,...records},flags:journal,stamps:stamps.map(t=>!!t.done)})}
     catch{events.push(['say','Journal','Could not save this time.'])}
   }
   function near(pos){
     if(active)return null
-    if(inTaxi)return list[cab]
+    if(inTaxi&&!list.some(m=>m.chapter&&m.unlocked&&!m.done&&dist2(m.at,pos)<100))return list[cab]
     let best=null,d=100
     for(const m of list){
       const r=dist2(pos,m.at)
@@ -441,28 +390,34 @@ export function createMissions({data,index,graph,places=index.places,save}){
     s.fight=goal.fight;s.target=goal.at;s.radius=goal.radius;s.instruction=goal.instruction
     s.heading=goal.heading;s.gate=!!goal.gate;s.next=steps[step+1]?.gate?steps[step+1]:null
     s.progress=(s.step-1)/steps.length;s.hold=hold=0
+    s.hidden=!!goal.clue;s.since=s.time
     events.push(['step',s.instruction])
   }
-  function start(id){
+  function start(id,seated=inTaxi){
     const m=list.find(t=>t.id===id)
     if(!m?.unlocked||active||m===flags&&m.done)return false
     active=m
-    s={id,title:m.title,kind:m.kind,vehicle:m.vehicle,opening:m.opening,stepCount:m.steps.length,timeLeft:m.bronze??null,
+    s={id,any:m.any||m===wonders,replay:!m.generated&&m.best!=null,title:m.title,kind:m.kind,vehicle:m.vehicle,opening:m.opening,stepCount:m.steps.length,timeLeft:m.bronze??null,
       time:0,score:m.score??0,progress:0,gold:m.gold,silver:m.silver,bronze:m.bronze}
-    const at=m.spawn??m.at
-    if(m.vehicle&&!(m.kind==='taxi'&&inTaxi))api.request={give:m.vehicle,at:at.slice(),heading:m.heading??bearing(at,m.steps[0].at)}
+    extra?.start(s,m)
+    const resume=m.resume,prev=resume&&m.steps[resume.step-1]
+    if(resume){s.time=resume.time;hit=resume.hit;s.score=resume.step}
+    const at=prev?.at??m.spawn??m.at
+    if(m.vehicle&&!(m.kind==='taxi'&&seated))api.request={give:m.vehicle,at:at.slice(),heading:prev?bearing(at,m.steps[resume.step].at):m.heading??bearing(at,m.steps[0].at)}
     events.push(['start',m.title])
     if(m.opening)events.push(['say',m.place,m.opening])
-    aim(m===wonders&&!m.done?visited:0,m.at)
+    aim(m===wonders&&!m.done?visited:resume?.step??0,m.at)
     return true
   }
   function finish(){
     const m=active,time=Math.round(s.time*100)/100
     const cabRide=m.kind==='taxi',fast=cabRide&&s.time-pickup<=m.tipTime&&!hit
-    const medal=cabRide?(fast?'gold':hit?'bronze':'silver'):!m.gold||s.time<=m.gold?'gold':s.time<=m.silver?'silver':'bronze'
-    const bonus=m.vehicle&&m.distance&&!cabRide&&!hit&&m.kind!=='flight'?35:0
-    const reward=bonus+(cabRide?m.fare+(fast?Math.ceil(m.fare*.25):0):
-      Math.round((m.distance?100+m.distance*.045:m.kind==='photo'?60:120+m.steps.length*20)*[1,1.25,1.5][medalNames.indexOf(medal)]))
+    // Auto may drive a race or a delivery, but the gold is for one's own hands.
+    const medal=cabRide?(fast?'gold':hit?'bronze':'silver'):s.late?'bronze':!m.gold||s.time<=m.gold&&!s.helped?'gold':s.time<=m.silver?'silver':'bronze'
+    const bonus=hit?0:cabRide?Math.ceil(m.fare*(fast?.45:.25)):m.vehicle&&m.distance&&m.kind!=='flight'?35:0
+    const tips=extra?.tips(s,m,hit)??0
+    const reward=bonus+tips+(cabRide?m.fare:
+      Math.round((m.distance?100+m.distance*.045:strolls(m)*(s.replay?.35:1))*[1,1.25,1.5][medalNames.indexOf(medal)]))
     money+=reward
     m.done=true;m.best=Math.min(m.best??Infinity,time)
     if(medalNames.indexOf(medal)>medalNames.indexOf(m.medal))m.medal=medal
@@ -475,14 +430,14 @@ export function createMissions({data,index,graph,places=index.places,save}){
       seed=(seed+1)>>>0;list[special]=momo(index,random(seed)(areas.length),seed)
     }
     unlock()
-    events.push(['done',{time,medal,reward,bonus,best:m.best}])
+    events.push(['done',{time,medal,reward,bonus,tips,best:m.best,title:m.title,ending:m.ending}])
     quit();persist()
   }
   function collect(pos){
     for(const t of tokens){
       if(t.done||dist2(t.at,pos)>t.radius*t.radius)continue
-      t.done=true;flags.score=++found;money+=25
-      events.push(['say','Prayer flags',found+' / '+tokens.length+' · '+t.instruction+' · Rs 25'])
+      journal[t.slot]=t.done=true;flags.score=++found;money+=25
+      if(!active?.chapter)events.push(['say','Prayer flags',found+' / '+tokens.length+' · '+t.instruction+' · Rs 25'])
       if(active===flags){
         s.score=found;events.push(['checkpoint',found,tokens.length])
         if(found===tokens.length){finish();return}
@@ -492,13 +447,16 @@ export function createMissions({data,index,graph,places=index.places,save}){
       return
     }
   }
+  // Fares come from the stand nearest to the cab.
+  function stand(pos){
+    if(active)return
+    let nearest=rank
+    for(let i=0;i<taxis.length;i++)if(dist2(pos,rankPoints[i])+100<dist2(pos,rankPoints[nearest]))nearest=i
+    if(nearest!==rank){rank=nearest;list[cab]=taxi(index,rides,rank)}
+  }
   function update(dt,p){
     inTaxi=p.vehicle==='taxi'
-    if(!active&&inTaxi){
-      let nearest=rank
-      for(let i=0;i<taxis.length;i++)if(dist2(p.pos,rankPoints[i])+100<dist2(p.pos,rankPoints[nearest]))nearest=i
-      if(nearest!==rank){rank=nearest;list[cab]=taxi(index,rides,rank)}
-    }
+    if(inTaxi)stand(p.pos)
     if(!p.vehicle&&!p.airborne&&found<tokens.length)collect(p.pos)
     // A visit counts in free roam and on errands. During the guided
     // trail only stamp the current target, so the counter stays consistent.
@@ -510,19 +468,31 @@ export function createMissions({data,index,graph,places=index.places,save}){
       }
     }
     if(!active)return
-    if(p.crash&&active.kind!=='taxi')hit=true
+    if(p.crash&&active.kind!=='taxi'&&!hit){
+      hit=true
+      if(active.distance&&active.kind!=='flight')events.push(['say','Ride','Bump · clean bonus lost, base pay safe'])
+    }
     s.time+=dt
+    if(s.auto&&active.gold)s.helped=true
     if(active===flags)return
-    if(active.bronze){
+    if(active.bronze&&!s.late){
       s.timeLeft=Math.max(0,active.bronze-s.time)
-      if(!s.timeLeft){events.push(['fail',active.kind==='momo'?'The momos went cold.':'Time is up.']);quit();return}
+      if(!s.timeLeft){
+        if(active.kind==='ring'||active.kind==='gully'||active.kind==='flight'){events.push(['fail','Time is up.']);quit();return}
+        if(!s.late)events.push(['say','Time','Take your time · finish for base pay'])
+        s.late=true;s.timeLeft=null
+      }
     }
     if(active.kind==='taxi'&&s.step===2&&p.crash&&!hit){
       hit=true;events.push(['say','Passenger','Easy there! No tip this time.'])
     }
-    if(active!==wonders&&(p.vehicle??null)!==active.vehicle){
+    if(active!==wonders&&!active.any&&(p.vehicle??null)!==active.vehicle){
       hold=s.hold=0
-      if((wait+=dt)>1.5){
+      // The clock still runs while climbing into a replacement vehicle.
+      if(!p.vehicle&&active.vehicle&&p.boarding===active.vehicle)return
+      wait+=dt
+      if(active.vehicle)s.instruction='Get back on · '+Math.ceil(Math.max(0,15-wait))+' s'
+      if(wait>15||!active.vehicle){
         if(active.vehicle){events.push(['fail','You left your vehicle.']);quit()}
         else s.instruction='Continue on foot · '+goal.instruction
       }
@@ -530,15 +500,23 @@ export function createMissions({data,index,graph,places=index.places,save}){
     }
     wait=0;s.instruction=goal.instruction
     let ok=dist2(p.pos,s.target)<=s.radius*s.radius
+    if(extra?.tick(s,active,goal,p,dt,ok,hit)===false)return
     if(goal.fight){
       if(dist2(p.pos,s.target)>30**2){events.push(['fail','They got away. Try again in Thamel.']);quit();return}
       s.progress=(s.defeated??0)/goal.fight
       s.instruction=goal.instruction+' · '+(s.defeated??0)+' / '+goal.fight
       if(s.progress<1)return
     }
-    if(goal.slow!=null&&Math.abs(p.speed)>goal.slow)ok=false
+    if(ok&&goal.slow!=null&&Math.abs(p.speed)>goal.slow){
+      s.instruction=goal.photo?'Stand still to frame the shot':'Brake · below '+Math.floor(goal.slow*3.6)+' km/h'
+      ok=false
+    }
+    if(ok&&active.any&&p.vehicle){s.instruction='Get off to take the picture';ok=false}
     // The eight compass directions on the HUD are 45 degrees apart.
-    if(goal.photo&&Math.cos(p.heading-goal.heading)<.92)ok=false
+    if(ok&&goal.photo&&Math.cos(p.heading-goal.heading)<.92){
+      s.instruction=Math.sin(goal.heading-p.heading)>0?'Turn right to frame the shot':'Turn left to frame the shot'
+      ok=false
+    }
     if(goal.land){
       if(p.airborne||p.y>1.2)ok=false
       if(goal.runway&&Math.abs((p.pos[0]-s.target[0])*Math.cos(goal.runway)+(p.pos[1]-s.target[1])*Math.sin(goal.runway))>21)ok=false
@@ -558,8 +536,12 @@ export function createMissions({data,index,graph,places=index.places,save}){
       if(step<s.stepCount)persist()
     }else if(active.kind==='taxi'&&step===1){
       pickup=s.time;events.push(['say','Passenger',active.line])
-    }else if(active.kind==='momo')events.push(['say','Customer',drops[step-1]])
+    }else if(active.kind==='momo'){
+      s.reply??=Math.abs((active.lane??0)+seed+Math.floor(s.time/10))
+      events.push(['say','Customer',drops[s.reply++%drops.length]])
+    }
     s.score=step;events.push(['checkpoint',step,s.stepCount])
+    if(active.chapter)extra.checkpoint(active,s,hit)
     if(step===s.stepCount)finish()
     else aim(step,p.pos)
   }
@@ -567,6 +549,6 @@ export function createMissions({data,index,graph,places=index.places,save}){
     if(active){events.push(['fail','Take a rest. You can try the job again.']);quit()}
     const fee=Math.min(25,money);money-=fee;persist();return fee
   }
-  const api={list:()=>list,near,start,quit,knockout,state:()=>s,events,request:null,update,get money(){return money}}
+  const api={extend,get extra(){return extra},list:()=>list,near,stand,start,quit,knockout,state:()=>s,events,request:null,update,get money(){return money}}
   return api
 }

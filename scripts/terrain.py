@@ -81,6 +81,10 @@ for u,v,r,name in metadata['sites']:
         foot = np.percentile(low[(disk>r) & (disk<r+90)], 25)
 
 groups, count = nd.label(distance(platforms) <= step, np.ones((3,3)))
+# Lower sharp ridges first, so a hilltop ground is not left standing above its slopes.
+ridge = -np.hypot(*np.mgrid[-1:2,-1:2])*.082*step
+for _ in range(150):
+    base = nd.grey_erosion(base, structure=ridge)
 initial = base.copy()
 for i in range(1, count+1):
     area = (groups == i) & platforms
@@ -116,11 +120,11 @@ for _ in range(100):
         break
     base = clipped
 limit = np.where(river, .008, .094)*step
-for k in range(420):
+for k in range(700):
     if k%10 == 0 and k < 160:
         base = nd.gaussian_filter(base, .52)
         base[platforms] = fixed[platforms]
-    if k == 350:
+    if k == 630:
         limit.fill(.097*step)
     for field in (base, base[::-1,::-1]):
         reverse = field is not base

@@ -141,7 +141,7 @@ export function studio({world,session,index,prefs,weather,place,release,resume})
     try{
       const w=canvas.clientWidth,h=canvas.clientHeight,ratio=world.stats().scale
       const scale=matchMedia('(pointer:coarse)').matches?ratio:2
-      const print=document.createElement('canvas')
+      const print=document.createElement('canvas'),was=world.inner(1)
       try{
         if(scale!==ratio)world.resize(w,h,scale)
         // Copy before WebGL discards the drawing buffer at frame end.
@@ -159,6 +159,7 @@ export function studio({world,session,index,prefs,weather,place,release,resume})
           c.fillText('Galli Run · '+caption,px*1.35,print.height-px*1.25,print.width-px*3)
         }
       }finally{
+        world.inner(was)
         if(scale!==ratio){world.resize(w,h,ratio);draw(0)}
       }
       const blob=await new Promise(resolve=>print.toBlob(resolve,'image/png'))

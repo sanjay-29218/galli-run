@@ -1,34 +1,16 @@
 import {terrainVertex,terrainUniforms} from './terrain.js'
 import * as T from 'three'
+import {drawSymbol} from './symbols.js'
 
-// Hand-drawn enamel waymarks. Bake once into a tiny atlas. No font, web
-// requests, text sprites or separate materials for individual starts.
-const icons={
-  story:'M-23 17 V-17 L0 -22 L23 -17 V17 L0 12 Z M0 -22 V12',
-  momo:'M-25 5 Q-22 -12 -6 -16 L0 -22 L6 -16 Q22 -12 25 5 Q0 22 -25 5 M-13 6 Q-14 -5 -4 -16 M0 9 V-15 M13 6 Q14 -5 4 -16 M-25 17 Q0 28 25 17',
-  ring:'M-19 22 V-23 M-18 -21 Q-6 -27 4 -20 Q14 -14 23 -21 V5 Q14 12 4 6 Q-6 -1 -18 5 M-6 -22 V0 M9 -16 V6 M-18 -8 Q-6 -14 4 -7 Q14 -1 23 -8',
-  gully:'M-4 10 A11 11 0 1 0 -26 10 A11 11 0 1 0 -4 10 M26 10 A11 11 0 1 0 4 10 A11 11 0 1 0 26 10 M-15 10 L-7 -9 H10 L0 10 H-15 M0 10 L-10 -16 H-16 M15 10 L8 -18 H16',
-  walk:'M-24 16 H24 M-16 15 V4 H16 V15 M-23 2 Q-8 -1 0 -12 Q8 -1 23 2 Z M-14 -11 Q-6 -12 0 -21 Q6 -12 14 -11 Z M0 9 V15',
-  wonders:'M0 -25 L7 -8 L25 0 L7 8 L0 25 L-7 8 L-25 0 L-7 -8 Z M0 -7 L5 0 L0 7 L-5 0 Z',
-  flight:'M0 -26 Q5 -25 5 -7 L24 6 V11 L5 5 L4 16 L11 21 V24 L0 21 L-11 24 V21 L-4 16 L-5 5 L-24 11 V6 L-5 -7 Q-5 -25 0 -26',
-  photo:'M-25 -11 H-12 L-8 -18 H8 L12 -11 H25 V18 H-25 Z M10 3 A10 10 0 1 0 -10 3 A10 10 0 1 0 10 3',
-  taxi:'M-23 14 V-3 L-16 -14 H16 L23 -3 V14 Z M-22 -3 H22 M-16 5 H-11 M11 5 H16 M-17 16 V21 M17 16 V21 M-5 -20 H5',
-  flags:'M-26 -16 Q0 0 26 -16 M-21 -13 V8 L-11 13 V-9 M-5 -7 V15 H5 V-7 M11 -9 V13 L21 8 V-13'
-}
+// The start of a job is its own flat symbol from the maps (symbols.js), printed once into a small
+// atlas. No font, web requests, text sprites or separate materials for individual starts.
+const icons={roof:'bus',story:'story',momo:'momo',ring:'race',gully:'bicycle',walk:'walk',wonders:'wonders',flight:'flight',photo:'photo',taxi:'fare',flags:'flags'}
 const kinds=Object.keys(icons)
-function enamel(){
+function signs(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=512
   const c=canvas.getContext('2d')
-  kinds.forEach((k,i)=>{
-    c.save();c.translate((i%4)*128+64,(i>>2)*128+58)
-    c.lineJoin=c.lineCap='round'
-    c.fillStyle='#241714';c.strokeStyle='#2a1810';c.lineWidth=8
-    const p=new Path2D('M-43 0 A43 43 0 1 1 43 0 Q43 32 0 61 Q-43 32 -43 0 Z')
-    c.stroke(p);c.fill(p);c.lineWidth=4;c.strokeStyle='#ffb637';c.stroke(p)
-    c.strokeStyle='#fff1c8';c.lineWidth=4.5;c.stroke(new Path2D(icons[k]))
-    c.restore()
-  })
+  kinds.forEach((k,i)=>drawSymbol(c,icons[k],(i%4)*128+64,(i>>2)*128+64,96,'#f7b71d',7))
   const t=new T.CanvasTexture(canvas)
   t.flipY=false;t.colorSpace=T.SRGBColorSpace
   return t
@@ -63,12 +45,13 @@ void main(){
     vec4 badge=texture2D(enamel,(vec2(mod(k,4.),floor(k/4.))+vec2(st.x,1.-st.y))*.25);
     c=badge.rgb;a*=badge.a;
   }else if(mode<1.5){
-    // A pool of warm light and a narrow painted edge.
-    float r=length(q);
-    a*=.29*(1.-smoothstep(.0,.89,r))+.8*(1.-smoothstep(.018,.054,abs(r-.81)));
+    // A thin painted ring and nothing inside it: the paving keeps its own colour.
+    float r=length(q),aa=fwidth(r);
+    a*=1.-smoothstep(k,k+aa*1.5,abs(r-.9));
   }else if(mode<2.5){
+    // A narrow thread of light, only there to be found from far away.
     float w=1.-smoothstep(.0,1.,abs(q.x));
-    a*=w*w*smoothstep(0.,.055,st.y)*pow(1.-st.y,2.)*(.46+.055*sin(clock*2.));
+    a*=w*w*smoothstep(0.,.04,st.y)*(1.-st.y)*(1.-st.y);
   }else if(mode<3.5){
     // A string of densely pleated orange, saffron and cream flowers.
     float r=length(q),theta=atan(q.y,q.x)/6.2831853+.5;
@@ -110,7 +93,7 @@ export function createMissionView(scene,{uniforms,small}){
     uv.array.set([0,0,1,0,1,1,0,1],i*8)
   }
   g.setIndex(indices);g.setAttribute('position',pos);g.setAttribute('style',style);g.setAttribute('uv',uv)
-  const clock={value:0},atlas=enamel()
+  const clock={value:0},atlas=signs()
   const mat=new T.ShaderMaterial({uniforms:{...terrainUniforms,enamel:{value:atlas},clock,fogColor:uniforms.fogColor,sight:uniforms.sight,night:uniforms.night},
     vertexShader,fragmentShader,side:T.DoubleSide,transparent:true,depthWrite:false})
   mat.forceSinglePass=true
@@ -126,18 +109,28 @@ export function createMissionView(scene,{uniforms,small}){
     const a=x-u*r,b=z-v*r,c=x+u*r,d=z+v*r
     quad(type,alpha,k,a,y,b,c,y,d,c,y+h,d,a,y+h,b)
   }
-  function glow(x,y,z,r,alpha){
-    quad(1,alpha,0,x-r,y,z-r,x+r,y,z-r,x+r,y,z+r,x-r,y,z+r)
-    face(2,alpha,0,x,y,z,r*1.45,4*r)
+  // `d` is how far the eye is. The beam has faded out by the time people stand around it,
+  // so it never colours a face, a coat or a shop front.
+  function mark(x,y,z,r,alpha,d,high=9){
+    const near=Math.min(1,Math.max(0,(d-9)/22)),line=Math.min(.12,.022+d*.0011)/r
+    quad(1,alpha*(.62+.38*near),line,x-r,y,z-r,x+r,y,z-r,x+r,y,z+r,x-r,y,z+r)
+    if(near>.01)face(2,alpha*near*.62,0,x,y,z,Math.min(1.5,.22+d*.006),high)
   }
   function flags(x,y,z,alpha){
+    // Fixed bamboo uprights. Only the cloth moves with the wind.
+    const ux=Math.cos(x+z),uz=Math.sin(x+z)
+    for(const side of [-.66,.66]){
+      const px=x+ux*side,pz=z+uz*side
+      face(4,alpha,5,px,y-1.68,pz,.021,1.87)
+      face(4,alpha,2,px,y+.13,pz,.031,.04)
+    }
     const time=clock.value*4+x*.7
     for(let j=0;j<5;j++){
       const t=(j-2)*.265,u=t-.12,v=t+.12,a=y+.26*u*u,b=y+.26*v*v
       const l=.09*Math.sin(time+j*1.2),r=.09*Math.sin(time+(j+1)*1.2)
-      const x0=x+rx*u,z0=z+rz*u,x1=x+rx*v,z1=z+rz*v
-      quad(4,alpha,5,x0-.015*rx,a,z0-.015*rz,x1+.015*rx,b,z1+.015*rz,x1+.015*rx,b+.02,z1+.015*rz,x0-.015*rx,a+.02,z0-.015*rz)
-      quad(4,alpha,j,x0+.033+rz*l,a-.36+l*.28,z0-rx*l,x1+.033+rz*r,b-.36+r*.28,z1-rx*r,x1,b,z1,x0,a,z0)
+      const x0=x+ux*u,z0=z+uz*u,x1=x+ux*v,z1=z+uz*v
+      quad(4,alpha,5,x0-.015*ux,a,z0-.015*uz,x1+.015*ux,b,z1+.015*uz,x1+.015*ux,b+.02,z1+.015*uz,x0-.015*ux,a+.02,z0-.015*uz)
+      quad(4,alpha,j,x0+uz*l,a-.36+l*.28,z0-ux*l,x1+uz*r,b-.36+r*.28,z1-ux*r,x1,b,z1,x0,a,z0)
     }
   }
   function update(state,list,camera,dt,groundAt){
@@ -150,16 +143,26 @@ export function createMissionView(scene,{uniforms,small}){
       if(start.tokens)for(const token of start.tokens){
         if(token.done)continue
         const [x,z]=token.at,d=Math.hypot(x-eye.x,z-eye.z)
-        if(d<reach*.6)flags(x,groundAt(x,z)+1.58+.045*Math.sin(clock.value*2+x),z,Math.min(1,4-d/(reach*.15)))
+        const range=state?.kind==='flags'?reach*.6:13
+        if(d<range)flags(x,groundAt(x,z)+1.58,z,Math.min(1,(range-d)*.33))
       }
       if(state||!start.unlocked||start.tokens&&start.done)continue
       const [x,z]=start.at,d=Math.hypot(x-eye.x,z-eye.z)
       if(d>reach)continue
-      const a=Math.min(1,(reach-d)*.08)*(start.done?.62:1),r=Math.min(.59,.26+d*.035)+d*.009,y=groundAt(x,z)+.05
-      glow(x,y,z,.97,a*.63)
-      face(0,a,kinds.indexOf(start.intro===3?'taxi':start.intro?'gully':start.kind),x,y+1.96+.08*Math.sin(clock.value*2+z),z,r,r*2)
+      const a=Math.min(1,(reach-d)*.08)*(start.done?.62:1),r=.24+d*.019,y=groundAt(x,z)+.05
+      mark(x,y,z,.8,a,d)
+      // Close up the symbol is gone; the button on the screen says the rest.
+      face(0,a*Math.min(1,Math.max(0,d-5)*.25),kinds.indexOf(start.intro===3?'taxi':start.intro?'gully':start.kind),x,y+2.15+.05*Math.sin(clock.value*2+z),z,r,r*2)
     }
-    if(state&&!state.fight){
+    if(state?.id==='steam'&&state.step===state.total){
+      const [x,z]=state.target
+      if(Math.hypot(x-eye.x,z-eye.z)<30)face(0,1,kinds.indexOf('momo'),x,groundAt(x,z)+2,z,.8,1.6)
+    }
+    if(state&&!state.fight&&!state.hidden){
+      if(state.roof){
+        const [x,z]=state.roof,r=Math.min(1.45,.23+Math.hypot(x-eye.x,z-eye.z)*.026)
+        face(0,1,0,x,groundAt(x,z)+2.45,z,r,r*2)
+      }
       for(let i=1;i>=0;i--){
         const p=i?state.next:state
         if(!p)continue
@@ -171,7 +174,7 @@ export function createMissionView(scene,{uniforms,small}){
           face(3,a,air?108:84,x,air?y-r:y-r*.88,z,r,2*r,Math.cos(p.heading),Math.sin(p.heading))
         }else if(air){
           face(3,.94,96,x,y-19,z,19,38)
-        }else glow(x,y,z,Math.min(12,p.radius*.66),1)
+        }else mark(x,y,z,Math.min(12,p.radius*.66),a,Math.hypot(x-eye.x,z-eye.z),14)
       }
     }
     mesh.visible=!!n;g.setDrawRange(0,n/4*6)

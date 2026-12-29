@@ -31,10 +31,15 @@ export function impactEffects(scene,reduced){
     }
     if(!smoke&&!reduced){shake=Math.max(shake,power*(hit?.009:.034));life=.4}
   }
-  function draw(dt,camera){
+  function puff(bit){
+    if(bits.length<limit){bit.y+=rise(bit.x,bit.z);bits.push(bit)}
+  }
+  function draw(dt,camera,calm){
     if(life>0){
       life-=dt
-      camera?.rotateX(shake*Math.sin(life*77));camera?.rotateZ(shake*.7*Math.sin(life*53))
+      if(camera&&!calm){
+        camera.rotateX(shake*Math.sin(life*46));camera.rotateZ(shake*.55*Math.sin(life*33))
+      }
       shake*=Math.exp(-dt*8)
     }
     if(!bits.length)return
@@ -66,5 +71,5 @@ export function impactEffects(scene,reduced){
     haze.count=k;haze.visible=!!k
     if(k)haze.instanceMatrix.needsUpdate=haze.instanceColor.needsUpdate=true
   }
-  return {burst,draw,get active(){return bits.length||life>0}}
+  return {burst,draw,puff,get active(){return bits.length||life>0}}
 }

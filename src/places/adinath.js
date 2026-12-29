@@ -1,3 +1,4 @@
+import {courtLife} from './court-life.js'
 // Chobhar hilltop, node 1818580586. The three wings sit between the
 // surrounding houses. Enter from the south, beside way 1062793531.
 import {court,torana,signs,gold,wood,brick,stone} from './bhaktapur-craft.js'
@@ -100,3 +101,9 @@ function* draw(b,near){
 }
 export const adinath={name:'Adinath Lokeshwar',ne:'आदिनाथ लोकेश्वर',at:p(0,0),radius:21,ids:[],solids,floor,
   stops:[[...p(11.5,8.79),'South passage']],draw:withStatues(draw,42000)}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(adinath,[-1736.4,4457.1,1.605],[
+  ['lamps',5,3.6,1.571,2],['shoes',6.83,-0.60,1.571],['row',-1.5,3.75,0,5,2],['row',1.5,3.75,0,5,2],['litter',0,5,0,5,2.4,30],['plant',-6.5,1.5,1.571,3,1.1],['bench',5.8,12.9,3.142],['grain',-4.4,13.2,0,1],['bowl',4,7.6,0],['pots',6.4,9.6,1.571]
+],[
+  [3.9,3.5,-1.571,'offer'],[-.4,5.2,3.142,'offer'],[4.8,12.2,3.142,'talk']
+])

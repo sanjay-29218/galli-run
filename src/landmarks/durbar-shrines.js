@@ -305,7 +305,7 @@ export function durbarShrines(batch,b,detail){
     roof(7.57,4.54,4.68,1.06,4.11)
     const bronze=0x97744a
     const profile=detail?[[1.33,1.056],[1.44,1.066],[1.55,.946],[1.712,.835],[2.28,.68],[2.65,.636],[2.72,.717],[2.82,.693],[2.88,.56],[3.06,.428],[3.17,.192]]:[[1.33,1.06],[1.68,.84],[2.81,.66],[3.17,.19]]
-    sweep(profile.map(([y,r])=>[0,y,0,r,r]),bronze,detail?28:10,42)
+    sweep(profile.map(([y,r])=>[0,y,0,r,r]),bronze,detail?32:10,56)
     drum(0,0,1.32,1.04,.018,black,1.04,20)
     drum(0,0,3.16,.192,.9,0x62462c,.29)
     if(detail){
@@ -324,12 +324,12 @@ export function durbarShrines(batch,b,detail){
   function tower(){
     const profile=detail?[[3.33,1.69],[3.71,1.64],[4.73,1.54],[5.76,1.34],[6.61,1.09],[7.26,.77],[7.6,.49]]:[[3.33,1.69],[5.76,1.34],[7.6,.49]]
     for(let j=0;j<3;j++)course(3.75-.16*j,3.86-.16*j,.18*j,.18,stone,33)
-    course(3.23,3.27,.54,2.79,0xf5f1e6,42)
+    course(3.23,3.27,.54,2.79,0xf5f1e6,51)
     for(const s of [-1,1]){
-      if(detail)for(const x of [-1.39,-1.06,1.06,1.39])box(x,s*1.65,.224,.181,.54,2.64,0xf5f1e6,42)
-      if(detail)for(const z of [-1.28,0,1.28])box(1.63*s,z,.174,.31,.54,2.64,0xf5f1e6,42)
+      if(detail)for(const x of [-1.39,-1.06,1.06,1.39])box(x,s*1.65,.224,.181,.54,2.64,0xf5f1e6,51)
+      if(detail)for(const z of [-1.28,0,1.28])box(1.63*s,z,.174,.31,.54,2.64,0xf5f1e6,51)
     }
-    for(const [y,w,h] of [[1.71,3.43,.115],[2.87,3.49,.18],[3.05,3.69,.19],[3.24,3.55,.131]])course(w,w,y,h,0xf5f1e6,42)
+    for(const [y,w,h] of [[1.71,3.43,.115],[2.87,3.49,.18],[3.05,3.69,.19],[3.24,3.55,.131]])course(w,w,y,h,0xf5f1e6,51)
     wall(-.807,.807,1.79,.54,2.89,wood,12)
     for(const s of [-1,1])box(.823*s,1.82,.206,.382,.54,2.39,white,27)
     box(0,1.83,2.15,.44,2.81,.252,white,28)
@@ -342,13 +342,13 @@ export function durbarShrines(batch,b,detail){
           const f=2*k/n-1,u=f*.847,v=1-.153*f*f+(k%2?.061:0)
           return at(...[[u*R,v*R],[-v*R,u*R],[-u*R,-v*R],[v*R,-u*R]][j])
         }
-        for(let k=0;k<n;k++)batch.wall(p(k,r),p(k+1,r),y,t,k%2?0xfdfaf2:0xddd8d0,42,.22,.56,p(k,q),p(k+1,q))
+        for(let k=0;k<n;k++)batch.wall(p(k,r),p(k+1,r),y,t,k%2?0xfdfaf2:0xddd8d0,51,.22,.56,p(k,q),p(k+1,q))
       }
     }
     if(detail)for(const s of [-1,1]){
       for(let j=0;j<3;j++)box(s*(.69-j*.105),1.76-j*.065,.126,.17,3.26+j*.38,.4,white,42)
     }
-    box(0,1.49,1.69,.62,3.26,1.86,0xf5f1e6,42,.66)
+    box(0,1.49,1.69,.62,3.26,1.86,0xf5f1e6,51,.66)
     box(0,1.53,1.43,.76,4.32,.22,white,42)
     if(detail)arch(0,4.49,1.821,.523,.721,.109,ivory)
     for(const [y,r,t,q] of [[7.51,.71,.19,.73],[7.7,.66,.24,.43],[7.94,.452,.21,.56],[8.15,.561,.19,.33],[8.34,.33,.55,.041]])

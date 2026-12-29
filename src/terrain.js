@@ -40,7 +40,16 @@ export function rise(x,z){
   return heights[n]*(1-Math.max(a,b))+heights[n+W+1]*Math.min(a,b)+
     (a>b?heights[n+1]*(a-b):heights[n+W]*(b-a))
 }
-export const terrainVertex=`
+// Water, lawns and paths lie one to five centimetres over the ground. Far away depth
+// cannot part them, so what lies higher is moved a few depth steps nearer: nothing one
+// could see up close, however large its triangles are (the airport's reach kilometres).
+export const partLayers=`
+float nearer(float height){
+  // Not in the sun's view: three leaves isOrthographic unset for depth materials.
+  return projectionMatrix[2][3]==0.?0.:clamp(height,0.,.05)*6e-5;
+}
+`
+export const terrainVertex=partLayers+`
 varying float groundRise;
 ${terrainOn?`
 uniform highp sampler2D terrainMap;
@@ -71,7 +80,8 @@ export function projectTerrain(shader){
       #endif
       actualWorld=drape((modelMatrix*site).xyz);
       vec4 mvPosition=viewMatrix*vec4(actualWorld,1.);
-      gl_Position=projectionMatrix*mvPosition;`)
+      gl_Position=projectionMatrix*mvPosition;
+      gl_Position.z-=nearer(.05)*gl_Position.w;`)
     .replace('vec4 mvPosition = modelViewMatrix[ 3 ];','vec4 mvPosition=viewMatrix*vec4(drape(modelMatrix[3].xyz),1.);')
 }
 

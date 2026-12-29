@@ -1,3 +1,4 @@
+import {Q} from './quality.js'
 import {landColour} from './far-land.js'
 import {cachePalette} from './shadow-crowd.js'
 import {OrthographicCamera,Matrix4,WebGLRenderTarget,DepthTexture,UnsignedIntType,MeshDepthMaterial,DoubleSide,Vector3,LinearFilter,LessEqualCompare} from 'three'
@@ -63,7 +64,8 @@ function layer(size,range,variants){
   const material=new MeshDepthMaterial({side:DoubleSide})
   material.colorWrite=false;material.onBeforeCompile=projectTerrain
   const matrix=new Matrix4(),origin=new Vector3(Infinity,0,0),axis=new Vector3()
-  const grid=range*2/size,point=new Vector3()
+  let grid=range*2/size
+  const point=new Vector3()
   function render(renderer,group,p,dir,dirty,threshold,batch){
     point.set(p[0],(p[2]??0)+rise(p[0],p[1]),p[1])
     if(!dirty&&origin.distanceToSquared(point)<range*range*.035&&axis.distanceToSquared(dir)<threshold*threshold)return
@@ -105,30 +107,43 @@ function layer(size,range,variants){
       return renderer.compileAsync(group,light)
     }finally{variants.restore();renderer.setRenderTarget(saved)}
   }
-  return {render,warm,matrix,depth,grid}
+  function resize(n){
+    if(n===size)return
+    size=n;grid=range*2/n;target.setSize(n,n);origin.x=Infinity
+    // The street may read the map before it is drawn anew: it must have its new size by then.
+    depth.image.width=depth.image.height=n;depth.needsUpdate=true
+  }
+  return {render,warm,matrix,depth,resize,get grid(){return grid}}
 }
 export function sunlight(renderer,small){
   const variants=depthVariants()
-  const near=layer(small?1024:2048,48,variants),wide=layer(small?768:1536,220,variants),actors=layer(small?384:768,18,variants)
+  const sizes=()=>small?[1024,768,384].map((n,i)=>Math.min(n,Q.shadow[i])):Q.shadow,[a,b,c]=sizes()
+  const near=layer(a,48,variants),wide=layer(b,220,variants),actors=layer(c,18,variants)
   const dir=new Vector3(),uniforms={
     sunDepth:{value:near.depth},shadowMatrix:{value:near.matrix},
     wideDepth:{value:wide.depth},wideMatrix:{value:wide.matrix},
     actorsDepth:{value:actors.depth},actorsMatrix:{value:actors.matrix},
     sunDir:{value:dir},shadowGrid:{value:new Vector3(near.grid,wide.grid,actors.grid)}
   }
-  function refresh(city,people,p,fresh,animate,batch,quality=0){
+  let beat=0
+  function resize(){
+    beat=0
+    sizes().forEach((n,i)=>[near,wide,actors][i].resize(n))
+    uniforms.shadowGrid.value.set(near.grid,wide.grid,actors.grid)
+  }
+  function refresh(city,people,p,fresh,animate,batch){
     // Cutout vegetation keeps its own material in the override pass. Never
     // sample an attached depth texture, even in a uniform branch.
     uniforms.wideDepth.value=null
     // Under load, tolerate a slightly larger sun angle between static
     // refreshes. Keep both texel grids and live actor shadows unchanged.
-    near.render(renderer,city,p,dir,fresh,quality ? .001 : .00065)
-    wide.render(renderer,city,p,dir,fresh,quality ? .004 : .0024)
+    near.render(renderer,city,p,dir,fresh,Q.lazy*.00065)
+    wide.render(renderer,city,p,dir,fresh,Q.lazy*.0024)
     uniforms.wideDepth.value=wide.depth
-    if(animate)actors.render(renderer,people,p,dir,true,0,batch)
+    if(animate&&beat++%Q.beat===0)actors.render(renderer,people,p,dir,true,0,batch)
   }
   const warm=(city,people)=>Promise.all([city&&near.warm(renderer,city),people&&actors.warm(renderer,people)])
-  return {uniforms,refresh,warm}
+  return {uniforms,refresh,warm,resize}
 }
 export const shadows=`
 uniform highp sampler2DShadow sunDepth,wideDepth,actorsDepth;
@@ -183,6 +198,9 @@ vec3 horizonTint(vec3 base,vec3 direction){
 }`
 
 export const lighting=`
+#ifndef LEVEL
+#define LEVEL ${globalThis.galliLevel??2}
+#endif
 varying float groundRise;
 uniform float eyeRise;
 ${horizon}
@@ -193,23 +211,37 @@ ${horizon}
   #define sRGBTransferEOTF foliageLinear
 #endif
 uniform vec3 bounce,direct,skyTop;
-uniform float mist,damp;
+uniform float mist,damp,airAmount;
 ${landColour}
 uniform int beamCount;
 uniform bool playerCar;
 uniform vec4 beamPos[6],beamAxis[6];
 uniform sampler2D lightField;
 uniform vec2 fieldAt;
+uniform vec4 evening;
 vec3 localLight(vec3 p,vec3 n,float night){
+  // Lamps follow their own switch: they burn before the sky is dark.
+  night=evening.x*(.16+.84*afterDark);
   // Lamp fields and headlight cones follow the road in simulation space.
   p.y-=groundRise;
   vec3 l=vec3(0.);
   if(night>.001){
     vec2 uv=(p.xz-fieldAt)/384.+.5;
-    vec3 spill=textureLod(lightField,uv,0.).rgb*(1.-smoothstep(.44,.49,max(abs(uv.x-.5),abs(uv.y-.5))));
-    l=night*(vec3(1.,.56,.22)*spill.x+vec3(.58,.82,1.)*spill.y)
-      *(1.-smoothstep(3.,11.,p.y))*(.81+.34*n.y);
-    l+=night*vec3(.51,.273,.105)*spill.b*(.63-.44*n.y);
+    float inside=1.-smoothstep(.44,.49,max(abs(uv.x-.5),abs(uv.y-.5)));
+    vec3 spill=textureLod(lightField,uv,0.).rgb*inside;
+    #if LEVEL > 0
+    // Light thrown back by the street reaches corners no lamp shines into.
+    vec2 around=textureLod(lightField,uv,4.6).rg*inside;
+    l=night*(vec3(1.,.55,.24)*around.x+vec3(.72,.86,1.)*around.y)*.40*(1.-smoothstep(2.,15.,p.y));
+    #endif
+    // Outside the map of light the streets between the houses keep a common glow.
+    l+=night*vec3(.74,.45,.21)*(1.-inside)*exp(-.17*max(0.,p.y))*(.35+1.1*smoothstep(.38,.62,textureLod(vapour,p.xz*.0013,0.).r));
+    l+=night*(vec3(1.75,.90,.33)*spill.x+vec3(1.24,1.43,1.53)*spill.y+vec3(.05,.047,.05))
+      // Soffits and awnings get what the lit paving throws up.
+      *(1.-.93*smoothstep(1.6,8.,p.y))*max(.56+.87*n.y,-.34*n.y);
+    // Bright pools level off, so that white walls stay well under their daylight.
+    l/=1.+.55*max(l.r,l.g);
+    l+=night*vec3(1.05,.62,.28)*spill.b*(.6-.2*n.y);
   }
   if(playerCar&&beamCount>0){
     vec3 d=p-beamPos[0].xyz;
@@ -238,18 +270,23 @@ vec3 localLight(vec3 p,vec3 n,float night){
     float r2=max(.001,dot(d,d));
     vec3 ray=d*inversesqrt(r2);
     float beam=smoothstep(beamAxis[i].w,1.,dot(ray,beamAxis[i].xyz));
-    l+=vec3(1.,.86,.66)*beam*beamPos[i].w*(.32+max(0.,dot(-ray,n)))*150./(13.+r2);
+    l+=vec3(1.,.86,.66)*beam*beam*beamPos[i].w*(.32+max(0.,dot(-ray,n)))*330./(30.+r2);
   }
   return l;
 }
 vec3 cityIrradiance(vec3 p,vec3 n,float sh,float ao,float night){
   vec3 sky=bounce*(.91+.14*n.y);
+  #if LEVEL == 2
+  // Dust and sunlit paving return warm light to walls and soffits.
+  sky+=direct*vec3(.146,.082,.035)*(1.-n.y)*max(0.,sunDir.y);
+  #endif
   vec3 sun=direct*(max(0.,dot(n,sunDir))*(1.-sh));
   return sky*ao+sun*(.42+.58*ao)+localLight(p,n,night);
 }
 vec3 aerial(vec3 c,vec3 p,float dist,float reach,vec3 haze){
   float f=dist/reach;
-  float extinction=.40*f;
+  // Clear winter air: hardly any veil across the street, the old depth from 200 m on.
+  float extinction=.67*airAmount*f*f/(f+.12);
   if(mist>0.){
     float low=exp(-.045*max(0.,min(cameraPosition.y-eyeRise,p.y-groundRise)))/(1.+.023*abs(cameraPosition.y-p.y));
     extinction+=mist*mist*dist*(.004+.026*low);
@@ -270,17 +307,22 @@ export function receiveCityShadows(mat,uniforms){
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms)
     projectTerrain(shader)
+    // Some modelled corners have no normal. Normalising zero turns their whole triangle invalid (black).
+    shader.vertexShader=shader.vertexShader.replace('#include <defaultnormal_vertex>','if(dot(objectNormal,objectNormal)<1e-6)objectNormal=vec3(0.,1.,0.);\n#include <defaultnormal_vertex>')
     shader.fragmentShader='varying vec3 actualWorld;uniform vec3 cityFog;uniform float sight,night;\n'+shadows+lighting+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 surfaceNormal=transformNormalByInverseViewMatrix(normal,viewMatrix);
       vec3 geometricNormal=faceNormal(actualWorld);
       float block=cityShade(actualWorld,geometricNormal);
       outgoingLight=diffuseColor.rgb*cityIrradiance(actualWorld,surfaceNormal,block,1.,night)+totalEmissiveRadiance;
+      // A little light from the camera's side, so that people read against a dark road.
+      float close=length(actualWorld-cameraPosition);
+      if(evening.x>0.&&close<16.)outgoingLight+=diffuseColor.rgb*evening.x*afterDark*vec3(.115,.112,.12)*(.35+.65*max(0.,dot(surfaceNormal,(cameraPosition-actualWorld)/close)))*smoothstep(16.,8.,close);
       #ifdef STANDARD
         outgoingLight+=reflectedLight.directSpecular*(1.-block)+reflectedLight.indirectSpecular;
       #endif
       outgoingLight=aerial(outgoingLight,actualWorld,length(actualWorld-cameraPosition),sight,cityFog);
       #include <opaque_fragment>`)
   }
-  mat.customProgramCacheKey=()=>'city-light-2'
+  mat.customProgramCacheKey=()=>'city-light-3'
   return mat
 }

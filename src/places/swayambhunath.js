@@ -214,7 +214,8 @@ for(const side of [-1,1])for(const [x,buddha] of [[258,false],[249,true],[114.6,
 // Leave the north fork of 1437106374 open at the bend.
 function edges(i,side){
   const [x,z,n]=stairs[i-1],[u,v,m]=stairs[i]
-  return (i===4&&side===-1?[[0,.59],[.92,1]]:[[0,1]]).map(pair=>pair.map(t=>
+  // A second approach (83344) meets the foot of the stairs from the north.
+  return (i===11&&side===-1?[[0,.28],[.84,1]]:i===4&&side===-1?[[0,.59],[.92,1]]:[[0,1]]).map(pair=>pair.map(t=>
     [mix(x,u,t),mix(z,v,t)+side*width,mix(n,m,t)*step]))
 }
 for(let i=1;i<stairs.length;i++){

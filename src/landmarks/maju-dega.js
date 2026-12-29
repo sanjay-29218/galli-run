@@ -35,8 +35,8 @@ export function majuDega(batch,b,detail){
     for(const [index,{at,wall}] of sides.entries()){
       const spans=index===0 ? [[-r,-halfStair],[halfStair,r]] : [[-r,r]]
       for(const [l,h] of spans){
-        wall(l,h,r,y,top,white,37,(h-l)/1.95,.42)
-        if(detail && j) wall(l,h,r+.028,top-.095,top,0xe6b59c,37,(h-l)/1.9,.065)
+        wall(l,h,r,y,top,j===6?0xffe1cb:white,j===6?59:37,(h-l)/1.95,.42)
+        if(detail && j) wall(l,h,r+.028,top-.095,top,0xe6c9ae,54,(h-l)/1.9,.065)
         const inner=r-.7
         batch.quad([[at(l,r),top],[at(h,r),top],[at(Math.min(h,inner),inner),top],
           [at(Math.max(l,-inner),inner),top]],0xf3cabc,36,(h-l)/2,.36)
@@ -126,7 +126,7 @@ export function majuDega(batch,b,detail){
         }
       }
       if(detail){
-        const teeth=Math.round(ledge*9)
+        const teeth=Math.round(ledge*6)
         for(let k=0;k<teeth;k++)
           box(ledge*((2*k+1)/teeth-1),ledge-.055,.105,.16,sill-.27,.15,timber,30)
         batch.beam(at(ledge-.16,ledge-.16),at(e-.44,e-.44),sill+.3,h+.31,.24,timber,27)
@@ -146,7 +146,7 @@ export function majuDega(batch,b,detail){
           batch.quad([roof(a,t,-.15),roof(b,t,-.15),roof(b,v,-.15),roof(a,v,-.15)],dark,30,span/1.5,1)
           for(const [u,f] of [[a,t],[b,t],[b,v],[b,v],[a,v],[a,t]]){
             const [p,z]=roof(u,f)
-            batch.vert(p,z,0x947f71,39,u*(e+(neck-e)*f)/2.45,(1-f)*(e-neck)/2.35)
+            batch.vert(p,z,0xc19881,58,u*(e+(neck-e)*f)/2.45,(1-f)*(e-neck)/2.35)
           }
         }
         batch.quad([roof(a,0,-.15),roof(b,0,-.15),roof(b,0),roof(a,0)],timber,30,span,.25)
@@ -162,7 +162,7 @@ export function majuDega(batch,b,detail){
           batch.beam(p,q,z,w,.093,timber,30)
         }
       }
-      const folds=detail?Math.round(e*13)*2:6
+      const folds=detail?Math.round(e*8)*2:6
       function hem(j,bottom){
         const u=2*j/folds-1
         const pleat=detail && j%2 ? .057 : 0

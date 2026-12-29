@@ -1,3 +1,4 @@
+import {courtLife} from './court-life.js'
 import {statue as carve,withStatues} from '../statues.js'
 import {precinct} from './golden-temple.js'
 // Chilandeo Stupa (1074769018) and the four mapped satellite chaityas.
@@ -19,7 +20,7 @@ for(const s of [-1,1])for(const t of [-1,1]){
 solids.push(Array.from({length:24},(_,i)=>p(4.64*Math.sin(i*Math.PI/12),4.64*Math.cos(i*Math.PI/12))))
 function* draw(b,detail){
   const {box,masonry,crown,lamp}=site.tools(b,detail)
-  function chaitya(x,z,y,k,main){
+  function* chaitya(x,z,y,k,main){
     const q=p(x,z),n=detail?(main?40:16):10
     const turn=(profile,c,id)=>b.lathe(...q,profile.map(([r,h])=>[r*k,y+h*k]),c,id,n)
     turn([[4.7,0],[4.74,.2],[4.4,.37],[4.35,.65],[4.55,.78],[4.53,1],[0,1]],stone,53)
@@ -34,7 +35,9 @@ function* draw(b,detail){
     turn([...rings,[0,11.79]],gold,56)
     crown(x,z,y+11.69*k,k)
     if(!detail)return
+    yield
     for(let j=0;j<4;j++){
+      if(main&&j===2)yield
       const f=frame(x,z,j*Math.PI/2)
       for(const s of [-1,1]){
         const eye=(u,h,d,w,r,c)=>b.blob(...f(u*k,d*k),y+h*k,w*k,r*k,.053*k,c,42,8,f.a)
@@ -52,12 +55,13 @@ function* draw(b,detail){
       }
     }
   }
-  chaitya(0,0,4.46,1,true)
+  yield* chaitya(0,0,4.46,1,true)
   yield
-  for(const [x,z] of corners)chaitya(x,z,1.11,.46,false)
+  for(const [x,z] of corners){yield* chaitya(x,z,1.11,.46,false);yield}
   yield
   if(!detail)return
   for(let j=0;j<4;j++){
+    if(j)yield
     const f=frame(0,0,j*Math.PI/2)
     for(const s of [-1,1]){
       const x=s*2.44,q=f(x,6.9)
@@ -72,3 +76,9 @@ function* draw(b,detail){
   }
 }
 export const chilancho={name:'Chilancho Stupa',ne:'चिलान्चो स्तूप',at:p(0,0),radius:22,far:510,ids:[1074769015,1074769016,1074769017,1074769018,1074769019],draw:withStatues(draw),solids,floor,stops:[[...p(-2,19),'Five chaityas']]}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(chilancho,[-3062.4,3219.75,.478],[
+  ['grain',9.2,16.2,0,2],['grain',-9,16.4,0,2],['row',-1.2,11,0,4,2],['row',1.2,11,0,4,2],['pots',12.2,14.4,0],['line',-12.2,3,1.571,4.4],['shoes',5.2,14.45,0],['frame',-6.2,14.35,0],['votive',0,18.4,0],['litter',0,12.2,0,6,1.8,24],['bench',-13.10,-3.32,-1.571],['stall',5.4,18.6,3.142,'flower',2,'umbrella']
+],[
+  [7.6,15.3,0,'sort'],[5.2,17.3,0,'offer'],[-1.1,12.3,3.142,'offer']
+])

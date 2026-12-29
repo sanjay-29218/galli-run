@@ -56,7 +56,8 @@ export function gestures(rig,female){
   const bone=k=>rig.getObjectByName('Bip01_'+k)
   const pelvis=bone('Pelvis'),head=bone('Head'),neck=bone('Neck'),spine=bone('Spine2'),back=bone('Spine1')
   const {left,right,legs,turn}=limbs(bone),target=vec(),aim=vec(),q=quaternion()
-  const joints=[pelvis,head,neck,spine,back,...[left,right,...legs].flatMap(l=>[l.upper,l.lower,l.end,...l.fingers])]
+  const social=expressivePose(null,bone,female,{left,right,legs,turn})
+  const joints=[left.thumb,right.thumb,left.collar,right.collar,pelvis,head,neck,spine,back,...[left,right,...legs].flatMap(l=>[l.upper,l.lower,l.end,...l.fingers])]
   const saved=joints.map(quaternion)
   const hip=vec(),h=female?-.062:0
   const knuckle=bone('R_Finger21')
@@ -90,6 +91,7 @@ export function gestures(rig,female){
       if(w.job.stool)kit('stool',0,0,0)
       if(w.job.bench)kit('bench',0,0,0)
     }
+    if(typeof task==='object'){social(task,sit,kit);return}
     const glance=.12*Math.sin(t*.93)+.05*a
     turn(neck,q.setFromAxisAngle(Y,glance))
     const curl=(l,r)=>{for(const j of l.fingers)j.rotateZ(r*(/\d\d$/.test(j.name)?1:.58))}
@@ -251,4 +253,182 @@ export function actions(model,bone){
     arm.aim(model.localToWorld(handle.set(-sign*.518,.945,.04)),d)
   }
   return {leap,door}
+}
+
+// Hand-local +X runs along the fingers, +Y points out of the palm.
+// Set both axes explicitly so elbow swivel can't roll a greeting apart.
+const SHOULDER=1.43
+export function expressivePose(model,bone,female,rig=limbs(bone,model),choice){
+  // The three wrist meshes have different pads and cuff thicknesses.
+  const pad=choice==='heroDenim'?.056:female?.041:.043
+  const inward=choice==='heroDenim'?.288:female?.221:.218
+  const {left,right,legs,turn}=rig,arms=[left,right]
+  const hip=bone('Pelvis'),back=bone('Spine1'),head=bone('Head'),neck=bone('Neck')
+  const target=vec(),axis=vec(),along=vec(),normal=vec(),across=vec(),basis=new T.Matrix4()
+  const root=quaternion(),q=quaternion(),inverse=quaternion(),flat=quaternion()
+  // Every target is written for a shoulder at 1.43 m and scaled to this body,
+  // so short adults and children do not reach over their own heads.
+  const rest=left.upper.getWorldPosition(vec())
+  if(model)model.worldToLocal(rest)
+  const size=rest.y/SHOULDER,near=.4+.6*size
+  let phone,weight,height,open=.85,forward=.16
+  if(model){
+    phone=new T.Mesh(new T.BoxGeometry(.076,.153,.012),new T.MeshStandardMaterial({color:0x243343}))
+    const lens=new T.Mesh(new T.CylinderGeometry(.01,.01,.004,12),new T.MeshStandardMaterial({color:0x080912}))
+    lens.rotation.x=Math.PI/2;lens.position.set(.021,.056,.007)
+    // Its back lies on the palm, so it can never leave the hand.
+    phone.position.set(.082,.031,.012);phone.rotation.x=Math.PI/2
+    phone.add(lens);phone.visible=false;right.end.add(phone)
+  }
+  const at=(x,y,z)=>{
+    target.set(x,y,z)
+    return model?target.applyMatrix4(model.matrixWorld):target
+  }
+  function tilt(j,x,y=0,z=0){
+    axis.set(x,y,z)
+    const angle=axis.length()
+    if(angle)turn(j,q.setFromAxisAngle(axis.normalize().applyQuaternion(root),angle),weight)
+  }
+  function hand(l,x,y,z,dx,dy,dz,nx,ny,nz,curl=0,point=false){
+    l.reach(at(x*near,y*size-height,z*near),weight,open,forward)
+    along.set(dx,dy,dz).normalize()
+    across.crossVectors(along,normal.set(nx,ny,nz)).normalize()
+    normal.crossVectors(across,along)
+    l.lower.getWorldQuaternion(inverse)
+    q.setFromRotationMatrix(basis.makeBasis(along,normal,across))
+    l.end.quaternion.slerp(inverse.invert().multiply(root).multiply(q),weight)
+    // A real forearm rolls with the palm. Give it half of the twist, or the
+    // whole turn lands on the cuff and the wrist comes through the sleeve.
+    q.copy(l.end.quaternion).multiply(l.bind)
+    const half=Math.atan(l.axis.dot(q)/(Math.abs(q.w)<1e-5?1e-5:q.w))
+    l.lower.quaternion.multiply(q.setFromAxisAngle(l.axis,half))
+    l.end.quaternion.premultiply(q.invert())
+    for(const j of l.fingers){
+      const bend=point&&j.name.includes('Finger1')?0:curl
+      j.quaternion.slerp(flat.setFromAxisAngle(Z,!bend&&j.name.endsWith('Finger4')?-.115:bend*(/\d\d$/.test(j.name)?1:bend>1?.9:.77)),weight)
+    }
+    flat.setFromAxisAngle(Y,l.sign*(curl&&!point?.98:.58))
+    if(!curl)flat.premultiply(q.setFromAxisAngle(Z,-.51))
+    l.thumb.quaternion.slerp(flat,weight)
+  }
+  const Z=new T.Vector3(0,0,1)
+  left.thumb=bone('L_Finger0');right.thumb=bone('R_Finger0')
+  left.collar=bone('L_Clavicle');right.collar=bone('R_Clavicle')
+  for(const l of arms){
+    l.axis=l.end.position.clone().normalize();l.bind=l.end.quaternion.clone().invert()
+  }
+  const lift=(l,angle)=>tilt(l.collar,0,0,l.sign*angle)
+  return (move,sit=0,kit)=>{
+    if(phone)phone.visible=false
+    if(!move||!move.weight)return
+    const {name,t}=move
+    weight=move.weight;height=sit;open=.85;forward=.16
+    if(model)model.getWorldQuaternion(root)
+    const a=Math.sin(7*t),b=Math.sin(14*t)
+    if(move.turn)tilt(head,0,move.turn)
+    switch(name){
+      case 'namaste':case 'pray':case 'clap':{
+        const prayer=name==='pray',clap=name==='clap'
+        const bow=clap?0:prayer?1:pulse(t,.22,1.62,.56)
+        tilt(back,(prayer?.24:.15)*bow+(clap?.03*b:0));tilt(head,.29*bow+(clap?.05*a:0))
+        // Quick closing, a hard stop at the palms, about 2.6 claps a second.
+        const gap=pad+(clap?.12*Math.abs(Math.sin(8.2*t))**.8:0)
+        for(const l of arms)hand(l,l.sign*gap/near,1.225+.035*bow,.245+.06*bow,-l.sign*inward,1,clap?.42:.2,-l.sign,0,0)
+        break
+      }
+      case 'wave':
+        open=.42;forward=-.05;lift(right,-.1);tilt(head,0,-.06,-.07)
+        hand(right,-.4+.055*b,1.53,.2,.44*b,1,.1,0,0,1);break
+      case 'thumb':
+        open=.4;tilt(head,.07*pulse(t,.35,1.1,.3))
+        hand(right,-.23,1.27+.022*a,.35,.1,.08,1,1,0,0,1.7);break
+      case 'laugh':
+        for(const l of arms)lift(l,.07+.045*b)
+        tilt(back,.1+.055*b);tilt(head,-.24+.07*b)
+        hand(right,-.13,1.06+.012*b,.2,1,.14,.05,0,0,-1,.16)
+        hand(left,.14,1.17+.012*b,.205,-1,.02,.05,0,0,-1,.16);break
+      case 'shrug':{
+        const up=pulse(t,.1,1.55,.4)
+        open=.34;forward=-.25
+        tilt(head,.03,.12,.17)
+        for(const l of arms){
+          lift(l,.27*up)
+          hand(l,l.sign*.39,1.17+.05*up,.25,l.sign*.8,.12,.62,l.sign*.12,1,-.1,.2)
+        }
+        break
+      }
+      case 'point':case 'angry':
+        tilt(back,name==='angry'?.17:.04);tilt(head,-.05,-.28)
+        hand(right,-.296,1.46+(name==='angry'?.09*a:0),.5,-.25,.17,1,0,-1,0,1.6,true)
+        if(name==='angry')hand(left,.34,1.3+.08*b,.28,.3,1,.25,-1,0,.1,1.7)
+        break
+      case 'facepalm':
+        open=.6
+        tilt(back,.07);tilt(head,.26,.09*Math.sin(4.4*t)*pulse(t,.6,2,.4))
+        hand(right,-.09,female?1.52:1.55,female?.198:.238,.42,1,-.1,0,0,-1,.12);break
+      case 'dance':{
+        // Weight goes from foot to foot, the arms draw circles and the
+        // wrists roll with them, as in a village line dance.
+        const p=5.2*t,step=Math.sin(p),dip=Math.abs(step)
+        hip.position.x+=.075*step*weight;hip.position.y-=(.03+.035*dip)*weight
+        for(const l of legs){
+          const up=Math.max(0,-l.sign*step)
+          l.reach(at(l.sign*(.13+.09*up),.103+.13*up,.17*up),weight,.3)
+        }
+        tilt(back,.03,.2*step,.11*step);tilt(head,0,-.26*step,-.1*step)
+        for(const l of arms){
+          const v=l.sign*step,u=Math.cos(p)*l.sign
+          open=.7;forward=0;lift(l,-.06-.12*v)
+          hand(l,l.sign*(.41+.07*u),1.47-.2*v,.25+.06*u,l.sign*(.25+.55*u),1,.25,l.sign*.45*u,.2,1,.12)
+        }
+        break
+      }
+      case 'stretch':
+        tilt(back,-.13,0,.07*Math.sin(1.7*t));tilt(head,-.16)
+        for(const l of arms){
+          open=1;forward=-.1;lift(l,.3)
+          hand(l,l.sign*.13,1.83,.04,-l.sign*.35,1,-.1,0,.2,1,.25)
+        }
+        break
+      case 'sit':
+{
+        // Down through a squat with both soles on the ground. The feet slide
+        // out and the hands take the weight only once the body is low.
+        const w=weight,low=smooth(w,.42,1),fold=Math.sin(Math.PI*w)
+        for(const l of legs){
+          l.end.getWorldPosition(l.from??=vec());l.end.getWorldQuaternion(l.sole??=quaternion())
+          if(model)model.worldToLocal(l.from)
+        }
+        hip.position.y+=(.143-hip.position.y)*w;hip.position.z-=.17*fold
+        weight=1
+        tilt(back,.13*w+.5*fold);tilt(head,-.3*fold)
+        for(const l of legs){
+          const {x,y,z}=l.from
+          l.reach(at(x+(l.sign*.159-x)*low,y+(.108-y)*low+.05*Math.sin(Math.PI*low),z+(.56+l.sign*.11-z)*low),1,.3+.32*low)
+          l.lower.getWorldQuaternion(inverse)
+          l.end.quaternion.slerp(inverse.invert().multiply(l.sole),1-low)
+        }
+        weight=smooth(w,.35,.95)
+        for(const l of arms)hand(l,l.sign*.34,.095/size,-.11,l.sign*.2,-.32,.95,0,-1,-.32)
+        }
+        break
+      case 'selfie':case 'checkPhone':{
+        const high=name==='selfie'
+        if(high){
+          open=.55;tilt(head,-.05,-.3,.09);tilt(back,0,-.08)
+          hand(right,-.33,1.5,.43,.9,.32,.25,.42,.05,-1,.5)
+        }else{
+          open=.45;tilt(head,.36,-.1);tilt(neck,.1)
+          hand(right,-.17,1.15,.3,1,.1,.05,0,.7,-.7,.5)
+        }
+        if(kit){
+          // life-props draws the crowd's phones: same grip, by numbers.
+          right.end.getWorldPosition(along)
+          normal.set(.082,.031,.012).applyQuaternion(right.end.getWorldQuaternion(q))
+          if(weight>.6)kit('phone',along.x+normal.x,along.y+normal.y,along.z+normal.z,.785)
+        }else phone.visible=weight>.6
+        break
+      }
+    }
+  }
 }

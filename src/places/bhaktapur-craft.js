@@ -1,6 +1,7 @@
 import {precinct} from './golden-temple.js'
-import {withStatues,statue} from '../statues.js'
-export const stone=0xd5cec2,ash=0xbdb5a7,gold=0xe4af4a,goldBright=0xf6ca63,wood=0xd7b499,lightWood=0xf7dcba,
+import {withStatues} from '../statues.js'
+import {statue,lean,rafter} from './lean.js'
+export const stone=0xd5cec2,ash=0xbdb5a7,gold=0xc8943e,goldBright=0xdaa54a,wood=0xd7b499,lightWood=0xf7dcba,
   brick=0xf2cfbb,tile=0xe4c0a2,signs=[-1,1]
 export const court=(x,z,a=0)=>precinct(x,z,a)
 export function place(name,ne,at,radius,ids,sites,stops,draw,far=490){
@@ -8,7 +9,7 @@ export function place(name,ne,at,radius,ids,sites,stops,draw,far=490){
     let h=null
     for(const s of sites){const y=s.floor(x,z);if(y!==null)h=Math.max(h,y)}
     return h
-  },stops,draw:withStatues(draw,25000),far}
+  },stops,draw:withStatues(lean(draw),25000),far}
 }
 // Each stair flight ends flush against the next platform. Only the narrow
 // treads need extra floor rectangles. The caps share their collision height.
@@ -100,7 +101,7 @@ export function* tower(b,near,s,t,base,tiers,stretch=0){
         const u=k*2/n-1,x=u*(l/2-.11)
         box(f,x,d,.21,.23,base,y-base-.33,wood,27)
         box(f,x,d,.35,.36,y-.84,.31,wood,30,30,1.46)
-        b.beam(f(x,d),f(u*(A-.32),E-.3),y-1.55,y+.03+.29*u**6,.21,lightWood,30)
+        rafter(b,f(x,d),f(u*(A-.32),E-.3),y-1.55,y+.03+.29*u**6,.21,lightWood,30)
         if(!i)box(f,x,d,.32,.32,base,.29,stone,53)
         if(k<n){
           const x0=x+.11,x1=x+(l-.22)/n-.11,mid=(x0+x1)/2

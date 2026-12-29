@@ -1,5 +1,7 @@
+import {courtLife} from './court-life.js'
 import {precinct} from './golden-temple.js'
-import {pagoda} from './uma-maheshwor.js'
+import {withStatues} from '../statues.js'
+import {pagodaSteps} from './uma-maheshwor.js'
 // The worship building at the north end of the Baghbhairab compound.
 // The two southern outlines are interpreted as low votive precincts.
 const site=precinct(-3205.94,2939.25,.325),{p,block,steps,floor,solids}=site
@@ -9,8 +11,8 @@ block(0,0,7.9,5.4)
 const shrines=[[-4,11,1],[5,10,.74],[4,16,.56]]
 for(const [x,z,k] of shrines)block(x,z,3*k,3*k)
 const tiers=[[5.4,10.41,4.72,1.51,2.54,58,0xe5bc8b],[5.2,9.22,9.05,1.78,2,58,0xbfa88b],[4.12,6.63,12.72,1.46,.19,56,0xb59870]]
-function draw(b,detail){
-  const {box,crown,masonry,roof}=pagoda(site,b,detail,.48,tiers,2.5)
+function* draw(b,detail){
+  const {box,crown,masonry,roof}=yield* pagodaSteps(site,b,detail,.48,tiers,2.5)
   for(const [x,z,k] of shrines){
     for(let i=0;i<3;i++)masonry(x,z,(3.9-i*.45)*k,(3.9-i*.45)*k,.09+i*.26*k,.26*k,stone,53,54)
     const q=p(x,z)
@@ -26,6 +28,7 @@ function draw(b,detail){
   }
   roof(0,0,1.94,1.72,14.77,.46,.13,0,56,gold)
   if(!detail)return
+  yield
   for(const s of [-1,1]){
     box(p,s*.56,0,.1,.11,14.13,.67,metal,56)
     for(let i=1;i<=5;i++){
@@ -42,6 +45,7 @@ function draw(b,detail){
       b.drum(...p(x,4.31),.87,.051,.16,0xffb75b,89,.002,6)
     }
   }
+  yield
   // Embossed entrance arch with a central medallion.
   for(let i=0;i<14;i++){
     const a=i*Math.PI/14,A=a+Math.PI/14
@@ -67,4 +71,10 @@ function draw(b,detail){
     }
   }
 }
-export const baghBhairab={name:'Bagh Bhairab',ne:'बाघ भैरव',at:p(0,0),radius:25,far:485,ids:[317754748,649092579,649092581],draw,solids,floor,stops:[[...p(-2.24,19),'Sword courtyard']]}
+export const baghBhairab={name:'Bagh Bhairab',ne:'बाघ भैरव',at:p(0,0),radius:25,far:485,ids:[317754748,649092579,649092581],draw:withStatues(draw,30000),solids,floor,stops:[[...p(-2.24,19),'Sword courtyard']]}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(baghBhairab,[-3205.94,2939.25,.325],[
+  ['grain',-6.4,16.6,0,2],['row',-2.4,5.4,0,8,2],['row',2.4,5.4,0,8,2],['shoes',7.8,2.6,-1.571],['pots',8.6,12.6,1.571],['stall',8.9,16.5,1.571,'flower',3,'umbrella'],['litter',0,6.8,0,6,2,28],['line',-9.2,9.6,1.571,4.4],['plant',4.4,6.4,0,3,1.1],['bench',-8.8,4.2,-1.571]
+],[
+  [7.7,16.4,-1.571,'offer'],[-4.4,15.6,0,'sort'],[.5,7,3.142,'offer']
+])

@@ -1,6 +1,12 @@
+import {tyreSurface} from './tyre-surface.js'
+import {lettering} from './houses-fittings.js'
+import {Q} from './quality.js'
 import {farmland} from './land.js'
+import {channel,riverBanks,ponds} from './streets-water.js'
+import {body} from './water-body.js'
 import {facets,rise,terrainOn} from './terrain.js'
 import {dressing,dressed} from './dressing.js'
+import {refit,unfit} from './lanes-front.js'
 import {Box3,BufferAttribute,BufferGeometry,Mesh,Sphere,Vector3,Frustum,Matrix4,ShapeUtils,Vector2} from 'three'
 import {streetVisibility,tiledMesh} from './street-visibility.js'
 import {Batch,ringPoints} from './batch.js'
@@ -36,15 +42,33 @@ function hydrateMesh(baked,e,mat){
   const mesh=new Mesh(g,mat)
   mesh.matrixAutoUpdate=false
   mesh.intersectsFrustum=visibleBox
+  pondsOf(mesh,mat)
   return mesh
+}
+// The stored start tiles have their two garden ponds among the ground: lift them out.
+function pondsOf(mesh,mat){
+  const g=mesh.geometry,id=g.attributes.tile.array
+  if(!globalThis.galliWater||!id.includes(44))return
+  const index=g.index.array.slice(),p=g.attributes.position.array,b=new Batch()
+  b.body=body('tank',{depth:1})
+  for(let k=0;k<index.length;k+=3)if(id[index[k]]===44){
+    for(let j=k;j<k+3;j++){const i=index[j]*3;b.vert([p[i],p[i+2]],p[i+1],0,44,0,0);index[j]=0}
+  }
+  g.setIndex(new BufferAttribute(index,1))
+  const water=b.finish(mat)
+  mesh.add(water);g.addEventListener('dispose',()=>water.geometry.dispose())
 }
 // The city around the player: full houses close by, plain ones to the edge of sight, and
 // whole 256 m tiles of simple houses behind them. `small` trims all of that on phones.
 export function createCity(scene,distant,material,data,index,small=false,crops=material,prebaked=null) {
+  const tyres=tyreSurface(index)
+  index.tyreLevel=tyres.level
   const baked=terrainOn?unpackBaked(prebaked):null
   streetSigns(material)
-  const dress=dressing(material,small),farms=farmland(data,index,small)
-  const nearby=small?7:17,famous=small?42:70,far=small?120:165
+  if(!small&&material.defines.LEVEL===2)lettering(material.uniforms.streetAtlas.value)
+  const dress=dressing(material,small,crops),farms=farmland(data,index,small)
+  const trade=()=>small?1:Math.max(1,Q.shader)
+  const close=c=>(c.famous?small?42:70:small?7:17)*Q.close,fullHouses=()=>(small?120:165)*Q.blocks
   const keep=small?70:110,frustum=new Frustum(),m=new Matrix4(),sphere=new Sphere(new Vector3())
   const visibility=streetVisibility()
   const blocks=new Map(),tiles=new Map(),cache=new Set()
@@ -55,7 +79,7 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
     let c=blocks.get(key)
     if(!c){
       if(blocks.size>4000)for(const [k,b] of blocks)if(!b.mesh)blocks.delete(k)
-      c={i,j,cx:(i+.5)*SIZE,cz:(j+.5)*SIZE,mesh:null,lod:-1,last:0,rad:47,near:sites.some(s=>Math.floor(s[0]/SIZE)===i&&Math.floor(s[1]/SIZE)===j)?famous:nearby}
+      c={i,j,cx:(i+.5)*SIZE,cz:(j+.5)*SIZE,mesh:null,lod:-1,last:0,rad:47,famous:sites.some(s=>Math.floor(s[0]/SIZE)===i&&Math.floor(s[1]/SIZE)===j)}
       const list=data.tile(i,j);c.count=list.length||+(farms.enclosed(i,j)||dressed(i,j)||index.lanesIn(i,j).some(l=>l.k>=2))
       for(const [ring] of list)for(let k=0;k<ring.length;k+=2)c.rad=Math.max(c.rad,Math.hypot(ring[k]*.1-c.cx,ring[k+1]*.1-c.cz)+5)
       blocks.set(key,c)
@@ -70,7 +94,7 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
     if(kind===3)continue // cropped directly into the underlying parcels
     if(plain){
       const ps=ringPoints(r),faces=ShapeUtils.triangulateShape(ps.map(p=>new Vector2(...p)),[])
-      const [id,c,h,scale]=LAND[kind]
+      const [id,c,h,scale]=kind===1&&channel(s)?[44,0xafe1d8,.03,1]:LAND[kind]
       plain.flat(ps,h,c,id,faces.flat(),scale)
       continue
     }
@@ -96,12 +120,13 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
       return tiledMesh(mesh,parts,null,visibility)
     }
     const b=new Batch(),n=BIG/SIZE,key=t.i+','+t.j
+    const lay=yield* ponds(b,index,data,shapeTiles,t,BIG)
     for(const s of shapeTiles.get(key)??[]){
       let byTile=clipped[s]
       if(!byTile){
         byTile=clipped[s]=new Map()
         const [kind,r]=data.shapes[s],ps=ringPoints(r),faces=ShapeUtils.triangulateShape(ps.map(p=>new Vector2(...p)),[])
-        const [id,c,h,scale]=LAND[kind]
+        const [id,c,h,scale]=kind===1&&channel(s)?[44,0xafe1d8,.03,1]:LAND[kind]
         for(let f=0;f<faces.length;f++){
           facets(faces[f].map(i=>ps[i]),poly=>{
             const k=Math.floor((poly[0][0]+poly[1][0]+poly[2][0])/(3*BIG))+','+Math.floor((poly[0][1]+poly[1][1]+poly[2][1])/(3*BIG))
@@ -113,21 +138,22 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
         }
         yield
       }
-      for(const [poly,h,c,id,scale] of byTile.get(key)??[]){
-        for(let k=2;k<poly.length;k++)b.flat(poly,h,c,id,[0,k-1,k],scale)
-      }
+      if(!small&&byTile.has(key))yield* riverBanks(b,index,data,s,t,BIG)
+      for(const piece of byTile.get(key)??[])lay(s,...piece)
     }
     b.part(65536)
     for(let u=0;u<n;u++)for(let v=0;v<n;v++){
       const i=t.i*n+u,j=t.j*n+v
-      farms.ground(b,i,j)
+      yield* farms.ground(b,i,j)
       b.subdivide=terrainOn
       roadway(b,i,j,index,data,oldTown,material)
       b.subdivide=false
       b.part(1<<v*n+u)
       yield
     }
-    const mesh=b.finish(b.cutout?crops:material)
+    const mesh=yield* b.finishing(b.cutout?crops:material)
+    // Nothing but water here: no parts to choose from.
+    if(!b.data.length)return mesh
     if(globalThis.__galliBake&&mesh)mesh.userData.bake={key:'G:'+t.i+','+t.j,cutout:!!b.cutout,parts:b.parts}
     return tiledMesh(mesh,b.parts,null,visibility)
   }
@@ -140,11 +166,15 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
     }
     const b=new Batch(true),n=BIG/SIZE
     for(let u=0;u<n;u++)for(let v=0;v<n;v++){
-      for(const h of data.tile(t.i*n+u,t.j*n+v))farHouse(b,h,0,index)
+      let count=0
+      for(const h of data.tile(t.i*n+u,t.j*n+v)){
+        farHouse(b,h,0,index)
+        if(++count%12===0)yield
+      }
       b.part(1<<v*n+u)
       yield
     }
-    const mesh=b.finish(material)
+    const mesh=yield* b.finishing(material)
     if(globalThis.__galliBake&&mesh)mesh.userData.bake={key:'H:'+t.i+','+t.j,cutout:false,parts:b.parts}
     return tiledMesh(mesh,b.parts,t,visibility)
   }
@@ -154,47 +184,63 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
       const mesh=hydrateMesh(baked,hit,hit.cutout?crops:material)
       const walls=hit.wallsLen?Array.from(new Float32Array(baked.buf,baked.base+hit.wallsOff,hit.wallsLen)):(lod?[]:null)
       drop(cell.mesh,scene)
-      cell.walls=walls;cell.mesh=mesh;cell.lod=lod
+      cell.walls=walls;cell.mesh=mesh;cell.lod=lod;cell.made=null
       if(hit.solidCount!=null)
         mesh.onBeforeRender=(_r,_s,_c,g,mat)=>g.setDrawRange(0,mat.isMeshDepthMaterial?hit.solidCount:Infinity)
-      scene.add(mesh);cache.add(cell);built++
+      tyres.add(mesh);scene.add(mesh);cache.add(cell);built++
       return
     }
     const batch=new Batch(true)
+    batch.blockX=cell.i;batch.blockZ=cell.j
+    batch.inside=index.inside
+    // Shop fronts and stalls make the street: Low and phones get the simpler ones of Medium.
+    const made=trade()
+    if(!globalThis.__galliBake)batch.retail=made
     if(lod)batch.walls=[]
     let count=0
+    if(lod)refit(batch,index)
     for(const b of data.tile(cell.i,cell.j)){
       building(batch,b,!!lod,index)
-      if(++count%4===0)yield
+      if(lod||++count%4===0)yield
     }
+    if(batch.fronts)unfit(batch)
     const walls=batch.walls
     batch.walls=null
     localWires(batch,index.lanesIn(cell.i,cell.j),index,data,lod,small)
-    dress(batch,cell.i,cell.j,lod)
-    farms.dress(batch,cell.i,cell.j,lod)
     yield
-    const mesh=batch.finish(batch.cutout?crops:material)
+    dress(batch,cell.i,cell.j,lod)
+    yield
+    yield* farms.dress(batch,cell.i,cell.j,lod)
+    yield
+    const mesh=yield* batch.finishing(batch.cutout?crops:material)
     // Swap atomically, keeping the previous LOD and its blockers together.
     drop(cell.mesh,scene)
-    cell.walls=walls;cell.mesh=mesh;cell.lod=lod
+    cell.walls=walls;cell.mesh=mesh;cell.lod=lod;cell.made=made
     if(mesh){
       // Only solid walls cast in the depth override, never whole crop cards.
       const limit=batch.solidCount
       const solidCount=limit!==undefined&&limit<batch.data.length/10?limit:null
       if(solidCount!==null)
         mesh.onBeforeRender=(_r,_s,_c,g,mat)=>g.setDrawRange(0,mat.isMeshDepthMaterial?solidCount:Infinity)
-      if(globalThis.__galliBake)mesh.userData.bake={key:'B:'+cell.i+','+cell.j+','+lod,cutout:!!batch.cutout,solidCount,walls}
-      scene.add(mesh);cache.add(cell)
+      if(globalThis.__galliBake){
+        // These three procedural finishes use world position exclusively.
+        // Drop unused UV variation before compressing the starting blocks.
+        const a=mesh.geometry.attributes.position.data.array
+        for(let i=6;i<a.length;i+=10)if(a[i]===40||a[i]===42||a[i]===43)a[i+1]=a[i+2]=0
+        mesh.userData.bake={key:'B:'+cell.i+','+cell.j+','+lod,cutout:!!batch.cutout,solidCount,walls}
+      }
+      tyres.add(mesh);scene.add(mesh);cache.add(cell)
     }else{cache.delete(cell);if(lod)cell.count=0}
     built++
   }
   // Hold at most one partial batch per queue. A jump, reversal or a new
   // priority discards only an unfinished batch, never the visible mesh.
   let partial=null,widePartial=null
-  function drop(mesh,from){if(mesh){from.remove(mesh);mesh.geometry.dispose()}}
+  function drop(mesh,from){if(mesh){tyres.remove(mesh);from.remove(mesh);mesh.geometry.dispose()}}
   // `budget` is the time for new blocks in ms, unless everything is wanted at once (`full`).
   // `reach` is how far the houses go; `eye` is the height of the camera.
   function update(camera,p,full,reach,budget=3.2){
+    const far=fullHouses()
     tick++
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -205,12 +251,14 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
     for(let i=pi-R;i<=pi+R;i++)for(let j=pj-R;j<=pj+R;j++){
       const cell=block(i,j)
       const r=Math.hypot(cell.cx-p[0],cell.cz-p[1],lift)
-      if(!cell.count&&r>=cell.near+cell.rad)continue
+      if(!cell.count&&r>=close(cell)+cell.rad)continue
       if(!(r<cell.rad+21||r<cell.rad+far&&inView(cell.cx,12,cell.cz,cell.rad+7)))continue
       if(cell.mesh)cell.mesh.visible=true
       visible++;cell.last=tick
-      const lod=+(r<cell.near+cell.rad+(cell.lod===1?8:0))
+      const lod=+(r<close(cell)+cell.rad+(cell.lod===1?8:0))
       if(cell.lod!==lod)queue.push({cell,lod,score:r+(cell.mesh?94:0)})
+      // Shop fronts and street goods of another level: built anew when nothing else is waiting.
+      else if(cell.mesh&&cell.made!=null&&cell.made!==trade())queue.push({cell,lod,score:r+900})
     }
     // Wide tiles: ground and roads everywhere in sight, simple houses beyond the blocks.
     const wide=[],W=Math.ceil(reach/BIG)+1,ti=Math.floor(p[0]/BIG),tj=Math.floor(p[1]/BIG),n=BIG/SIZE
@@ -223,7 +271,9 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
       t.seen=inView(cx,10,cz,205);t.last=tick;t.r=r
       if(!t.seen&&r>40)continue
       if(t.ground===undefined)wide.push({t,kind:'ground',score:r})
-      if(t.houses===undefined)wide.push({t,kind:'houses',score:r+60})
+      // The opening's 80 m reach lies entirely inside the detailed blocks.
+      // Stream their distant replacements only when the view extends past them.
+      if(reach>far&&t.houses===undefined)wide.push({t,kind:'houses',score:r+60})
     }
     queue.sort((a,b)=>a.score-b.score);wide.sort((a,b)=>a.score-b.score)
     const begin=performance.now(),late=()=>!full&&performance.now()-begin>budget
@@ -234,6 +284,7 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
       do{
         const step=widePartial.work.next()
         if(step.done){
+          if(kind==='ground')tyres.add(step.value)
           t[kind]=step.value
           if(step.value)distant.add(step.value)
           if(kind==='houses')built++
@@ -244,7 +295,10 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
       return false
     }
     let left=0
-    for(const w of wide)if(w.kind==='ground'){
+    // From the air, finish nearby house tiles before distant ground.
+    // Otherwise newly visible terrain can starve houses for the whole flight.
+    const early=w=>w.kind==='ground'||lift>24&&w.t.r<180
+    for(const w of wide)if(early(w)){
       if(late()||!stream(w))left++
     }
     for(const {cell,lod} of queue){
@@ -255,7 +309,7 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
       }while(!late())
       if(partial)left++
     }
-    for(const w of wide)if(w.kind==='houses'){
+    for(const w of wide)if(!early(w)){
       if(late()||!stream(w))left++
     }
     if(!left)partial=widePartial=null
@@ -277,5 +331,7 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
     peak=Math.max(peak,cache.size)
     return left>0
   }
-  return {update,cull:(camera,walkers)=>visibility.cull(camera,cache,walkers),restore:visibility.restore,stats:()=>({visible,active:cache.size,built,peak,tiles:tiles.size,total:data.count})}
+  // Tiles that came ready-made were built without the richer shop rows of the big roads.
+  const retail=(i,j)=>baked?.map.has('B:'+i+','+j+',1')?0:globalThis.galliLevel??2
+  return {update,retail,cull:(camera,walkers)=>visibility.cull(camera,cache,walkers),restore:visibility.restore,stats:()=>({visible,active:cache.size,built,peak,tiles:tiles.size,total:data.count})}
 }

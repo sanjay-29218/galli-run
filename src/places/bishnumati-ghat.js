@@ -1,3 +1,4 @@
+import {courtLife} from './court-life.js'
 // Shobha Bhagwati's riverside steps. Keep a separate radius so the temple
 // does not suppress the park, trees and street furniture across the road.
 // The west edge of 200892987 just upstream of footbridge 119313488.
@@ -32,3 +33,9 @@ function* draw(b,d){
 }
 export const bishnumatiGhat={name:'Bishnumati Ghat',ne:'विष्णुमती घाट',at:bank.p(-5,0),radius:10,ids:[],
   solids:bank.solids,floor:bank.floor,stops:[[...bank.p(-12.47,0),'Riverside steps']],draw:withStatues(draw,3700)}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(bishnumatiGhat,[-734.06,-996.86,-.441],[
+  ['wash',-3,-2.2,-1.571],['wash',-3,2.4,-1.571],['line',-12.4,4.2,1.571,4.6],['litter',-5,0,0,4,6,30],['row',-5,-3.9,-1.571,6,2],['pots',-12.6,-4.6,-1.571],['wood',-12.8,-7.6,-1.571]
+],[
+  [-3.6,-1.2,-1.571,'offer'],[-3.8,3.3,-1.571,'sort']
+])

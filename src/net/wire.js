@@ -5,9 +5,25 @@ import {presets} from '../weather.js'
 
 export const VERSION=1, MOVE_BYTES=22, MAX_BYTES=256, CAPACITY=8
 export const ACTIONS=['idle','walk','run','jump','fall','wave','punch','kick','block','down',
-  'right','dodge','hit','stagger','tumble'] // append only; 15–255 reserved
+  'right','dodge','hit','stagger','tumble',
+  'namaste','thumb','laugh','clap','shrug','point','facepalm','dance','sit','pray','selfie','angry'] // append only
+const V1_ACTIONS=15 // idle to tumble
 export const RIDES=[null,'cycle','scooter','cargo','moto','taxi','hatch','jeep','micro','bus',
-  'private','tempo','tipper','pickup','van','police','heli','plane']
+  'private','tempo','tipper','pickup','van','police','heli','plane',
+  'rickshaw','commuter','classic','cruiser','dirt','electric','roadster','vendor','mountain','gorkha','baagh','sathi','danfe','himal','sedan','suv','chari','maiti','naag','yak'] // append only
+// Keep v1 slots 0–17 stable. Translate the ride byte only for peers that
+// did not advertise the extension. Never modify the replay stored by Room.
+const legacy={rickshaw:'cycle',commuter:'moto',classic:'moto',cruiser:'moto',dirt:'moto',electric:'scooter',roadster:'cycle',vendor:'cycle',mountain:'cycle',gorkha:'moto',baagh:'moto',sathi:'moto',danfe:'moto',himal:'moto',sedan:'hatch',suv:'hatch',chari:'scooter',maiti:'scooter',naag:'moto',yak:'moto'}
+export function legacyFrame(data){
+  if(typeof data==='string')return data
+  const i=data.byteLength-1,old=new Uint8Array(data),fallback=legacy[RIDES[old[i]]]
+  if(!fallback&&old[i-1]<V1_ACTIONS)return data
+  const copy=new Uint8Array(data.slice(0))
+  if(fallback)copy[i]=RIDES.indexOf(fallback)
+  // A room or page of before closes the line on a gesture it does not know: stand still instead.
+  if(copy[i-1]>=V1_ACTIONS)copy[i-1]=0
+  return copy.buffer
+}
 export const LOOKS=['hero','heroHood','heroDenim']
 export const ALPHABET='abcdefghijkmnpqrstuvwxyz23456789'
 export const validRoom=s=>typeof s==='string'&&/^[a-km-np-z2-9]{10}$/.test(s)

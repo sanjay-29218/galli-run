@@ -9,25 +9,8 @@
 </head>
 <body>
 <svg width="0" height="0" class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
-<symbol id="map" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3Zm7-3v15m6 3V6"/></symbol>
-<symbol id="view" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5v10l-10 5-10-5Zm0 0 10 5 10-5m-10 5v10"/></symbol>
-<symbol id="cam" viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 2v11q0 2-2 2H4q-2 0-2-2V8q0-2 1-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
-<symbol id="reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1.5 6M4 4v7h7"/></symbol>
 <symbol id="go" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 3.7A1.5 1.5 0 0 1 7.27 2.4L21 10.68a1.56 1.56 0 0 1 0 2.64L7.27 21.6A1.5 1.5 0 0 1 5 20.3Z"/></symbol>
-<symbol id="pause" viewBox="0 0 24 24"><path d="M7 4v16M17 4v16" stroke-width="5"/></symbol>
-<symbol id="stats" viewBox="0 0 24 24"><path d="M3 17a10 10 0 1 1 18 0M12 13l5-5"/><circle cx="12" cy="13" r="1.8"/></symbol>
-<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1.2.6-1.5 1.1-1.5 2.1M12 17h.01"/></symbol>
-<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
-<symbol id="rain" viewBox="0 0 24 24"><path d="M5 15a5 5 0 0 1 1-10 7 7 0 0 1 13 3 4 4 0 0 1 0 7M9 13l-2 5m7-5-3 8m7-4-1 3"/></symbol>
-<symbol id="live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.3 6.3 0 0 0 0 9m9-9a6.3 6.3 0 0 1 0 9M5 4a10.6 10.6 0 0 0 0 16M19 4a10.6 10.6 0 0 1 0 16"/></symbol>
-<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
-<symbol id="box" viewBox="0 0 24 24"><path d="M2 7 12 2l10 5-10 5ZM2 7v10l10 5 10-5V7M12 12v10M7 4.5l10 5V14"/></symbol>
-<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
-<symbol id="horn-i" viewBox="0 0 24 24"><path d="M3 10v4h4l6 5V5L7 10Zm13-2a5.5 5.5 0 0 1 0 8m2.500-11a10 10 0 0 1 0 14"/></symbol>
-<symbol id="noise" viewBox="0 0 24 24"><path d="M3 9.500v5h4l6 5v-15l-6 5Zm13-1.500a5.500 5.500 0 0 1 0 8"/></symbol>
-<symbol id="quiet" viewBox="0 0 24 24"><path d="M3 9.500v5h4l6 5v-15l-6 5Zm13 0 5 5m0-5-5 5"/></symbol>
-<symbol id="arrow" viewBox="0 0 24 24"><path d="M12 21V3M4 11l8-8 8 8"/></symbol>
+<!--SYMBOLS-->
 </svg>
 <main id="stage" aria-label="Galli Run, a Kathmandu route game">
 <canvas id="world" aria-hidden="true"></canvas>
@@ -40,8 +23,8 @@
  </div>
  <div class="tools">
    <div class="weather tool">
-     <button data-weather="sun" aria-label="Sunny" title="Sunny preview" aria-pressed="true"><svg><use href="#sun"/></svg></button>
-     <button data-weather="rain" aria-label="Rain" title="Rain preview" aria-pressed="false"><svg><use href="#rain"/></svg></button>
+     
+     
      <button id="skyMenu" popovertarget="skyControls" aria-label="Time and weather" title="Time and weather"><span id="skyHour">09:09</span> ▾</button>
    </div>
    <button id="mute" class="tool" title="Sound (N)" aria-label="Sound" aria-pressed="false"><svg><use href="#noise"/></svg></button>
@@ -50,31 +33,40 @@
  </div>
 </header>
 <div id="skyControls" popover>
- <div class="weather"><button data-preset="sun" aria-pressed="true">Clear</button><button data-weather="haze">Hazy</button><button data-weather="overcast">Overcast</button><button data-weather="drizzle">Drizzle</button><button data-preset="rain">Rain</button><button data-weather="fog">Fog</button></div>
+ <div class="weather"><button data-weather="sun" aria-pressed="true">Clear</button><button data-weather="haze">Hazy</button><button data-weather="overcast">Overcast</button><button data-weather="drizzle">Drizzle</button><button data-weather="rain">Rain</button><button data-weather="fog">Fog</button></div>
  <label for="skyDial">Kathmandu time <output id="skyReadout">09:09</output></label>
  <input id="skyDial" type="range" min="0" max="1439" step="1" value="549">
  <div class="weather"><button data-clock="paused">Pause</button><button data-clock="cycle" aria-pressed="true">Cycle</button><button data-clock="now" title="Live Kathmandu clock">Now</button></div>
  <div class="weather"><button id="tihar" aria-pressed="false"><span lang="ne">तिहार · लक्ष्मी पूजा</span> / Tihar · Laxmi Puja</button></div>
 </div>
 <div id="perf" hidden></div>
-<div id="toast" role="status" hidden></div>
 <section id="atlasUI" hidden aria-label="Valley map">
  <nav id="atlasNav" aria-label="Map views">
   <button class="tool" id="placesBtn" aria-expanded="false" aria-controls="placeList"><svg><use href="#pin"/></svg>Places</button>
   <button class="tool" id="jobsBtn" aria-expanded="false" aria-controls="placeList"><svg><use href="#box"/></svg>Jobs</button>
   <button class="tool" id="valley"><svg><use href="#map"/></svg>Valley</button>
  </nav>
- <aside id="placeList" aria-label="Destinations by distance" hidden></aside>
+ <aside id="placeList" aria-label="Place guide" hidden>
+  <header><h2><span lang="ne">घुम्ने ठाउँ</span> Place guide</h2><button id="foldList" aria-label="Fold the place guide"><svg><use href="#close"/></svg></button></header>
+  <input id="mapSearch" type="search" placeholder="Find a place or street" aria-label="Find a place or street" autocomplete="off" spellcheck="false" enterkeyhint="search">
+  <div id="placeGroups" role="group" aria-label="Kinds of place"></div>
+  <div id="placeRows"></div>
+ </aside>
  <aside id="placeCard" role="region" aria-labelledby="placeName" hidden>
-  <div><span id="placeNe" lang="ne"></span><small id="placeDistance"></small></div>
-  <h2 id="placeName"></h2><p id="placeFact"></p>
-  <div><button id="travel">Go there</button><button id="mark">Mark</button><button id="closeCard">Close</button></div>
+  <div id="placePhoto" role="img" aria-label="Picture of the place"></div>
+  <div class="cardBody">
+   <p class="cardTop"><span id="placeKind"></span><span id="placeSeen" hidden>✓ Been here</span><small id="placeDistance"></small></p>
+   <h2 id="placeName"></h2><span id="placeNe" lang="ne"></span><p id="placeFact"></p>
+   <div class="cardActions"><button id="travel">Go there</button><button id="mark">Mark a route</button><button id="closeCard" aria-label="Close card">Close</button></div>
+   <div id="placeNear"></div>
+  </div>
  </aside>
  <div id="mapZoom">
   <button class="tool" id="me" aria-label="Centre on me"><svg><use href="#pin"/></svg>Me</button>
   <button class="tool" id="zoomIn" aria-label="Zoom in">+</button>
   <button class="tool" id="zoomOut" aria-label="Zoom out">−</button>
  </div>
+ <div id="mapFilters" role="group" aria-label="Shown on the map"></div>
  <div id="mapFooter"><span id="mapReadout" role="status"></span><button id="unmark" hidden>Clear</button></div>
 </section>
 <div id="where"><svg><use href="#pin"/></svg><span>Kasthamandap</span></div>
@@ -82,7 +74,6 @@
 <div id="streetMoment" aria-hidden="true"><i lang="ne"></i><b></b></div>
 <div id="minigroup">
  <button id="chatBtn" class="tool" title="Quick chat (Enter)" hidden><svg viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 9h8m-8 4h5"/></svg>Chat</button>
- <button class="tool" id="rotateMap" title="Rotate minimap" aria-label="Rotate minimap" aria-pressed="false"><svg><use href="#arrow"/></svg></button>
  <button id="minibtn" aria-label="Open route map" title="Map (M)"><canvas id="mini"></canvas></button>
  <div id="vital" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><svg viewBox="0 0 18 18"><path d="M6 1h6v5h5v6h-5v5H6v-5H1V6h5Z"/></svg><i><b id="vitalFill"></b></i><span id="hp">100</span></div>
 </div>
@@ -97,20 +88,31 @@
 </div>
 <section id="taskHUD" hidden aria-label="Active mission">
  <div class="kicker"><span id="taskCount"></span><span id="taskTime"></span></div>
- <button id="dropJob" aria-label="Drop job">Drop</button>
- <h2 id="taskTitle"></h2><p id="taskInstruction"></p>
+ <h2 id="taskTitle"></h2>
+ <div id="taskTools"><button id="autoJob" aria-pressed="false" title="Auto (T)" hidden><svg><use href="#go"/></svg><span>Auto</span></button><button id="dropJob" aria-label="Drop job">Drop</button></div>
+ <p id="taskInstruction"></p>
+ <p id="asideMark" class="mark" hidden><span>On the way · if you like</span><b>+Rs 30</b><i></i></p>
+ <p id="passMark" class="mark" hidden><b id="passCount"></b><span id="passPay"></span><i></i></p>
  <div id="taskTrack"><div id="taskBar"></div></div>
 </section>
 <div id="speed" hidden><b>0</b><span>km/h</span><div id="altimeter" hidden><span id="altitude"></span><span id="heading"></span></div></div>
 <button class="tool" id="jumpBtn" aria-label="Jump"><svg><use href="#arrow"/></svg></button>
+<button id="gestureBtn" class="tool" aria-label="Gestures" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 10v1m8-1v1m-8 3q4 5 8 0"/></svg></button>
+<div class="scold" id="greeting" hidden><span lang="ne">नमस्ते</span><small>Namaste</small></div>
 <div id="handBtns" hidden>
+ <button class="tool" id="dodgeBtn" aria-label="Dodge"><svg viewBox="0 0 24 24"><path d="M8 6 2 12l6 6M16 6l6 6-6 6M3 12h18"/></svg></button>
+ <button class="tool" id="kickBtn" aria-label="Kick, opens a guard"><svg viewBox="0 0 24 24"><path d="M7 3h7v9l6 3q2 1 2 4v2H7Z M7 17h14M10 7h4m-4 3h4"/></svg></button>
  <button class="tool" id="guardBtn" aria-label="Hold to block"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v4q0 8 9 12 9-4 9-12V6Z M12 7v9"/></svg></button>
  <button class="tool" id="fistBtn" aria-label="Punch combo"><svg viewBox="0 0 24 24"><path d="M4 12V6a2 2 0 0 1 4 0v4-6a2 2 0 0 1 4 0v6-5a2 2 0 0 1 4 0v5-3a2 2 0 0 1 4 0v7l-3 5v3H7v-3l-5-5v-3q0-2 2-2l5 3q2 2 0 4l-3-2"/></svg></button>
 </div>
 <div id="hurtEdge"></div>
+<div id="lower">
+<div id="speech" role="status"></div>
+<div id="toast" role="status" hidden></div>
 <div id="actions">
  <button id="ride" hidden><kbd>E</kbd><span>Ride</span></button>
  <button id="jobOffer" hidden><kbd>F</kbd><span><b id="offerTitle"></b><small id="offerMeta"></small></span></button>
+</div>
 </div>
 <div id="money"></div>
 <div id="airCue" hidden><svg><use href="#arrow"/></svg><span id="airDist"></span></div>
@@ -136,52 +138,60 @@
 <div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span> · </span><button id="credits">Data &amp; art</button></div>
 <div id="loading">
  <div class="shutter">
-  <div class="poster">
-   <p class="over" lang="ne">पुरानो सहर · एक दिन · एक पार्सल</p>
-   <p class="title" lang="ne">गल्ली रन</p>
-   <div class="scene" aria-hidden="true">
-    <i class="rays"></i>
-    <svg viewBox="0 0 600 250" preserveAspectRatio="xMidYMax meet">
-     <defs>
-      <g id="temple">
-       <path class="solid" d="M-3 0h6l1 12h5v5H-9v-5h5ZM-12 19h24q14 16 40 22l-5 7h-94l-5-7q26-6 40-22ZM-30 48h60v21h-60ZM-33 69h66q18 17 52 24l-6 8h-158l-6-8q34-7 52-24ZM-48 101h96v24h-96ZM-52 125h104q22 20 66 27l-7 9h-222l-7-9q44-7 66-27ZM-66 161h132v46h-132ZM-78 207h156v10h-156ZM-92 217h184v11h-184ZM-108 228h216v22h-216Z"/>
-       <path class="cut" d="M-10 24l-22 19M-3 23l-8 22M4 23l8 22M11 24l22 19M-33 75l-31 22M-18 74l-13 24M0 74v24M18 74l13 24M33 75l31 22M-54 131l-41 26M-32 130l-20 28M-11 130l-6 28M11 130l6 28M32 130l20 28M54 131l41 26M-20 50v17M0 50v17M20 50v17M-32 104v19M-11 104v19M11 104v19M32 104v19M-50 168v39M-30 168v39M30 168v39M50 168v39M-100 234h200M-100 242h200"/>
-       <path class="door" d="M-14 207v-30q14-18 28 0v30Z"/>
-      </g>
-     </defs>
-     <use href="#temple" transform="translate(92 110) scale(.56)"/>
-     <use href="#temple" transform="translate(508 98) scale(.61)"/>
-     <use href="#temple" transform="translate(178 140) scale(.44)"/>
-     <use href="#temple" transform="translate(426 145) scale(.42)"/>
-     <use href="#temple" transform="translate(300 0)"/>
-    </svg>
-   </div>
-   <p class="latin">GALLI <em>RUN</em></p>
-   <div class="status"><span role="status">Loading Kathmandu…</span><i></i></div>
-   <p class="small">Map data © OpenStreetMap contributors</p>
-  </div>
+  <div id="scenes"><img id="firstScene" alt="" src="__FIRST__" data-scene="first" style="object-position:56% 60%"></div>
+  <div class="status"><span role="status">Loading Kathmandu…</span></div>
  </div>
 </div>
 <div id="curtain" aria-hidden="true"></div>
 <dialog id="welcome" aria-labelledby="welcomeTitle">
- <div class="welcomeArt">
-  <p lang="ne">काठमाडौँ · नेपाल</p>
-  <h2 id="welcomeTitle"><span lang="ne">गल्ली रन</span>GALLI <em>RUN</em></h2>
+ <div class="lobby">
+  <div class="masthead">
+   <p lang="ne">काठमाडौँ · नेपाल</p>
+   <h2 id="welcomeTitle"><span lang="ne">गल्ली रन</span> <b>GALLI <em>RUN</em></b></h2>
+  </div>
   <div id="chooser" role="group" aria-label="Choose your character">
+   <span class="lead" aria-hidden="true">Walk as</span>
    <div id="portraits"></div>
    <span id="outfit" aria-live="polite"></span>
   </div>
-  <button id="play" autofocus><svg><use href="#go"/></svg>Play</button>
+  <div class="choices">
+   <fieldset id="startPick"><legend>Start from</legend></fieldset>
+   <div class="moods">
+    <fieldset id="hourPick"><legend>Time</legend></fieldset>
+    <fieldset id="skyPick"><legend>Sky</legend></fieldset>
+   </div>
+  </div>
+  <div class="go">
+  <button id="play" autofocus><svg><use href="#go"/></svg>Play<span id="playFrom"></span></button>
   <button id="playFriends" hidden>Play with friends</button>
   <details id="options"><summary>Settings</summary>
-    <label>Quality<select id="quality"><option value="auto">Adaptive</option><option value="high">High</option><option value="low">Low</option></select></label>
+    <label><span>Quality<small id="levelNow"></small></span><select id="quality" aria-describedby="levelNow"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+    <p id="qualityWarning" role="status" hidden></p>
+    <details id="graphics"><summary>Graphics<small></small></summary>
+     <div id="strain" data-state="good" aria-hidden="true"><i></i></div><p id="strainText"></p>
+     <div class="parts"></div><div class="looks"></div>
+     <button id="plainGraphics" type="button">Back to normal</button>
+    </details>
+    <label>Frame counter<input id="showFps" type="checkbox"></label>
     <label>Sound<input id="soundOn" type="checkbox" checked></label>
+    <label>Music<input id="music" type="range" min="0" max="100" value="100"></label>
+    <label>City<input id="cityVolume" type="range" min="0" max="100" value="100"></label>
+    <label>Voices<input id="voices" type="range" min="0" max="100" value="100"></label>
     <label>People talk back<input id="talkBack" type="checkbox" checked></label>
     <label>Blood<input id="blood" type="checkbox" checked></label>
+    <label>Place signs in the street<input id="placeSigns" type="checkbox" checked></label>
+    <label>Small map turns with you<input id="turnMap" type="checkbox" checked></label>
+    <label>Calm camera<input id="calmView" type="checkbox"></label>
     <label>Steering ease<input id="ease" type="range" min="0" max="80" value="20"></label>
     <label class="forMouse">Mouse turns the view<input id="mouseLook" type="checkbox" checked></label>
     <label class="forMouse">Mouse speed<input id="mouseSpeed" type="range" min="30" max="250" value="100"></label>
   </details>
+  <p id="deviceNote" aria-live="polite"></p>
+  </div>
+  <p class="keycaps"><span><kbd>W A S D</kbd>walk</span><span><kbd>Shift</kbd>sprint</span><span><kbd>Space</kbd>jump</span><span><kbd>E</kbd>ride</span><span><kbd>M</kbd>map</span><span><kbd>C</kbd>camera</span></p>
+  <div class="sceneInfo"><p class="sceneName"><b id="sceneNe" lang="ne">स्वयम्भू</b><span id="sceneEn">Swayambhu at sunrise</span></p><p id="sceneTip"></p></div>
+  <div id="lamps" role="progressbar" aria-label="Loading Kathmandu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+  <a class="mapCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
  </div>
 </dialog>
 <dialog id="photo" aria-label="Photo mode">
@@ -211,6 +221,7 @@
  </div>
  <span id="photoStatus" role="status"></span>
 </dialog>
+<dialog id="gestures" aria-label="Choose a gesture"><button id="gestureClose">Cancel</button></dialog>
 <dialog id="guide" aria-labelledby="pauseTitle">
  <button id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
  <small>GALLI RUN &nbsp;·&nbsp; <span lang="ne">काठमाडौँ</span></small>
@@ -228,18 +239,19 @@
    <tbody>
     <tr><th>Look around</th><td>Move the mouse · V shows the cursor</td><td>Drag</td></tr>
     <tr><th>Move</th><td>WASD or arrows</td><td>Left stick or tap a spot</td></tr>
+    <tr><th>Gestures</th><td>Tap Y for Namaste · Hold Y for gestures · Arrows and Enter · Move to stop</td><td>Smile button</td></tr>
     <tr><th>On foot</th><td>Shift sprint · Space jump</td><td>Push past ring · Jump</td></tr>
-    <tr><th>Fight</th><td>Left click or J ×3 for jab, cross, kick · K kick</td><td>Tap fist three times</td></tr>
-    <tr><th>Defend</th><td>Hold right mouse or L to block · Q to dodge</td><td>Hold shield</td></tr>
+    <tr><th>Fight</th><td>Left click or J ×3 for jab, cross, kick · K kick, opens a guard</td><td>Tap fist three times · Boot kicks, opens a guard</td></tr>
+    <tr><th>Defend</th><td>Hold right mouse or L to block · Q to dodge</td><td>Hold shield · Arrows to dodge</td></tr>
     <tr><th>Enter / exit</th><td>E</td><td>Ride, Drive, Fly or Exit</td></tr>
     <tr><th>Bike / car</th><td>W go · S brake · A/D steer</td><td>Use the stick</td></tr>
     <tr><th>Boost / slide</th><td>Shift / Space</td><td>Past ring / Brake</td></tr>
     <tr><th>Horn</th><td>H moves animals away</td><td>Horn button</td></tr>
-    <tr><th>Aircraft</th><td>Space climb · Shift descend</td><td>Hold ↑ or ↓</td></tr>
+    <tr><th>Aircraft</th><td>Space climb · Shift descend · For a plane, hold W and Space down the runway</td><td>Hold ↑ or ↓ · For a plane, push forward and hold ↑</td></tr>
     <tr><th>Job</th><td>F to start</td><td>Tap job title</td></tr>
-    <tr><th>Camera</th><td>C switch · O photo</td><td>View · Pause → Photo mode</td></tr>
+    <tr><th>Camera</th><td>C switch · Shift+C calm first person · O photo</td><td>Tap View · Hold View for calm</td></tr>
     <tr><th>Photo</th><td>Drag to orbit · Shift-drag to pan · scroll to zoom</td><td>Drag to orbit · two fingers to pan or pinch</td></tr>
-    <tr><th>Map</th><td>M · drag · scroll</td><td>Map · drag · pinch</td></tr>
+    <tr><th>Map</th><td>M or Esc to close · drag or arrows to pan · scroll or + / − to zoom</td><td>Map · drag · pinch</td></tr>
     <tr><th>Auto-run</th><td>T</td><td>Auto</td></tr>
     <tr><th>Pause / mute</th><td>Esc / N</td><td>Pause / Sound</td></tr>
     <tr><th>Other</th><td>R restart · P performance · G radio</td><td>Reset · Meter · Radio</td></tr>
@@ -254,6 +266,7 @@
  <p>Open the clock to set the weather, pause time or cycle through a day in 24 minutes. Now follows Kathmandu local time offline. Weather is simulated.</p>
  <p>Horizon produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. <a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf" target="_blank" rel="noopener">Licence</a>.</p>
  <p>People and their movement come from the Microsoft Rocketbox library (MIT). Scooters, stalls, pots and trees come from tevy.dev (CC0). Building textures are original AI-generated images, not photos of the real shops.</p>
+ <details><summary>Field recordings</summary><pre id="soundCredits"></pre></details>
  <details><summary>Software &amp; font licenses</summary><pre id="licences"></pre></details>
 </dialog>
 </main>

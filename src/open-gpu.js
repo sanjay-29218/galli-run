@@ -1,6 +1,8 @@
 import {BufferGeometry,Float32BufferAttribute,Mesh,WebGLRenderTarget} from 'three'
 import {breathe,uploadArrayTexture,upload2DTexture} from './assets.js'
 import {rise} from './terrain.js'
+import {rehearse} from './rehearse.js'
+import {settled} from './quality-shaders.js'
 
 const TEX_KEYS=['map','alphaMap','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap','bumpMap']
 
@@ -135,8 +137,8 @@ export async function warmSubtree(renderer,scene,camera,group,shadows,known,yiel
   const target=new WebGLRenderTarget(1,1)
   try{
     const pieces=group.children.length>1?group.children:[group]
-    const pending=[]
-    let slice=performance.now()
+    const pending=[],parallel=renderer.extensions.has('KHR_parallel_shader_compile')
+    let slice=performance.now(),made=renderer.info.programs.length
     for(const piece of pieces){
       if(performance.now()-slice>3){await yieldFn();slice=performance.now()}
       const previous=renderer.getRenderTarget()
@@ -144,8 +146,11 @@ export async function warmSubtree(renderer,scene,camera,group,shadows,known,yiel
       try{pending.push(renderer.compileAsync(piece,camera,scene))}
       finally{renderer.setRenderTarget(previous)}
       if(shadows)pending.push(shadows(piece))
+      // A driver that cannot compile beside the game gets one piece at a time.
+      if(!parallel&&renderer.info.programs.length>made){made=renderer.info.programs.length;await settled(renderer.getContext())}
     }
     await Promise.all(pending)
     await reflectPrograms(renderer,3,yieldFn)
+    await rehearse(renderer,scene,camera,group,yieldFn)
   }finally{target.dispose()}
 }

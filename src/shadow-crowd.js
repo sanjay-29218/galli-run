@@ -130,7 +130,8 @@ function buildColorBuckets(pieces,poses,uniforms){
       tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true
       b.texArray=tex
     }else{
-      const tex=new T.DataArrayTexture(null,512,512,b.maps.length)
+      const n=part==='FACE'&&b.maps[0].image.width>512?1024:512
+      const tex=new T.DataArrayTexture(null,n,n,b.maps.length)
       tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping
       tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
       tex.generateMipmaps=true;tex.anisotropy=4;tex.source.dataReady=false;tex.needsUpdate=true
@@ -156,20 +157,20 @@ async function uploadColorArrays(renderer,buckets,breathe,known){
     }
     await breathe()
     renderer.initTexture(b.texArray)
-    const glTex=renderer.properties.get(b.texArray).__webglTexture
+    const glTex=renderer.properties.get(b.texArray).__webglTexture,n=b.texArray.image.width
     if(!glTex)continue
     let slice=performance.now()
     for(let i=0;i<b.maps.length;i++){
       if(performance.now()-slice>3){await breathe();slice=performance.now()}
       let src=b.maps[i].image
-      if(src.width!==512||src.height!==512){
-        const c=document.createElement('canvas');c.width=c.height=512
-        c.getContext('2d').drawImage(src,0,0,512,512)
+      if(src.width!==n||src.height!==n){
+        const c=document.createElement('canvas');c.width=c.height=n
+        c.getContext('2d').drawImage(src,0,0,n,n)
         src=c
       }
       renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY,glTex)
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false)
-      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,512,512,1,gl.RGBA,gl.UNSIGNED_BYTE,src)
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,src)
     }
     await breathe()
     renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY,glTex)
@@ -206,6 +207,24 @@ function addColorInstance(bucket,piece,data){
   const pig=info.pigment
   data[o+8]=pig?pig[0]:1;data[o+9]=pig?pig[1]:1;data[o+10]=pig?pig[2]:1;data[o+11]=0
   piece.o.skeleton.skipTexture=true
+}
+// Who comes into the scene anew wears something else (`outfit`, set in people.js): the few people
+// modelled should not be recognised by their jacket. Uniforms, robes and patterns stay as they are.
+const COATS={
+  men:[0x363c46,0x5b4a40,0x283b51,0x52575a,0x6b2f33,0x3f4a36,0x74563a,0x23262b,0x4b5f74,0x7d7468],
+  women:[0xa13b43,0x467990,0x2c796f,0xb97937,0x885886,0x67734a,0x8d5052,0xcd927e,0x3d4f78,0x7c2f4c],
+  wraps:[0xa3243e,0x236e6a,0x445580,0xb86837,0x622f59,0x666c45,0x7a3b2a,0x39465c,0x9c7a3c,0x8c4663]
+}
+const coat=new T.Color()
+function redress(piece,w,data){
+  const info=piece.batchInfo,o=piece.meta*16,n=w.outfit,wrap=info.part==='WARDROBE'
+  if(w.child)return
+  if(wrap?info.style===1:info.dye){
+    const list=wrap?COATS.wraps:w.gender==='male'?COATS.men:COATS.women
+    // A wrap never in the colour index of what is under it.
+    coat.setHex(list[(wrap?n*3+4:n)%10]);data[o+4]=coat.r;data[o+5]=coat.g;data[o+6]=coat.b
+  }
+  if(info.pigment){const tone=.93+.14*((n*.618034)%1);for(let k=0;k<3;k++)data[o+8+k]=info.pigment[k]*tone}
 }
 
 function prepareCrowdDepth(walkers,uniforms){
@@ -376,6 +395,7 @@ function finishCrowdDepth(scene,{groups,geos,data,poses,mesh,color}){
         const {o,rig,bind,meta,colorId}=piece
         const w=groups[g].w,state=(w.dead?.rest?w.dead.steps?4:2:0)+(w.stained?1:0),flag=meta*16+11
         if(data[flag]!==state){data[flag]=state;dirty=true}
+        if(piece.outfit!==w.outfit){piece.outfit=w.outfit;redress(piece,w,data);dirty=true}
         const use=o.visible&&b.geos.has(o.geometry)
         const draw=use&&inView
         if(draw!==piece.cVis){piece.cVis=draw;b.mesh.setVisibleAt(colorId,draw)}

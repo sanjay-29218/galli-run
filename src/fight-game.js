@@ -5,6 +5,7 @@ import {CARS} from './car.js'
 import {landing,settle,recycle,vehicleDamage} from './death.js'
 import {strong} from './bump.js'
 import {speech} from './scold.js'
+import {startDodge} from './footwork.js'
 
 const corners=[[-861,1377],[-1379,-1360],[754,1340]]
 const delta=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -12,11 +13,11 @@ const $=id=>document.getElementById(id)
 const offset=(p,a,d)=>[p[0]+Math.sin(a)*d,p[1]-Math.cos(a)*d]
 const floor=(index,p)=>index.level(p[0],p[1])
 
-export function streetFights({session,world,index,jobs,audio,notify,places,release,way}){
+export function streetFights({session,world,index,jobs,audio,notify,places,release,way,goHome}){
   const scene=world.combat,crowd=world.crowd.all(),foes=[],rocks=[],used=new Set(),life=health()
   let hero=fighter(),pause=0,stance=0,nextAttack=0,look=0,fee=0,job=null,smoke=0,crashLock=0,shown=100
   const bodies=[],blood=scene.blood
-  let lastBike=null,checkPeople=0,clock=0,sweep=0,alarm=0
+  let lastBike=null,checkPeople=0,clock=0,sweep=0,alarm=0,taught=false
   const play=(name,params)=>audio.play(name,params)
   const hurtSound=(woman,final=false)=>play('hurt',{female:woman,final})
   const incapacitated=()=>!!life.down||hero.action==='tumble'||hero.action==='down'
@@ -36,8 +37,22 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
       distance(w.at,s.pos)>3.8||!clear(w.at,s.pos))return false
     return !!enroll(w,w.at)
   }
+  function inTraffic(x,z,r,cars){
+    if(cars)for(const c of cars){
+      const dx=x-c.x,dz=z-c.z
+      if(Math.abs(dx*c.fx+dz*c.fz)<c.l+r&&Math.abs(dz*c.fx-dx*c.fz)<c.w+r)return true
+    }
+    return false
+  }
   function clear(p,q){
-    return Math.abs(floor(index,p)-floor(index,q))<.52&&!index.inside((p[0]+q[0])*.5,(p[1]+q[1])*.5,.09)
+    if(Math.abs(floor(index,p)-floor(index,q))>=.52)return false
+    // Test the whole reach, including the edges of a wall or parked vehicle.
+    const n=Math.max(2,Math.ceil(distance(p,q)/.2)),cars=world.cars?.()
+    for(let i=1;i<n;i++){
+      const x=p[0]+(q[0]-p[0])*i/n,z=p[1]+(q[1]-p[1])*i/n
+      if(index.inside(x,z,.1)||inTraffic(x,z,.08,cars))return false
+    }
+    return true
   }
   function healthBar(){
     if(shown===life.hp)return
@@ -59,6 +74,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     $('handBtns').hidden=true
   }
   function clearStreet(){
+    scene.takeover?.reset()
     for(const w of bodies)recycle(w)
     bodies.length=0;blood?.clear();alarm=sweep=0
     for(const w of crowd){
@@ -76,12 +92,13 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     talk?.reset();scene.shoulder=null
     for(const w of crowd){w.reaction=w.contact=w.lastBump=null;w.bumps=0}
     end();life.reset();healthBar();used.clear();lastBike=null;smoke=crashLock=look=0
-    for(const {traffic} of rocks){delete traffic.roll;delete traffic.stunned}
+    for(const {traffic} of rocks){delete traffic.roll;delete traffic.stunned;delete traffic.kick}
     rocks.length=0
     $('stage').classList.remove('unconscious','blackout')
   }
   function hurt(damage,from,kick){
     if(!life.hurt(damage))return
+    scene.takeover?.cancel()
     healthBar()
     hurtSound(world.character==='heroHood',!!life.down)
     if(from||life.down){
@@ -90,7 +107,8 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     }
     if(!life.down)return
     const left=session.abandon()
-    if(left&&!left.aloft)world.park(left.kind,...left.pos,Math.PI-left.heading,left.y)
+    if(left?.aloft)goHome?.(left)
+    else if(left)world.park(left.kind,...left.pos,Math.PI-left.heading,left.y,0,left.fleet)
     session.stop();release();fee=jobs.knockout();way.clear()
     react(hero,'down',6);scene.hero=hero;hero.weight=1
     const s=session.state()
@@ -110,9 +128,9 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     w.reaction=null;w.jump=w.hop=w.twist=0
     const bar=document.createElement('div')
     bar.className='opponent';bar.hidden=true;$('stage').appendChild(bar)
-    const hp=mission?65:w.injury??(strong(w)?61:45)
+    const hp=mission?110:w.injury??(strong(w)?61:45)
     w.injury=null
-    const f=w.fight={...fighter(true),hp,max:hp,bar,job:mission,wait:.7,orbit:foes.length%2?1:-1,clock:0,round:0}
+    const f=w.fight={...fighter(true),hp,max:hp,bar,job:mission,wait:.7,orbit:foes.length%2?1:-1,clock:0,round:0,cover:0,open:0,kicks:0}
     w.at=w.pos=at.slice();w.live=true;w.task=null;w.yaw=bearing(w.at,session.state().pos)
     world.crowd.play(w,'idle')
     foes.push(w)
@@ -120,14 +138,14 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
   }
   function spawn(p,h,d=2.55,mission=false){
     let pick=null,score=-Infinity
-    for(const w of crowd)if(!w.fight&&vulnerable(w)&&strong(w)){
+    for(const w of crowd)if(!w.entry&&!w.fight&&vulnerable(w)&&strong(w)){
       const rank=w.live?distance(w.at??w.pos,p):100
       if(rank>score){pick=w;score=rank}
     }
     if(!pick)return
     for(const turn of [0,.7,-.7,1.6,-1.6,2.8]){
       const q=offset(p,h+turn,d)
-      if(session.free(...q)&&clear(p,q)&&!foes.some(w=>distance(w.at,q)<.8)){
+      if(session.free(...q)&&!inTraffic(...q,.26,world.cars?.())&&clear(p,q)&&!foes.some(w=>distance(w.at,q)<.8)){
         const f=enroll(pick,q,mission)
         if(f)f.tough=true
         return f
@@ -141,6 +159,8 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
       }
     }
     if(touch)$('handBtns').hidden=!!s.ride||incapacitated()||!foes.length&&!crowd.some(w=>w.live&&w.at&&vulnerable(w)&&distance(s.pos,w.at)<3)
+    // In a fight the big button steps aside instead of jumping.
+    if(touch)$('stage').classList.toggle('fighting',!!foes.length)
   }
   function input(key){
     const s=session.state()
@@ -163,7 +183,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     puff(p,q,kick?1.04:1.39,guard?.4:kick?1:.7,'hit')
     play(guard?'block':kick?'kickHit':'punch')
     pause=guard?.043:kick?.083:.056
-    if(enemy&&!guard)hurt(kick?19:13,p,kick)
+    if(enemy&&!guard)hurt(kick?18:12,p,kick)
   }
   function witness(w,p){
     let call
@@ -212,14 +232,26 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     const w=nearestTarget(foes,pos,heading,move.reach,clear)??nearestTarget(crowd,pos,heading,move.reach,clear)
     for(const o of crowd)if(o.live&&!o.dead&&o.at&&!vulnerable(o)&&!o.job?.seat&&distance(pos,o.at)<1.5){
       const a=bearing(pos,o.at)
-      o.away=[Math.sin(a),-Math.cos(a)];o.jump=.35;o.side2=1
+      startDodge(o,Math.sin(a),-Math.cos(a),.35)
     }
     if(!w)return
     const yaw=w.yaw,f=w.fight??enroll(w,w.at)
     if(!f)return
+    // Toughs learn. A kick opens their guard, a punch into it is answered at once.
+    if(f.tough&&kind==='kick'&&f.guard){f.guard=false;f.cover=0}
+    // A punch hurts but no longer stops a counter that is on its way; a kick does.
+    const going=f.counter&&kind!=='kick'&&strikes[f.action]&&f.t<f.contact&&[f.action,f.t,f.end,f.side]
     const result=hitAdult(w,kind)
+    if(going&&f.hp&&result==='hit'){[f.action,f.t,f.end,f.side]=going;f.hp+=strikes[kind].damage*.6}
     connect(result,kind,pos,w.at,false)
+    if(result==='block'&&f.tough){
+      hero.window=hero.combo=0;hero.queue.length=0
+      f.quick=true;f.cover=f.wait=0;nextAttack=Math.min(nextAttack,.05)
+      if(!taught){taught=true;notify('They cover up · '+($('stage').classList.contains('touch')?'the boot kicks':'K kicks')+', or hold your guard and wait',3200)}
+    }
     if(result!=='hit')return
+    f.kicks=kind==='kick'?(f.kicks??0)+1:0
+    if(f.tough&&!(f.open>0))f.cover=1.15
     const h=bearing(pos,w.at),kick=kind==='kick'
     blood?.hit(w.at,h,kick?1.04:1.39,!f.hp?3:kick?2:1)
     if(!f.hp){w.yaw=yaw;die(w,h,kick?1.24:.58,pos);return}
@@ -233,7 +265,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     const f=w.fight
     for(const a of [0,.72*f.orbit,-.72*f.orbit]){
       const q=offset(w.at,h+a,d)
-      if(index.inside(...q,.34)||index.wet(...q)||Math.abs(floor(index,q)-floor(index,w.at))>.38||
+      if(index.inside(...q,.34)||index.wet(...q)||inTraffic(...q,.25,world.cars?.())||Math.abs(floor(index,q)-floor(index,w.at))>.38||
         foes.some(o=>o!==w&&distance(o.at,q)<.73))continue
       w.at=w.pos=q;f.step=1;f.phase+=d*5.7;return
     }
@@ -242,7 +274,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     const f=w.fight,p=s.pos,d=distance(w.at,p),angle=bearing(w.at,p)
     if(d>18){dismiss(w);return}
     if(f.job&&!job)f.retreat=true
-    f.clock+=dt;f.wait-=dt;f.step=0
+    f.clock+=dt;f.wait-=dt;f.step=0;f.cover-=dt;f.open-=dt
     if(f.flee){
       if((f.escape-=dt)<0||d>11){dismiss(w);return}
       w.yaw=angle+Math.PI;moveEnemy(w,w.yaw,3.35*dt);return
@@ -250,21 +282,29 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     if(!f.action&&f.retreat){f.flee=true;f.escape=4;world.crowd.play(w,'run');return}
     if(!f.action||strikes[f.action]&&f.t<f.contact*.68)w.yaw+=delta(angle-w.yaw)*Math.min(1,dt*12)
     f.guard=false
+    // The same kick a third time is seen coming.
+    if(f.tough&&!f.action&&f.kicks>1&&!(f.open>0)&&hero.action==='kick'&&hero.t<hero.contact&&d<1.9){react(f,'dodge',.34);f.wait=0;f.quick=true;nextAttack=Math.min(nextAttack,.3)}
+    if(f.action==='dodge')moveEnemy(w,angle+Math.PI*.6*f.orbit,dt*2.6*(1-f.t/.34))
     if(!f.action){
       if(d>1.08)moveEnemy(w,angle,Math.min(d-1.02,dt*2.15))
       else if(d<.9)moveEnemy(w,angle+Math.PI,dt*1.4)
       else if(f.wait>0||nextAttack>0)moveEnemy(w,angle+Math.PI*.5*f.orbit,dt*.52)
       if(!s.ride&&!s.airborne&&!incapacitated()&&d<1.16&&clear(w.at,p)&&nextAttack<=0&&f.wait<=0){
-        attack(f,++f.round%3?'punch':'kick')
+        attack(f,++f.round%3||f.quick?'punch':'kick')
+        if(f.quick){f.contact-=.06;f.end-=.1}
+        f.counter=!!f.quick;f.quick=false
         play('whoosh',{gain:.52});nextAttack=1.28;f.wait=1.61;f.orbit*=-1
-      }else f.guard=f.round>0&&f.wait>.33&&f.wait<.73
+      }else f.guard=f.cover>0||f.round>0&&f.wait>.33&&f.wait<.73&&!(f.open>0)
     }else if((f.action==='down'||f.action==='hit'||f.action==='stagger')&&f.t<.23){
       moveEnemy(w,w.yaw+Math.PI,dt*(f.action==='down'?2.4:.6))
     }
     advance(f,dt,(kind,move)=>{
       if(s.ride||incapacitated()||d>move.reach||Math.cos(angle-w.yaw)<.7||!clear(w.at,p))return
       const front=Math.cos(bearing(p,w.at)-s.heading)>.16
-      connect(defend(hero,kind,front),kind,w.at,p,true)
+      const result=defend(hero,kind,front)
+      connect(result,kind,w.at,p,true)
+      // Blocked or gone past: off balance, and open for a combination.
+      if(f.tough&&result!=='hit'){f.open=1.7;f.cover=0;if(result==='block')react(f,'stagger',.51)}
     })
   }
   function pedestrian(s,dt){
@@ -274,6 +314,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
       if(!w.live||!w.at||w.dead||w.immune>clock)continue
       const x=w.at[0]-s.pos[0],z=w.at[1]-s.pos[1]
       if(Math.abs(x*sn-z*cs)>l+.16||Math.abs(x*cs+z*sn)>b+.15||Math.abs(s.y-floor(index,w.at))>.55)continue
+      jobs.crash?.(Math.max(.1,s.speed))
       if(!vulnerable(w)){talk?.vehicle(w,s.pos);continue}
       const f=w.fight,h=(r.course??s.heading)+(r.v<0?Math.PI:0)
       const hp=f?.hp??w.injury??(strong(w)?61:45),damage=vehicleDamage(r.kind,!!k,s.speed,hp)
@@ -334,7 +375,13 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     }
     const power=Math.min(1,speed/16)
     if(traffic&&!traffic.stunned){
-      traffic.stunned=1.3;if(speed>6)traffic.speed=0;rocks.push({traffic,power,t:0})
+      // Transfer only the component along the tyres. A broadside rocks
+      // the suspension but cannot send a coach skating across the street.
+      const mass=car?.mass??(r?205:80),other=traffic.k?.mass??200
+      const impulse=Math.min(3.2,speed*mass/(mass+other)*.54)
+      traffic.kick=impulse*Math.cos(s.heading-traffic.heading)
+      if(impulse>1.1)play('skid',{gain:impulse*.12})
+      traffic.stunned=1.3;if(speed>6)traffic.speed=0;rocks.push({traffic,power:Math.min(1,power*2*mass/(mass+other)),t:0})
       play('horn',{kind:traffic.kind,gain:.74})
     }
     play(speed>8?'crashHeavy':speed>4?'crashLight':'bump',{gain:.34+.66*power})
@@ -347,7 +394,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
       const side=r?.shock?.side<0?-1:1
       if(r){
         const bike=session.abandon()
-        world.park(bike.kind,...bike.pos,Math.PI-bike.heading,bike.y,side)
+        world.park(bike.kind,...bike.pos,Math.PI-bike.heading,bike.y,side,bike.fleet)
         lastBike=bike.pos
       }
       session.stop();react(hero,r?'tumble':'down',2.15,side);hero.weight=1
@@ -399,7 +446,9 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     const mission=jobs.state()
     if(mission?.fight&&mission!==job){end();job=mission;session.stop()}
     if(job&&job!==mission)job=null
-    if(job&&!s.ride&&distance(s.pos,job.target)<16&&foes.filter(w=>w.fight.job&&w.fight.hp).length+(job.defeated??0)<job.fight){
+    if(job&&!s.ride&&distance(s.pos,job.target)<16&&foes.filter(w=>w.fight.job&&w.fight.hp).length+(job.defeated??0)<job.fight&&
+      // The next one joins in when the first is half beaten, or has had time enough.
+      foes.every(w=>w.fight.hp<w.fight.max*.5||w.fight.clock>6)){
       spawn(s.pos,s.heading+(foes.length?.76:0),foes.length?3.3:2.4,true)
     }
     if((look-=dt)<=0){look=.23;challenge(s,touch)}
@@ -417,6 +466,8 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     nextAttack-=dt
     if(!s.ride){
       hero.guard=guard;hero.clock+=dt
+      // The guard comes up at once: no more queued punches, and none carried on once it has landed.
+      if(guard&&strikes[hero.action]){hero.queue.length=0;if(hero.t>hero.contact+.03){hero.action=null;hero.t=0}}
       if(guard||hero.action||!s.auto&&foes.some(w=>w.fight.hp&&!w.fight.flee))stance=1.55
       else stance-=dt
       scene.hero=stance>0?hero:null;scene.lock=null
@@ -448,7 +499,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
         if(a&&hero.action&&a!==hero.action&&strikes[hero.action])play('whoosh')
         if((a==='tumble'||a==='down')&&!hero.action&&!foes.length){scene.hero=null;stance=0}
         if(a==='tumble'&&!hero.action&&lastBike){
-          notify(distance(lastBike,s.pos)<2?'Pick up your bike · E':'Walk back to your bike to pick it up.',2300)
+          notify(distance(lastBike,s.pos)<2?touch?'Pick up your bike':'Pick up your bike · E':'Walk back to your bike to pick it up.',2300)
           lastBike=null
         }
       }

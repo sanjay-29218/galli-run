@@ -1,0 +1,8 @@
+- https://commons.wikimedia.org/wiki/File%3AFz_bike.jpg
+- https://commons.wikimedia.org/wiki/File%3ASunshine_on_fz.jpg
+- https://commons.wikimedia.org/wiki/File%3AYAMAHA_FZ-S.jpg
+- https://commons.wikimedia.org/wiki/File%3AYamaha_FZ16.jpg
+- https://commons.wikimedia.org/wiki/File%3AYamaha_FZS.jpg
+- https://commons.wikimedia.org/wiki/File%3AYamaha_FZS_2.jpg
+- https://commons.wikimedia.org/wiki/File%3AYamaha_FZ_16_Midship_%2812422843463%29.jpg
+- Dimensions [Nepal distributor brochure](https://www.maw2wheelers.com/wp-content/uploads/2023/10/FZ-V3-A4-Brochure-2023.pdf)

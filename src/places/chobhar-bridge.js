@@ -1,8 +1,11 @@
+import {courtLife} from './court-life.js'
 // Chandra Bridge, footway 1559324589, not the wider Bagmati road bridge.
 // The river and paths are left in place. Crags follow the two OSM banks
 // (301881281 and 3303738). The valley mesh itself can't be cut away here.
 import {court,signs} from './bhaktapur-craft.js'
 import {flags} from './charumati.js'
+import {hash} from '../streets-mesh.js'
+import {tint} from '../batch.js'
 import {withStatues} from '../statues.js'
 const a=Math.atan2(18.72,27.78),L=Math.hypot(18.72,27.78)/2
 const site=court(-1513.4,5212.8,a),{p,block,solids}=site,trees=[]
@@ -18,10 +21,59 @@ for(const s of signs){
 const crags=[[-1,-5,2.8,3.2,3.4],[-2.2,-10,3.3,4.3,5.2],[-4.5,-16.2,4.1,4.7,6.6],[-4.5,-23.5,4.8,5.7,4.3],[-3,-30,3.44,5.6,5.7],
   [15.69,-7,3.74,4.76,4.62],[13.95,-13,3.59,4.16,6.21],[14.18,-19.25,4.77,5.75,4.87],[14.52,-26,5.22,4.16,7.12],
   [-.12,5.65,3.65,3.43,3.48],[.63,9.8,3.62,2.7,2.66],[17.18,6.29,3.74,3.53,4.49],[19.8,11.6,4.21,3.31,3.61]]
+// Each bank is one cliff through its crags: beds of limestone with ledges,
+// upright joints and a grassy crown. [half width, height] from foot to top.
+const beds=[[1,0],[1.02,.09],[.95,.12],[.99,.22],[.96,.31],[.86,.34],[.90,.46],[.87,.57],[.77,.60],[.80,.71],[.77,.81],[.62,.84],[.60,.94],[.30,1],[0,1.02]]
+const shelf=[1,4,7,10]
+const cliffs=[crags.slice(0,5).reverse(),crags.slice(5,9).reverse(),crags.slice(9,11),crags.slice(11)].map((list,n)=>{
+  const from=list[0][1]-list[0][3],to=list.at(-1)[1]+list.at(-1)[3]
+  const at=v=>{
+    let k=1
+    while(k<list.length-1&&v>list[k][1])k++
+    const A=list[k-1],B=list[k],t=Math.max(0,Math.min(1,(v-A[1])/(B[1]-A[1]))),q=t*t*(3-2*t)
+    const end=Math.max(0,Math.min(1,Math.min(v-from,to-v)/2.6)),cap=.42+.58*Math.sqrt(1-(1-end)**2)
+    return [A[0]+(B[0]-A[0])*q,(A[2]+(B[2]-A[2])*q)*cap,(A[4]+(B[4]-A[4])*q)*1.42*(.12+.88*Math.min(1,end*1.25)**.6)]
+  }
+  return {n,from,to,at}
+})
+for(const c of cliffs){
+  const l=[],r=[],n=Math.ceil((c.to-c.from)/1.7)
+  for(let i=0;i<=n;i++){
+    const v=c.from+.05+(c.to-c.from-.1)*i/n,[x,w]=c.at(v)
+    l.push(p(x-w,v));r.unshift(p(x+w,v))
+  }
+  solids.push([...l,...r])
+}
 for(const [x,z,w,d,h] of crags){
-  solids.push(Array.from({length:12},(_,i)=>p(x+w*Math.cos(i*Math.PI/6),z+d*Math.sin(i*Math.PI/6))))
-  trees.push([...p(x+(x>9?w:-w)*.66,z),h>5?'pipal':'camphor',.83+h*.03,0])
-  for(const s of signs)trees.push([...p(x+(x>9?w:-w)*.92,z+s*d*.63),'shrub',1.15,0])
+  trees.push([...p(x+(x>9?w:-w)*.3,z),h>5?'pipal':'camphor',.62+h*.03,h*1.18])
+  for(const s of signs)trees.push([...p(x+(x>9?w:-w)*1.15,z+s*d*.63),'shrub',1.15,0])
+}
+function* cliff(b,c,near){
+  const step=near?.62:2.6,n=Math.ceil((c.to-c.from)/step),m=beds.length-1
+  const point=(i,j)=>{
+    const side=j<0?-1:1,k=Math.abs(j),v=c.from+(c.to-c.from)*i/n,[x,w,h]=c.at(v),[r,y]=beds[m-k]
+    // Upright joints split every bed into blocks that stand in or out.
+    const block=Math.floor(v/1.7+Math.floor((m-k)/3)*.37+side*.2),chip=hash(block*31+Math.floor((m-k)/3)*7+side*3+c.n*101)
+    const rough=hash(i*17+k*5+side*2+c.n*57)-.5
+    return [p(x+side*Math.max(0,w*r-(.85*chip-.1+.22*rough)*Math.min(1,w*.5)*(k?1:0)),v+(k?.28*rough:0)),
+      Math.max(-.05,h*y+(m-k>0?h*.03*(chip-.5)+.12*rough:0)),v]
+  }
+  for(let i=0;i<n;i++){
+    for(let j=-m;j<m;j++){
+      const A=point(i,j),B=point(i+1,j),C=point(i+1,j+1),D=point(i,j+1)
+      const k=Math.max(Math.abs(j),Math.abs(j+1)),bed=m-k,s=hash(i*13+j*29+c.n*7)
+      const top=bed>=12,ledge=shelf.includes(bed)
+      // Grass only where a face lies flat enough to hold soil.
+      const e=[B[0][0]-A[0][0],B[1]-A[1],B[0][1]-A[0][1]],g=[D[0][0]-A[0][0],D[1]-A[1],D[0][1]-A[0][1]]
+      const N=[e[1]*g[2]-e[2]*g[1],e[2]*g[0]-e[0]*g[2],e[0]*g[1]-e[1]*g[0]]
+      const turf=Math.abs(N[1])>.68*Math.hypot(...N)&&(top?s<.86:ledge&&s<.5)
+      const c1=turf?[0xc6e6aa,0xb4d79c,0xd8e2ae][Math.floor(s*37)%3]
+        :tint([0xd2cdc2,0xbdbab1,0xd3c8b2,0xaeaca6][Math.floor(hash(Math.floor(i*step/1.7)+Math.floor(bed/3)*7+c.n)*4)],(ledge?1.06:.86+.12*s)*(bed?1:.78))
+      const u=A[2]/2.6,U=B[2]/2.6,t=j*.24,T=t+.24
+      for(const [q,uu,vv] of [[A,u,t],[B,U,t],[C,U,T],[A,u,t],[C,U,T],[D,u,T]])b.vert(q[0],q[1],c1,turf?45:48,uu,vv)
+    }
+    if(near&&i%8===7)yield
+  }
 }
 function* draw(b,near){
   const {box}=site.tools(b,near)
@@ -73,18 +125,16 @@ function* draw(b,near){
       if(i%12===11)yield
     }
   }
+  for(const c of cliffs)yield* cliff(b,c,near)
   if(!near)return
   for(const s of signs)for(const t of signs){
     flags(b,p(t*L,s*1.51),p(0,s*1.29),7.44,3.06,41)
     flags(b,p(t*L,s*1.51),p(t*L*.35,s*1.29),5.92,cable(L*.35),28)
   }
-  for(const [x,z,w,d,h] of crags){
-    b.blob(...p(x,z),.05,w,h,d,0xaba798,49,13,a)
-    for(let i=0;i<7;i++){
-      const u=x+.67*w*Math.cos(i*2.69),v=z+.67*d*Math.sin(i*2.69)
-      b.blob(...p(u,v),.1,w*.38,h*(.53+.32*Math.sin(i)),d*.39,[0xb8ad9d,0x8b887e,0xadaea6][i%3],49,9,a+i)
-    }
-    yield
+  // Fallen blocks at the water's edge.
+  for(const c of cliffs)for(let i=0;i<9;i++){
+    const v=c.from+(c.to-c.from)*(i+hash(i+c.n*9))/9,[x,w]=c.at(v),s=c.n%2?-1:1,r=.35+.75*hash(i*3+c.n)
+    b.blob(...p(x+s*(w+r*.25),v),.05,r,r*.8,r*1.2,[0xd2cdc0,0xb2afa5,0xdad0bc][i%3],48,9,i*2.1)
   }
 }
 export const chobharBridge={name:'Chobhar Gorge',ne:'चोभार गल्छी',at:p(0,0),radius:39,solids,trees,ids:[],
@@ -92,3 +142,9 @@ export const chobharBridge={name:'Chobhar Gorge',ne:'चोभार गल्�
     const u=(x+1513.4)*Math.cos(a)+(z-5212.8)*Math.sin(a),v=(z-5212.8)*Math.cos(a)-(x+1513.4)*Math.sin(a)
     return Math.abs(u)<=L+3.43&&Math.abs(v)<=1.27?height(u):null
   },stops:[[...p(-27.8,-.36),'Chandra Bridge']],draw:withStatues(draw,30000)}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(chobharBridge,[-1513.4,5212.8,a],[
+  ['stall',-26.6,3.1,3.142,'tea',1,'umbrella'],['bench',-29.4,3.2,3.142],['row',-23.4,2.5,0,6,1],['litter',-26,2,0,6,2,18],['mast',-23.6,-3.2,0],['stall',26.4,3.1,3.142,'flower',2,'sheet'],['bench',29,-3.1,0]
+],[
+  [-26.4,1.9,0,'tea'],[-28.6,2.3,3.142,'phone']
+])

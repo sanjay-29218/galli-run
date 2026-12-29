@@ -1,3 +1,4 @@
+import {yard} from './land-yard.js'
 import {reserved} from './land-reserve.js'
 import {mix} from './houses-plan.js'
 import {oldTown} from './towns.js'
@@ -103,25 +104,34 @@ export function farmland(data,index,small){
       }
     return (x,z,margin)=>{
       const l=index.nearest(x,z)
-      if(l&&l.d<l.lane.w/2+margin||index.inside(x,z,margin)||inYard(x,z,margin))return false
+      // A narrow service lane can be nearer than the wide pavement
+      // underneath a field edge. Check both carriageways at crossings.
+      if(l&&l.d<l.lane.w/2+margin||index.onRoad(x,z,2.4+margin,true)||index.inside(x,z,margin)||inYard(x,z,margin))return false
       for(const d of drives){
         const X=x-d.x,Z=z-d.z,t=Math.max(0,Math.min(1,(X*d.dx+Z*d.dz)/d.den))
         if((X-t*d.dx)**2+(Z-t*d.dz)**2<(d.w+margin)**2)return false
       }
       for(const p of sites)if(p.bare?p.bare(x,z):(x-p.at[0])**2+(z-p.at[1])**2<p.radius**2)return false
-      for(const m of shapes)if(m.type!==3&&x*10>=m.l&&x*10<=m.h&&z*10>=m.b&&z*10<=m.t&&within(m.r,x*10,z*10))return false
+      for(const m of shapes){
+        // Banks are laid in pieces of 3.2 m and rows in shorter ones: half a piece must not hang over a pond.
+        const r=m.type===1?17:0,X=x*10,Z=z*10
+        if(m.type===3||X<m.l-r||X>m.h+r||Z<m.b-r||Z>m.t+r)continue
+        if(within(m.r,X,Z)||r&&(within(m.r,X-r,Z)||within(m.r,X+r,Z)||within(m.r,X,Z-r)||within(m.r,X,Z+r)))return false
+      }
       return true
     }
   }
   // Plants stand on the same global rows as the shader's furrows. Walk each
   // row through its plot in pieces, and leave out those that are not clear.
-  function sow(b,strip,k,f,crop,dx,dz,clear,far){
+  // Fields are sown row by row: one can take 40 ms.
+  function* sow(b,strip,k,f,crop,dx,dz,clear,far){
     const {a:A,b:B,c:C,d:D,count}=strip,ring=[lerp(A,B,k/count),lerp(C,D,k/count),lerp(C,D,(k+1)/count),lerp(A,B,(k+1)/count)]
     const heads=crop<48,spacing=.53+.44*((crop/255*3.757)%1)
     const across=ring.map(([x,z])=>x*dx+z*dz),low=Math.min(...across),high=Math.max(...across)
     const every=far?small?4:3:small?2:1,piece=heads?far?1.9:.58:far?4.6:small?2.6:2.3
     for(let n=Math.ceil((low+.3)/spacing);n*spacing<high-.3;n++){
       if(n%every)continue
+      if(n%4===0)yield
       const s=n*spacing;let from=Infinity,to=-Infinity
       for(let e=0;e<4;e++){
         const p=ring[e],q=ring[(e+1)%4],a=across[e]-s,b=across[(e+1)%4]-s
@@ -145,7 +155,7 @@ export function farmland(data,index,small){
       }
     }
   }
-  function ground(batch,i,j){
+  function* ground(batch,i,j){
     const {brick,strips}=parcels(i,j)
     if(brick){batch.cut(brick.map(p=>[...p,0,p[0]/1.61,p[1]/1.61]),0xf0e7db,36);return}
     // Longitudinal breaks are in the shader, keeping the distant terrain
@@ -165,12 +175,12 @@ export function farmland(data,index,small){
         if(mown&(1<<k)||cover>118||small&&f%3===0||!planted(crop))continue
         if(!clear)clear=clearer(i,j)
         const ang=(turn+(crop%5===0?127.5:0))*Math.PI/255,dx=Math.cos(ang),dz=Math.sin(ang)
-        sow(batch,strip,k,f,crop,dx,dz,clear,true)
+        yield* sow(batch,strip,k,f,crop,dx,dz,clear,true)
       }
     }
   }
-  function dress(batch,i,j,lod){
-    compoundsIn(batch,i,j,lod)
+  function* dress(batch,i,j,lod){
+    compoundsIn(batch,i,j,lod,small?null:yard)
     if(!lod)return
     batch.solidCount=batch.data.length/10
     const {strips}=parcels(i,j),clear=clearer(i,j)
@@ -181,7 +191,8 @@ export function farmland(data,index,small){
       const p=lerp(A,B,k/count),q=lerp(C,D,k/count),u=lerp(C,D,(k+1)/count),v=lerp(A,B,(k+1)/count)
       const seed=strip.r+k*31
       // Low mud bunds along both plot ends and the strip's long edge.
-      for(const end of [q,v])bank(batch,p,end,clear,seed)
+      bank(batch,p,q,clear,seed)
+      yield
       bank(batch,p,v,clear,seed+7)
       if(k===count-1)bank(batch,q,u,clear,seed+13)
       const x=(p[0]+q[0]+u[0]+v[0])*.25,z=(p[1]+q[1]+u[1]+v[1])*.25
@@ -194,7 +205,7 @@ export function farmland(data,index,small){
       }
       if(!planted(crop))continue
       const ang=turn*Math.PI/255,dx=Math.cos(ang),dz=Math.sin(ang)
-      sow(batch,strip,k,f,crop,dx,dz,clear,false)
+      yield* sow(batch,strip,k,f,crop,dx,dz,clear,false)
     }
   }
   return {ground,dress,enclosed}

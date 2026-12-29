@@ -11,16 +11,17 @@ export const simpleQuad=[0,1,2,0,2,3]
 // reuses are mostly within a few vertices. Check all ten words on a hit:
 // seams, face colours and bent normals must remain distinct. Collisions
 // just cost an extra vertex. Keep triangle order for decals and shadow ranges.
-const recent=new Int32Array(4096)
-function indexed(data,g,street,parts){
+function* indexed(data,g,street,parts){
   const src=data.buffer instanceof Float32Array?data.buffer.subarray(0,data.length):data
   const p=new Float32Array(src),bits=new Int32Array(p.buffer),count=p.length/10
   const index=count<65536?new Uint16Array(count):new Uint32Array(count)
   const heights=street?new Float32Array(count):null
   let n=0,x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity
   let part=0
-  recent.fill(-1)
+  const recent=new Int32Array(4096).fill(-1)
   for(let i=0,k=0;k<count;i+=10,k++){
+    // About a millisecond's worth, so that a big tile never holds up a picture.
+    if((k&8191)===8191)yield
     if(parts&&k===parts[part].end){
       save(parts[part++])
       x0=y0=z0=Infinity;x1=y1=z1=-Infinity
@@ -57,6 +58,7 @@ function indexed(data,g,street,parts){
   return new InterleavedBuffer(p.subarray(0,n*10),10)
 }
 function visible(frustum){return frustum.intersectsBox(this.geometry.boundingBox)}
+const LAYOUT=[['position',3,0],['shade',3,3],['tile',1,6],['uv',2,7],['bend',1,9]]
 class FloatStream {
   length=0
   buffer=new Float32Array(4096)
@@ -96,6 +98,8 @@ export class Batch {
   // `n` is an optional smooth normal [x, y, z]; without it the face shades flat.
   vert(p,height,c,id,u,v,n){
     if(id>=110&&id<=112)this.cutout=true
+    // Water is a surface of its own (src/water.js), drawn with the mesh of this batch.
+    if(id===44&&globalThis.galliWater)return globalThis.galliWater.wetVertex(this.sea??=new FloatStream(),p,height,this.body,u,v)
     let bend=0
     if(n){
       const k=1/(Math.abs(n[0])+Math.abs(n[1])+Math.abs(n[2])||1);let a=n[0]*k,b=n[2]*k
@@ -210,15 +214,29 @@ export class Batch {
       }
     }
   }
-  finish(mat) {
-    if(!this.data.length)return null
+  finish(mat){
+    const work=this.finishing(mat)
+    for(;;){const {done,value}=work.next();if(done)return value}
+  }
+  // The same in steps, for whoever builds while the game runs.
+  *finishing(mat){
+    const water=this.sea&&(yield* this.surface(mat))
+    if(!this.data.length)return water??null
     if(this.data.buffer&&!(this.data instanceof Float32Array))this.data=this.data.buffer.subarray(0,this.data.length)
-    const g=new BufferGeometry(),storage=indexed(this.data,g,mat?.defines?.STREET,this.parts)
-    for(const [key,size,offset] of [['position',3,0],['shade',3,3],['tile',1,6],['uv',2,7],['bend',1,9]]){
-      g.setAttribute(key,new InterleavedBufferAttribute(storage,size,offset))
-    }
+    const g=new BufferGeometry(),storage=yield* indexed(this.data,g,mat?.defines?.STREET,this.parts)
+    for(const [key,size,offset] of LAYOUT)g.setAttribute(key,new InterleavedBufferAttribute(storage,size,offset))
     const mesh=new Mesh(g,mat)
     // Batch positions are already in world space, including in the shadow pass.
+    mesh.matrixAutoUpdate=false
+    mesh.intersectsFrustum=visible
+    if(water){mesh.add(water);g.addEventListener('dispose',()=>water.geometry.dispose())}
+    return mesh
+  }
+  *surface(mat){
+    const {street,plain,dress}=globalThis.galliWater,skin=mat?.defines?.STREET?street:plain
+    const g=new BufferGeometry(),storage=yield* indexed(this.sea,g,skin.defines.STREET)
+    for(const [key,size,offset] of LAYOUT)g.setAttribute(key,new InterleavedBufferAttribute(storage,size,offset))
+    const mesh=dress(new Mesh(g,skin))
     mesh.matrixAutoUpdate=false
     mesh.intersectsFrustum=visible
     return mesh

@@ -1,4 +1,6 @@
 import {terrainVertex,terrainUniforms,rise,STEP} from './terrain.js'
+import {Q,room} from './quality.js'
+import {cityMaterial} from './quality-shaders.js'
 import * as T from 'three'
 import {shadows,lighting} from './sunlight.js'
 import {LENS} from './lens.js'
@@ -16,9 +18,9 @@ export const patch=t=>t<8?[t%4*512,(t>>2)*512,512]:[(t-8)*256,1024,256]
 function grow(kind,low){
   let seed=204+kind*19
   const rand=(a=0,b=1)=>a+(b-a)*(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
-  const faces=[],H=heights[kind]
-  const vert=(p,n,u,w,t,light,flex=0)=>[p.x,p.y,p.z,flex,n.x,n.y,n.z,light,u,w,t,0]
-  function limb(points,radii,sides,light=.92){
+  const faces=[],H=kind===13?.52:heights[kind]
+  const vert=(p,n,u,w,t,light,flex=0)=>[p.x,p.y,p.z,flex,n.x,n.y,n.z,light,u,w,t,kind]
+  function limb(points,radii,sides,light=.92,flare=false){
     let last,basis,along=points[0].y*.5
     for(let i=0;i<points.length;i++){
       const p=points[i],r=radii[i],ring=[]
@@ -31,7 +33,28 @@ function grow(kind,low){
         const a=2*PI*k/sides,n=basis.clone().multiplyScalar(cos(a)).addScaledVector(cross,sin(a))
         const rough=1+.085*sin(5*a+i*.4)+.04*sin(3*a)
         ring.push(vert(p.clone().addScaledVector(n,r*rough),n,k/sides*Math.max(1,Math.round(radii[0]*3.2)),along,-1,light*(p.y<.15?.65:1)))
-        if(last&&k)faces.push([last[k-1],last[k],ring[k],ring[k-1]])
+        if(last&&k&&!(flare&&i===1))faces.push([last[k-1],last[k],ring[k],ring[k-1]])
+      }
+      if(flare&&i===1){
+        // Loft six buttresses directly into the first trunk ring, with
+        // shared smooth normals. The bottom ring lies below the soil.
+        let prev
+        for(const [y,r,bulge,tilt] of [[-.13,.77,.29,.95],[.1,.72,.23,.68],[.32,.68,.1,.33],[0,0,0,0]]){
+          const row=[]
+          for(let j=0;j<=24;j++){
+            const a=j*PI/12,k=j>>1
+            if(!r)row.push(j%2?ring[k].map((x,l)=>(x+ring[k+1][l])*.5):ring[k])
+            else{
+              const wave=6*a+.35*sin(a*3),b=bulge*(.5+.5*cos(wave))
+              const radial=v(cos(a),0,-sin(a)),tangent=v(-sin(a),0,-cos(a))
+              const point=radial.clone().multiplyScalar(r+b).add(v(0,y,0))
+              const normal=radial.addScaledVector(tangent,3*bulge*sin(wave)).add(v(0,tilt*(.48+2*b),0)).normalize()
+              row.push(vert(point,normal,j/8,y*.55,-1,.71+y*.51))
+            }
+            if(prev&&j)faces.push([prev[j-1],prev[j],row[j],row[j-1]])
+          }
+          prev=row
+        }
       }
       last=ring
     }
@@ -49,6 +72,18 @@ function grow(kind,low){
     }
     faces.push(face)
   }
+  // Turned terracotta and stone coping. Keep the lip and top normals
+  // separate from the vertical faces so they catch the low sun.
+  function lathe(profile,n,tag){
+    for(let i=0;i<n;i++){
+      const a=2*PI*i/n,b=2*PI*(i+1)/n
+      for(let j=1;j<profile.length;j++){
+        const [r,y]=profile[j-1],[s,h]=profile[j]
+        const corner=(t,u,z)=>vert(offset(v(),t,u,z),offset(v(),t,h-y,r-s).normalize(),t,z*3,tag,.89+.11*sin(i*47))
+        faces.push([corner(a,r,y),corner(b,r,y),corner(b,s,h),corner(a,s,h)])
+      }
+    }
+  }
   const root=v(0,-.12,0)
   if(kind<8){
     const radius=[.61,.28,.127,.235,.31,.125,.34,.163][kind]
@@ -64,8 +99,9 @@ function grow(kind,low){
         pts.push(trunk(start+(.94-start)*i/5))
         rs.push(radius*(.88-.166*i))
       }
-      limb(pts,rs,kind===0?12:8)
-      for(let i=0;i<roots.length;i++){
+      if(kind===0){pts[1]=trunk(.048);rs[1]=radius*1.03}
+      limb(pts,rs,kind===0?12:8,.92,kind===0)
+      if(kind!==0)for(let i=0;i<roots.length;i++){
         const a=i*2.4
         limb([trunk(start*roots[i]),offset(root,a,radius*1.1,radius*.44),offset(root,a,radius*(2.6+.85*cos(i*7)),-.025)],
           [radius*.34,radius*.42,.025],4)
@@ -144,6 +180,16 @@ function grow(kind,low){
         }
       }
     }
+  }else if(kind===13){
+    // Tulsi opposite leaf pairs with a raised flowering spike.
+    for(let i=0;i<(low?3:7);i++){
+      const a=i*2.4,p=offset(v(),a,.016,0),q=offset(p,a,.12,.34+.17*cos(i*5))
+      if(!low)limb([p,q],[.006,.002],3)
+      for(let j=0;j<(low?2:6);j++){
+        const o=mix(p,q,.29+.115*j)
+        for(const side of [0,PI])spray(o,a+j*PI/2+side,rand(.04,.68),low?.23:.14,.102,9,rand(.87,1.28),1.18)
+      }
+    }
   }else if(kind===10){
     for(let k=0;k<(low?2:5);k++){
       const d=low?.88:1.04
@@ -176,7 +222,13 @@ function grow(kind,low){
     max=Math.max(max,p[1]);width=Math.max(width,Math.hypot(p[0],p[2]))
   }
   for(const p of new Set(faces.flat()))p[1]*=H/max
-  return {faces,width:width*2.12,height:H*1.05}
+  const plain=faces.length*2
+  if(!low&&kind===0){
+    lathe([[1.55,-.12],[1.55,.17],[1.59,.235],[1.06,.235],[1.06,-.04]],10,-2)
+    lathe([[1.08,.032],[0,.03]],10,-4)
+  }
+  if(!low&&(kind===11||kind===13))lathe([[.115,-.33],[.169,-.06],[.18,-.055],[.18,.006],[.15,.006],[.15,-.03],[0,-.03]],12,-3)
+  return {faces,plain,width:width*2.12,height:H*1.05}
 }
 export function treeModels(){
   return names.map((name,i)=>({name,full:grow(i,false),light:grow(i,true)}))
@@ -192,13 +244,18 @@ export async function treeAssets(files){
     return tex
   }
   const [leaves,bark,geometry]=await Promise.all([load('leaves'),load('bark'),files.trees])
-  const {specs,array}=geometry??treeGeometry()
+  // Growth runs only in the tier-two worker. If the worker is unavailable,
+  // keep the eight-view crowns instead of blocking Play to regrow the forest.
+  const {specs,array}=geometry??{array:new Float32Array(4096),specs:heights.map((h,i)=>({
+    width:[16,12,6,7,8,4,11,7,6,2,1.6,.55,.6][i],height:h*1.05,levels:[0,1].map(()=>({start:0,count:0}))
+  }))}
   const modelsTex=new T.DataTexture(array,1024,array.length/4096,T.RGBAFormat,T.FloatType)
   modelsTex.needsUpdate=true
-  return {specs,leaves,bark,modelsTex}
+  return {specs,leaves,bark,modelsTex,branches:geometry?.branches,shade:geometry?.shade,silhouettes:!geometry}
 }
 export function treeGeometry(){
   const models=treeModels()
+  models.push({full:grow(13,false),light:grow(13,true)})
   const floats=models.reduce((n,m)=>n+(m.full.faces.length+m.light.faces.length)*48,0)
   const array=new Float32Array(Math.ceil(floats/4096)*4096)
   let cursor=0
@@ -213,22 +270,93 @@ export function treeGeometry(){
           p[9]=(y+2+p[9]*(s-4))/2304
         }
         // Include the shader's widest crown, lean and maximum gust.
-        radius=Math.max(radius,1.06*Math.hypot(p[0],p[2])+.025*Math.abs(p[1])+1.7*Math.abs(p[3]))
-        low=Math.min(low,p[1]-.31*Math.abs(p[3]));high=Math.max(high,p[1]+.31*Math.abs(p[3]))
+        radius=Math.max(radius,1.06*Math.hypot(p[0],p[2])+.025*Math.abs(p[1])+4.7*Math.abs(p[3]))
+        low=Math.min(low,p[1]-5*Math.abs(p[3]));high=Math.max(high,p[1]+2*Math.abs(p[3]))
         array.set(p,cursor);cursor+=p.length
       }
-      return {start,count:model.faces.length*2,radius,low,high}
+      return {start,count:model.faces.length*2,plain:model.plain,radius,low,high}
     }
     return {width:full.width,height:full.height,levels:[pack(full),pack(light)]}
   })
-  return {specs,array}
+  return {specs,array,branches:`
+    #if LEVEL == 0
+      coverage=vec2(0.,1.-a);
+    #else
+      coverage=vec2(1.-a,1.-b);
+    #endif
+    // Pad each bucket to its longest mesh with degenerate triangles.
+    if(float(gl_VertexID)>=style.y){gl_Position=vec4(2.,2.,2.,1.);return;}
+    int i=int(style.x)+gl_VertexID*3;
+    vec4 p=readVertex(i),n=readVertex(i+1),st=readVertex(i+2);
+    #ifdef BOTANY
+      if(st.w==8.&&st.z<0.)colour*=vec3(.88,1.39,.65)*(.8+.35*smoothstep(.02,.09,fract(st.y*5.)));
+      if(st.z>=0.){
+        // Twist opposite tips in depth and hang the bottlebrush ends.
+        p.xyz+=n.xyz*p.w*(st.z==2.?1.4:.86);
+        p.y-=p.w*(st.z==2.?2.8:st.z==6.?1.9:.3);
+      }
+      if(st.z<-1.5){
+        // Only raised pots and the level square get a base, never hillside trees.
+        if(st.z==-3.?site.y<.31:site.y>.01){gl_Position=vec4(2.);return;}
+      }
+    #endif
+    mat2 rot=mat2(style.z,-style.w,style.w,style.z);
+    p.xz=rot*p.xz;n.xz=rot*n.xz;
+    wn=n.xyz;
+    // Vary the crown spread and lean without breaking branch junctions.
+    p.xz*=.96+.10*tint;
+    p.xz+=vec2(.032,-.023)*p.y*(tint-.5);
+    world=site.xyz+site.w*p.xyz;
+    #if defined(BOTANY) && LEVEL == 0
+      float wind=.78+.78*wet;
+      float pulse=sin(clock*2.3+world.x*.71+world.z*.39);
+      p.w*=wind*(.88+.12*pulse);
+      world.xz+=vec2(.62,.32)*p.w*wet;
+    #endif
+    float wave=sin(dot(world.xz,vec2(.87,.48))+clock*1.67);
+    float gust=sin(site.x*.43+site.z*.16+clock*.93);
+    world.xz+=vec2(.83,.48)*site.w*(p.w*(wave+.62*gust)+.0027*p.y*gust);
+    world.y+=.31*site.w*p.w*sin(3.7*clock+world.x);
+    uvt=vec3(st.xy,min(1.,st.z+1.));
+    colour*=n.w;
+`,shade:`
+  #if LEVEL != 2
+  n=normalize(wn);vec3 eye=normalize(cameraPosition-world);
+  float ndl=dot(n,sunDir);
+  float transmission=pow(max(dot(-eye,sunDir),0.),3.);
+  diffuse=max(ndl,0.);
+  if(uvt.z>.5)diffuse=.14+.76*diffuse+(.20+.44*transmission)*max(-ndl,0.);
+
+  #if defined(BOTANY) && LEVEL == 0
+    if(uvt.z>.5){
+      float light=transmission*(.25+.75*max(0.,-ndl));
+      base*=vec3(1.+.25*light,1.+.21*light,1.-.13*light);
+      diffuse+=.49*light;
+    }else{
+      vec3 fissure=texture(bark,uvt.xy*3.9).rgb;
+      base*=.74+.88*fissure;
+      if(uvt.z<-.5){
+        float stone=step(-1.5,uvt.z);
+        vec3 clay=mix(vec3(.69,.31,.17),vec3(.87,.6,.32),step(.93,fract(uvt.y*4.)));
+        vec3 paving=mix(vec3(.49,.29,.22),vec3(.55,.52,.46),step(.5,uvt.y));
+        vec2 mortar=fract(vec2(uvt.x*3.1831+.5*floor(uvt.y*6.),uvt.y*6.));
+        paving*=.67+.33*smoothstep(.0,.045,min(mortar.x,uvt.y>.5?1.:mortar.y));
+        paving*=.72+.74*texture(bark,world.xz*1.44).g;
+        base=mix(clay,paving,stone)*(.69+.65*fissure.r);
+        if(uvt.z< -2.5)base=vec3(.35,.245,.16)*(.48+1.25*fissure.g);
+      }
+    }
+  #endif
+    block=cityShade(world,n);
+  #endif
+`}
 }
 
 const vertexShader=`
 ${terrainVertex}
 uniform sampler2D shapes;
 uniform vec2 focus,cutoffs;
-uniform float clock,depthOnly,reach;
+uniform float clock,depthOnly,reach,wet;
 attribute vec4 site;
 attribute vec4 style;
 varying vec3 world,wn,uvt;
@@ -253,28 +381,7 @@ void main(){
     wn=vec3(page,fract(azimuth),1.);
     if(depthOnly>.5){gl_Position=vec4(2.,2.,2.,1.);return;}
   #else
-    #if LEVEL == 0
-      coverage=vec2(0.,1.-a);
-    #else
-      coverage=vec2(1.-a,1.-b);
-    #endif
-    // Pad each bucket to its longest mesh with degenerate triangles.
-    if(float(gl_VertexID)>=style.y){gl_Position=vec4(2.,2.,2.,1.);return;}
-    int i=int(style.x)+gl_VertexID*3;
-    vec4 p=readVertex(i),n=readVertex(i+1),st=readVertex(i+2);
-    mat2 rot=mat2(style.z,-style.w,style.w,style.z);
-    p.xz=rot*p.xz;n.xz=rot*n.xz;
-    wn=n.xyz;
-    // Vary the crown spread and lean without breaking branch junctions.
-    p.xz*=.96+.10*tint;
-    p.xz+=vec2(.032,-.023)*p.y*(tint-.5);
-    world=site.xyz+site.w*p.xyz;
-    float wave=sin(dot(world.xz,vec2(.87,.48))+clock*1.67);
-    float gust=sin(site.x*.43+site.z*.16+clock*.93);
-    world.xz+=vec2(.83,.48)*site.w*(p.w*(wave+.62*gust)+.0027*p.y*gust);
-    world.y+=.31*site.w*p.w*sin(3.7*clock+world.x);
-    uvt=vec3(st.xy,step(0.,st.z));
-    colour*=n.w;
+    /* branches */
   #endif
   world=drape(world);
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
@@ -318,17 +425,9 @@ void main(){
     base=mix(base,vec3(dot(base,vec3(.25,.65,.10))),.13);
   }else base=texture(bark,uvt.xy).rgb*.65;
   if(depthOnly>.5){gl_FragColor=vec4(1.);return;}
-  vec3 n=normalize(wn),eye=normalize(cameraPosition-world);
-  float ndl=dot(n,sunDir);
-  float transmission=pow(max(dot(-eye,sunDir),0.),3.);
-  float diffuse=max(ndl,0.);
-  if(uvt.z>.5)diffuse=.14+.76*diffuse+(.20+.44*transmission)*max(-ndl,0.);
-  float block=0.;
-  #if LEVEL != 2
-    block=cityShade(world,n);
-  #else
-    diffuse=.39;n=vec3(0.,.37,0.);
-  #endif
+  vec3 n=vec3(0.,.37,0.);
+  float diffuse=.39,block=0.;
+  /* foliage */
   #ifdef CITY_LIGHT
     vec3 albedo=sRGBTransferEOTF(vec4(base*colour,1.)).rgb;
     vec3 fill=bounce*(.84+.21*n.y)*(1.-.12*block);
@@ -392,16 +491,18 @@ function treeCulling(b,scene){
 // A few indexed instanced draws cover all species. A vertex texture lets each
 // instance pick its own model, without requiring WEBGL_multi_draw on phones.
 export function createTrees(scene,assets,uniforms,small){
-  const {specs,leaves,bark,modelsTex}=assets
-  const clock={value:0},focus=new T.Vector2(),cutoffs=new T.Vector2()
-  const reach=small?430:600,budget=small?110000:220000
+  const {specs,leaves,bark,modelsTex}=assets,fine=()=>!small&&Q.shader===2
+  let detail=fine()
+  const span={value:0},clock={value:0},focus=new T.Vector2(),cutoffs=new T.Vector2()
+  const wide=small?430:600,most=small?110000:220000,capacity=room(most,'leaves')
+  let reach=wide*Q.trees,budget=Math.min(capacity,most*Q.leaves),turn=Q.turn
   const batches=[],byLevel=[[],[],[]]
   const limits=small?[[280,1650,2450],[102,260,340],[2]]:[[280,504,1650,2100,2450],[32,102,180,260,284,340],[2]]
   for(const [level,sizes] of limits.entries()){
     const cityLight=!!uniforms.direct
-    const mat=new T.ShaderMaterial({lights:!cityLight,side:T.DoubleSide,defines:{LEVEL:level,CITY_LIGHT:cityLight},vertexShader,fragmentShader,
-      uniforms:{...terrainUniforms,...(cityLight?{}:T.UniformsUtils.clone(T.UniformsLib.lights)),...uniforms,clock,focus:{value:focus},cutoffs:{value:cutoffs},
-        shapes:{value:modelsTex},leaves:{value:leaves},bark:{value:bark},depthOnly:{value:0},lens:uniforms.lens??{value:new T.Vector4()},reach:{value:reach},sunDepth:{value:null},wideDepth:{value:null}}})
+    const mat=cityMaterial(new T.ShaderMaterial({lights:!cityLight,side:T.DoubleSide,defines:{LEVEL:level,CITY_LIGHT:cityLight,BOTANY:detail},vertexShader:vertexShader.replace('/* branches */',assets.branches??''),fragmentShader:fragmentShader.replace('/* foliage */',assets.shade??''),
+      uniforms:{wet:{value:0},...terrainUniforms,...(cityLight?{}:T.UniformsUtils.clone(T.UniformsLib.lights)),...uniforms,clock,focus:{value:focus},cutoffs:{value:cutoffs},
+        shapes:{value:modelsTex},leaves:{value:leaves},bark:{value:bark},depthOnly:{value:0},lens:uniforms.lens??{value:new T.Vector4()},reach:span,sunDepth:{value:null},wideDepth:{value:null}}}),next=>({BOTANY:!small&&next===2}))
     // Keep the actual cutout shader in sunlight.js's override pass. Unbind
     // the sampled depth attachment while it is the active render target.
     mat.allowOverride=false
@@ -418,7 +519,7 @@ export function createTrees(scene,assets,uniforms,small){
       pos.set([0,0,0,1,0,0,1,1,0,0,1,0])
       geo.setIndex(idx)
       geo.setAttribute('position',new T.BufferAttribute(pos,3))
-      const buffer=new T.InstancedInterleavedBuffer(new Float32Array(Math.floor(budget/size)*8),8)
+      const buffer=new T.InstancedInterleavedBuffer(new Float32Array(Math.floor(capacity/size)*8),8)
       buffer.setUsage(T.DynamicDrawUsage)
       geo.setAttribute('site',new T.InterleavedBufferAttribute(buffer,4,0))
       geo.setAttribute('style',new T.InterleavedBufferAttribute(buffer,4,4))
@@ -429,19 +530,24 @@ export function createTrees(scene,assets,uniforms,small){
       byLevel[level].push(batch);batches.push(batch)
     }
   }
-  const kinds=specs.map(({levels,width,height},i)=>({i,width,height,models:levels.map(({start,count,radius,low,high},level)=>{
+  const modelsOf=(levels,i)=>levels.map(({start,count,plain,radius,low,high},level)=>{
+    if(!detail)count=plain??count
     const batch=byLevel[level].find(b=>b.size>=count)
     if(!batch)throw Error('Tree exceeds draw bucket '+names[i])
     return {start,count,batch,radius,low,high}
-  })}))
+  })
+  const kinds=specs.map(({levels,width,height},i)=>({i:i===13?11:i,width,height,models:modelsOf(levels,i)}))
   const tiles=new Map(),last=new T.Vector2(Infinity,Infinity)
-  const rings=Array.from({length:Math.ceil((reach+3)/2)+1},()=>[])
+  const rings=Array.from({length:Math.ceil((wide*1.4+3)/2)+1},()=>[])
   const costs=new Int32Array(rings.length*2)
   let dirtyKey=0,summary={}
   function loadTile(i,j,source){
     const tile=[]
-    for(const [x,z,name,s=1,a=0,y=0] of source(i,j)){
-      const kind=kinds[names.indexOf(name)]
+    for(const [x,z,name,s=1,a=0,base=0] of source(i,j)){
+      let y=base
+      const tulsi=name==='marigold'&&y>.31&&detail&&sin(x*7+z*13)>.3
+      const kind=tulsi&&kinds[13]||kinds[names.indexOf(name)]
+      if(kind&&detail&&name==='marigold'&&y>=.31)y+=s*.31
       if(kind)tile.push({x,z,s,a,y,kind,C:cos(a),S:sin(a)})
     }
     return {i,j,tile}
@@ -455,22 +561,51 @@ export function createTrees(scene,assets,uniforms,small){
     arr[i]=t.x;arr[i+1]=t.y;arr[i+2]=t.z;arr[i+3]=t.s
     arr[i+4]=x;arr[i+5]=y;arr[i+6]=z;arr[i+7]=w
   }
+  // A fast flight brings a whole row of tiles into reach at once. Look a little further than
+  // that and plant one tile per picture.
+  const soon=[],stale=[],planned=[Infinity,Infinity]
+  function prepare(p,source){
+    if(Math.abs(p[0]-planned[0])+Math.abs(p[1]-planned[1])>12){
+      planned[0]=p[0];planned[1]=p[1];soon.length=0
+      const far=reach+75
+      for(let i=Math.floor((p[0]-far)/64);i<=Math.floor((p[0]+far)/64);i++)for(let j=Math.floor((p[1]-far)/64);j<=Math.floor((p[1]+far)/64);j++){
+        const d=Math.hypot(Math.max(0,Math.abs(i*64+32-p[0])-32),Math.max(0,Math.abs(j*64+32-p[1])-32))
+        if(d<far&&d>reach&&!tiles.has(i+','+j))soon.push([d,i,j])
+      }
+      soon.sort((a,b)=>b[0]-a[0])
+    }
+    const next=soon.pop(),old=!next&&stale.pop()
+    if(old&&tiles.has(old[0])){tiles.set(old[0],loadTile(old[1],old[2],source));if(!stale.length)last.x=Infinity}
+    if(next&&!tiles.has(next[1]+','+next[2]))tiles.set(next[1]+','+next[2],loadTile(next[1],next[2],source))
+  }
   function update(p,camera,dt,source){
     clock.value+=dt
     focus.set(p[0],p[1])
+    if(turn!==Q.turn){turn=Q.turn;reach=wide*Q.trees;budget=Math.min(capacity,most*Q.leaves);last.x=Infinity
+      // Leaner or fuller models at once; the tiles, whose pots differ, are planted anew one per picture.
+      if(detail!==fine()){
+        detail=fine();specs.forEach(({levels},i)=>kinds[i].models=modelsOf(levels,i))
+        stale.length=0;for(const [k,{i,j}] of tiles)stale.push([k,i,j])
+      }
+    }
+    span.value=reach
+    prepare(p,source)
     if(last.distanceToSquared(focus)<4)return false
-    last.copy(focus)
-    const px=p[0],pz=p[1],range=reach+3
+    const px=p[0],pz=p[1],range=reach+3,begin=performance.now()
     costs.fill(0)
     for(const ring of rings)ring.length=0
-    for(const [key,{i,j}] of tiles)if(Math.abs(i*64+32-px)>range+98||Math.abs(j*64+32-pz)>range+98)tiles.delete(key)
+    for(const [key,{i,j}] of tiles)if(Math.abs(i*64+32-px)>range+130||Math.abs(j*64+32-pz)>range+130)tiles.delete(key)
     for(let i=Math.floor((px-range)/64);i<=Math.floor((px+range)/64);i++){
       for(let j=Math.floor((pz-range)/64);j<=Math.floor((pz+range)/64);j++){
         const dx=Math.max(0,Math.abs(i*64+32-px)-32),dz=Math.max(0,Math.abs(j*64+32-pz)-32)
         if(dx*dx+dz*dz>range*range)continue
         const key=i+','+j
         let cell=tiles.get(key)
-        if(!cell){cell=loadTile(i,j,source);tiles.set(key,cell)}
+        if(!cell){
+          // After a jump all are missing: go on in the next picture.
+          if(dt&&performance.now()-begin>7)return false
+          cell=loadTile(i,j,source);tiles.set(key,cell)
+        }
         for(const t of cell.tile){
           const x=px-t.x,z=pz-t.z,d=x*x+z*z
           if(d>=range*range)continue
@@ -483,14 +618,15 @@ export function createTrees(scene,assets,uniforms,small){
         }
       }
     }
+    last.copy(focus)
     // In dense woods shorten the two fades first and keep a reserve for
     // distant silhouettes. Include a two-metre motion guard on both sides.
     function fit(level,start,end,room){
       for(let k=start;k<end;k++)if((room-=costs[k*2+level])<0)return k
       return end
     }
-    const full=fit(0,0,small?18:25,budget*.46),midStart=Math.max(0,full-4)
-    const mid=fit(1,midStart,small?52:69,budget*.36),farStart=Math.max(0,mid-7)
+    const full=assets.silhouettes?0:fit(0,0,Math.ceil((small?18:25)*Math.min(1.2,Q.trees)),budget*.46),midStart=Math.max(0,full-4)
+    const mid=assets.silhouettes?0:fit(1,midStart,Math.ceil((small?52:69)*Math.min(1,Q.trees)),budget*.36),farStart=Math.max(0,mid-7)
     cutoffs.set(full*2-2,mid*2-2)
     for(const b of batches)b.n=0
     let total=0,key=0

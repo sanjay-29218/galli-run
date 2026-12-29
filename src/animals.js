@@ -12,6 +12,9 @@ const hash=n=>{
 const distance=(x,z,a,b)=>(x-a)**2+(z-b)**2
 const byDistance=(a,b)=>a.d2-b.d2
 const mainRoad=l=>l.k>=2||l.w>=6
+// Keep small livestock beyond the pavement and the outer shoulder,
+// including along the return carriageway of a divided road.
+const clearance=(kind,r)=>r+(kind==='goat'||kind==='hen'?4.5:.23)
 // A footpath or service lane may be closer than the centre of a much
 // wider through road. Test every overlapping swept road, including its ends.
 function onRoad(index,x,z,margin,except,all=false){
@@ -165,6 +168,7 @@ function flockSites(index,small){
 }
 
 export function createHabitat(index,small){
+  const detail=!small&&(globalThis.galliLevel??2)===2
   const actors=[],cells=new Map(),candidates=[],events=[],flock=flockSites(index,small)
   const max=small?12:28,range=small?57:83
   let refresh=0,time=0,lastX=Infinity,lastZ=Infinity,lastYaw=0,prevX=0,prevZ=0,edge=range
@@ -172,7 +176,8 @@ export function createHabitat(index,small){
   function add(list,kind,x,z,yaw,id,perch=0){
     if(!perch&&!valid(x,z,radii[kind]))return
     const land=kind==='cow'||kind==='dog'||kind==='goat'||kind==='hen'
-    if(land&&onRoad(index,x,z,radii[kind]+.23))return
+    if(land&&onRoad(index,x,z,clearance(kind,radii[kind])))return
+    if(kind==='duck'&&onRoad(index,x,z,7.8))return // 3 m swimming circle
     const y=perch||(land?ground(index,x,z):index.level(x,z))
     if(!perch&&land&&y>.18)return
     const a=individual(kind,x,y,z,yaw,id)
@@ -204,7 +209,7 @@ export function createHabitat(index,small){
     const kind=outer&&chance<.24?(chance<.13?'goat':'hen'):chance>.72&&l.w>=3.6?'cow':'dog'
     const side=hash(id+10)<.5?1:-1
     const verge=mainRoad(l)||kind==='cow'&&hash(id+13)>.09
-    const count=kind==='hen'?3:kind==='dog'&&hash(id+14)<.39?2+(hash(id+15)<.28):1
+    const count=kind==='hen'?3:1
     for(let n=0;n<count;n++){
       const u=t*d+n*1.68
       for(let j=0;j<(verge?4:1);j++){
@@ -254,7 +259,7 @@ export function createHabitat(index,small){
       const c=Math.cos(turn),goal=Math.min(4.8,Math.max(1.35,(edge-Math.sign(c)*offset)/Math.abs(c)))
       for(let s=.18;s<=goal+.17;s+=.18){
         const x=a.x+s*ux,z=a.z+s*uz
-        if(!valid(x,z,a.radius+.02)||index.level(x,z)>.18||onRoad(index,x,z,a.radius+.23))break
+        if(!valid(x,z,a.radius+.02)||index.level(x,z)>.18||onRoad(index,x,z,clearance(a.kind,a.radius)))break
         if(distance(x,z,px,pz)<Math.min(4,distance(a.x,a.z,px,pz))-.05)break
         let free=true
         for(const b of actors)if(a!==b&&b.circles.length&&distance(x,z,b.escape?.x??b.x,b.escape?.z??b.z)<(.55*(a.radius+b.radius))**2){free=false;break}
@@ -287,6 +292,11 @@ export function createHabitat(index,small){
     // South-west lip of each shrine cornice, above the recessed wall.
     add(fixed,'monkey',...pashu(64.35+.199*v-2.08,v+.4),-2,53000+fixed.length,1.76+3.16).rail=.196-Math.atan2(.6,.8)
   }
+  if(detail){
+    // Bagmati bridge, south parapet. Follow the arch between its piers.
+    const a=add(fixed,'monkey',...pashu(45.85,26.72-.046*8.85+1.93),-.6,54000,3.89)
+    a.rail=Math.atan2(.8276,.5632)
+  }
   for(const [u,v] of [[35,-36],[36,-20],[36,4],[37,15],[55,13],[56,19],[58,43],[41,68],[43,76]])
     add(fixed,'egret',...pashu(u,v),u<50?.98:-2.22,54000+fixed.length)
   for(let i=0;i<8;i++)add(fixed,'duck',585+Math.sin(i*13)*9,-168+Math.cos(i*5)*5,0,55000+i,.099-.107)
@@ -295,7 +305,7 @@ export function createHabitat(index,small){
     const a=individual('kite',0,104+j*8,0,0,63001+j)
     a.perch=a.y;return a
   })
-  function stream(x,z){
+  function stream(x,z,occupied){
     if(distance(x,z,lastX,lastZ)<36)return
     const first=distance(x,z,lastX,lastZ)>range**2
     lastX=x;lastZ=z
@@ -308,6 +318,7 @@ export function createHabitat(index,small){
       a.d2=distance(x,z,a.hx,a.hz)
       if(first)a.fade=1
       else if(!actors.includes(a))a.fade=0
+      if(a.circles.length&&(first||!a.fade)&&occupied?.(a.x,a.z,a.radius))return
       if(a.d2<range**2)candidates.push(a)
     }
     for(const a of fixed)take(a)
@@ -328,10 +339,10 @@ export function createHabitat(index,small){
     }
     edge=actors.length===max?Math.sqrt(actors[max-1].d2):range
   }
-  function update(p,camera,dt,{hour=12,rain=0,night=0,ride,speed=0,noise}={}){
+  function update(p,camera,dt,{hour=12,rain=0,night=0,ride,speed=0,noise,occupied}={}){
     const x=p[0],z=p[1],dark=night>.45||hour<6||hour>=19,fast=ride&&ride.type!=='air'&&Math.abs(speed)>5
     time+=dt;refresh-=dt
-    if(refresh<=0||distance(x,z,lastX,lastZ)>144){stream(x,z);refresh=.2}
+    if(refresh<=0||distance(x,z,lastX,lastZ)>144){stream(x,z,occupied);refresh=.2}
     flock.stream(x,z)
     flock.step(x,z,dt,time,fast,noise,events,camera?.position)
     if(distance(x,z,prevX,prevZ)>.00001)lastYaw=Math.atan2(x-prevX,z-prevZ)
@@ -353,6 +364,7 @@ export function createHabitat(index,small){
         const angle=t*(kind==='kite'?.18:.133),r=kind==='kite'?31:3
         a.x=a.hx+r*Math.sin(angle);a.z=a.hz+r*Math.cos(angle);a.yaw=angle+Math.PI/2
         a.y=a.hy+Math.sin(t*.7)*(kind==='kite'?2:.008)
+        if(kind==='duck'&&near<2500)globalThis.galliWater?.stir(a.x,a.z,{radius:.24,power:.17,vx:.4*Math.cos(angle),vz:-.4*Math.sin(angle)})
         continue
       }
       if(kind==='crow'||kind==='egret'){
@@ -390,11 +402,22 @@ export function createHabitat(index,small){
         else if(u<(dark?.94:.54)||rain>.5){sit=1;gesture=clamp(Math.sin(t*1.28)*3-1.8)}
         else lie=1
       }else if(monkey){
+        if(detail){
+          // The lookout has three rails at .52, .84 and 1.27 m. Stay
+          // against the inside face as the hands pull the body up.
+          const rail=a.rail>0&&a.perch
+          const climb=rail&&a.leap<=0?clamp((u-.26)*9)*clamp((.81-u)*8):0
+          a.climb=(a.climb||0)+(climb-(a.climb||0))*k
+          if(a.climb>.04)a.target=a.rail-Math.PI/2
+          if(near<10&&a.quiet<=0)a.snack=3.8
+          a.snack=Math.max(0,(a.snack||0)-dt)
+          a.food=clamp(a.snack*2)*clamp((3.8-a.snack)*7)
+        }
         if(near<10&&a.quiet<=0){
           a.quiet=5;a.leap=.61;a.target=Math.atan2(a.x-x,a.z-z)
           events.push(['screech',a.x,a.z])
         }
-        if(a.leap>0||u<.115)pace=a.leap>0?3.58:1.45
+        if(a.leap>0||u<.115||a.snack>2.2)pace=a.leap>0?3.58:1.45
         else gesture=clamp(Math.sin(t*.95)*2)
       }else{
         if(u<.36)pace=hen?.37:.84
@@ -416,7 +439,7 @@ export function createHabitat(index,small){
         }
         if(!a.cross&&time>a.tryAfter&&pace>0&&a.lie+a.sit<.01&&a.brake<=0){
           a.tryAfter=time+60+hash(a.id+Math.floor(time))*90
-          if(near<26**2&&gap>50**2)cross(a)
+          if(dog&&near<26**2&&gap>50**2)cross(a)
         }
         if(a.cross){
           // Once committed there is no idle, turn, chase or rest transition
@@ -469,8 +492,9 @@ export function createHabitat(index,small){
         const nx=a.x+Math.sin(direction)*step,nz=a.z+Math.cos(direction)*step
         const y=a.perch||(monkey?index.level(nx,nz):ground(index,nx,nz))
         let ok=a.perch?distance(nx,nz,a.hx,a.hz)<(a.rail>0?4:2.65):valid(nx,nz,a.radius)&&Math.abs(y-a.hy)<(monkey?.48:.18)
-        if(!monkey&&!a.cross&&onRoad(index,nx,nz,a.radius+.23))ok=false
+        if(!monkey&&!a.cross&&onRoad(index,nx,nz,clearance(kind,a.radius)))ok=false
         if(cow&&!a.quietLane&&!a.escape&&onRoad(index,nx,nz,.8,null,true))ok=false
+        if(ok&&a.circles.length&&occupied?.(nx,nz,a.radius))ok=false
         if(ok&&!route)for(const b of actors){
           if(a!==b&&Math.abs(y-b.y)<.7&&distance(nx,nz,b.x,b.z)<(.51*(a.radius+b.radius))**2){ok=false;break}
         }
@@ -488,6 +512,14 @@ export function createHabitat(index,small){
       }
       a.leap=Math.max(0,a.leap-dt)
       a.y=a.hy+Math.sin(Math.PI*a.leap/.61)*.87
+      if(a.climb){
+        const s=Math.sin(a.rail),c=Math.cos(a.rail),along=(a.x-a.hx)*s+(a.z-a.hz)*c
+        const side=.21*Math.sin(a.climb*Math.PI*.58)
+        a.y-=.75*a.climb+(a.perch<4?.0138*along*along:0)
+        a.x=a.hx+along*s+side*c
+        a.z=a.hz+along*c-side*s
+        a.gesture=Math.max(a.gesture,Math.sin(a.climb*Math.PI))
+      }
       for(let j=0;j<a.circles.length;j++){
         const c=a.circles[j],offset=cow?(j-1)*.69*a.scale:0
         c[0]=a.x+offset*Math.sin(a.yaw);c[1]=a.z+offset*Math.cos(a.yaw)
@@ -507,7 +539,7 @@ export function createHabitat(index,small){
 export function createAnimals(scene,models,lit,index,small){
   const habitat=createHabitat(index,small),draw=animalRenderer(scene,models,lit,small)
   let time=0
-  return {near:habitat.near,shoo:habitat.shoo,events:habitat.events,update(p,camera,dt,conditions){
+  return {actors:habitat.actors,near:habitat.near,shoo:habitat.shoo,events:habitat.events,update(p,camera,dt,conditions){
     habitat.update(p,camera,dt,conditions)
     time+=dt
     draw(habitat.actors,habitat.birds,time)

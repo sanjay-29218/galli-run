@@ -3,9 +3,11 @@ const paints=['80342b fff0c4 eabe69','f6f3da 005541 00834c','e9f5ef 164e78 00888
   'a92219 ffe487 f6ac27','532d20 fff0ca d39049','202850 fde7ae d6ac58','204467 fffff4 8dbabc',
   'f9eac7 7e1522 153a65','113957 effffe 2bccdb','72274c fff1d9 eaa493','17533a fff5cf f3bd31',
   '174780 fff4cc eab834','f0ddad 802826 176768','353433 f7dfa8 db913c','145669 fffbea f6ad37']
+const palette=(k,start)=>k===10?[10,13,14,10][start%4]:k||[0,13,14,15][start%4]
+// Keep the same fascia colour outside the sign worker's small active radius.
+export const signColour=({k,start})=>parseInt(paints[palette(k,start)],16)
 export function paint(c,{name,k,start}){
-  const palette=k===10?[10,13,14,10][start%4]:k||[0,13,14,15][start%4]
-  const [bg,ink,trim]=paints[palette].split(' ').map(v=>'#'+v)
+  const [bg,ink,trim]=paints[palette(k,start)].split(' ').map(v=>'#'+v)
   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
   rect(0,0,W,H,'#362e29');rect(2,2,380,92,bg)
   rect(5,5,374,2,trim);rect(5,86,374,5,trim)

@@ -16,3 +16,24 @@ Use the Janma Dyo footprint 111984917 and the approach on 1159188304. The loop f
 - 50 [Commons](https://commons.wikimedia.org/wiki/File:Seto_Machhindranath_Temple-IMG_2943.jpg)
 - 51 [Commons](https://commons.wikimedia.org/wiki/File:Seto_Machhindranath_Temple-IMG_2949.jpg)
 - 53 [Commons](https://commons.wikimedia.org/wiki/File:Seto_Machhindranath_Temple-IMG_2959.jpg)
+
+## Eye-level comparison
+
+Missing or understated in the first pass, including adjacent street activity. Study targets, not a completion checklist.
+
+1. Shadow behind wheels
+2. Gold drops
+3. Dark cornice lining
+4. Red cloth loops
+5. Strung offerings
+6. Bright gilt frame
+7. Cup racks
+8. Iron feet
+9. Oil flames
+10. Soot
+11. Vermilion paste
+12. Offerings
+13. Damp lower edges
+14. Layered steps
+15. Door highlights
+16. Fringe

@@ -1,7 +1,8 @@
 import {prepareMap} from './open-map.js'
+import {unshuffle} from './shuffle.js'
 
 self.onmessage=({data})=>{
-  const result=prepareMap(new Uint8Array(data)),buffers=[]
+  const ready=new Map(),result=prepareMap(unshuffle(new Uint8Array(data),ready),ready),buffers=[]
   function collect(value){
     if(ArrayBuffer.isView(value))buffers.push(value.buffer)
     else if(value&&typeof value==='object')for(const part of Object.values(value))collect(part)

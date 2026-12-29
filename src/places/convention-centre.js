@@ -1,3 +1,5 @@
+import {withStatues} from '../statues.js'
+import {civic,limewash,rich,visitor} from './civic.js'
 import {ShapeUtils,Vector2} from 'three'
 // OSM 15885238, locally aligned on the forecourt. The small projecting
 // entrance roof is open underneath. Keep the western courtyard hollow.
@@ -24,9 +26,17 @@ for(const side of [-1,1]){
   for(let j=0;j<5;j++)trees.push([...P(side*(29+j*10),74+j*side),'ashoka',.92+.15*Math.cos(j),.06])
 }
 for(let j=0;j<30;j++)trees.push([...P(5.8*Math.cos(j*pi/15),-7+5.8*Math.sin(j*pi/15)),'marigold',1.18,.19])
+// Clipped edges and rows of trees along the two D-shaped lawns.
+for(const side of [-1,1]){
+  for(let j=0;j<33;j++)trees.push([...P(side*13.4,26+j),'hedge',.9,.05,a+pi/2])
+  for(let j=0;j<4;j++)trees.push([...P(side*16.5,30+j*8.4),j%2?'bottlebrush':'ashoka',.9,.05],[...P(side*15,28+j*8.4),j%2?'rose':'marigold',1.4,.05])
+  for(let j=0;j<6;j++)trees.push([...P(side*(26+j*4.6),50-j*3.4),j%3?'shrub':'jacaranda',j%3?1.4:.78,.05])
+  for(let j=0;j<7;j++)trees.push([...P(side*(36+j*6),6+j*2.2),['shrub','rose','ashoka'][j%3],1,.05])
+}
 for(const z of [25,40,56])for(const x of [-2.7,2.7])trees.push([...P(x,z),'shrub',1.2,.08])
 const stone=0xf1ead8,trim=0xe4cdb0,copper=0x90583e,slate=0x6b6360,glass=0x728998
-function draw(b,detail){
+function* draw(b,detail){
+  limewash(b,stone)
   function box(x,z,w,d,y,h,col=stone,id=50,top=id){
     const q=rect(x,z,w,d)
     for(let i=0;i<4;i++)b.wall(q[i],q[(i+1)%4],y,y+h,col,id,(i%2?d:w)/3,h/3)
@@ -75,8 +85,10 @@ function draw(b,detail){
     box(side*61.8,-65.2,9.9,10,10,1.5)
     box(side*3.6,-39.5,.54,.54,0,5.1,copper,53)
   }
+  yield
   box(0,-48.2,30,6.2,9.7,.9,copper,58)
   if(!detail)return
+  yield
   const pane=(x,z,w,y,h,n)=>b.wall(P(x-w/2,z),P(x+w/2,z),y,y+h,glass,64,n,2)
   function arch(x,z,w,y,h){
     pane(x,z,w,y,h,Math.round(w/1.25))
@@ -93,22 +105,47 @@ function draw(b,detail){
   pane(0,-47.39,27,.22,4.3,22)
   for(let i=-10;i<=10;i++)b.beam(P(i*1.36,-47.5),P(i*1.36,-45.1),8.5,9.88,.16,trim,51)
   for(const side of [-1,1]){
+    yield
     for(let i=0;i<6;i++){
       const x=side*(27.62+6.56*i)
+      if(i%2)yield
       arch(x,-51.62,5.75,.59,3.03)
       box(x+side*3.22,-51.64,.62,.7,.05,9.87)
       for(let k=-1;k<=1;k++)pane(x+.82*k,-51.68,.44,6.45,1.32,1)
       box(x,-51.52,2.8,.37,6.28,.15,trim,54)
     }
+    yield
     for(let j=-1;j<=1;j++)pane(side*19.2+j*1.18,-42.31,.86,6.25,1.34,1)
     for(const k of [-1,1])box(side*19.2+k*4.52,-42.26,.48,.36,.3,9.96,trim,51)
     box(side*19.2,-42.18,4.4,.47,7.63,.24,trim)
     box(side*3.58,-45.7,.48,.48,.18,4.82,copper,53)
     // The mapped 8 m gate piers flank the service drive.
+    yield
     const gate=.35+side*4.65,lodge=.35+side*15
     box(gate,87.9,1.85,2.12,0,7.95,stone,53)
     for(const y of [.4,5.7,7.7])box(gate,87.9,2.2,2.4,y,.26,copper,54)
     box(gate,89.04,.61,.22,3.62,.91,0xf2daaf,89)
+    if(rich){
+      for(let i=0;i<22;i++){
+        const z=88.5-i*.21
+        box(gate-side*.93,z,.088,.073,.05,3.46,0x333c42,56)
+        b.drum(...P(gate-side*.93,z),3.51,.097,.31,0xb59762,56,0,6)
+      }
+      for(const y of [.38,1.61,3.29])box(gate-side*.93,86.3,.14,4.67,y,.12,slate,56)
+      for(const k of [-1,1]){
+        const x=lodge+k*4.2
+        box(x,90.86,.56,.47,0,3.41,trim,53)
+        box(x,91.14,.4,.28,2.14,.66,0xffe3ba,89)
+        for(const y of [2.08,2.79,3.34])box(x,91.09,.58,.41,y,.09,slate,56)
+      }
+      box(lodge,87.9,12.34,5.89,3,.38,trim,53)
+      for(let i=0;i<25;i++)box(lodge-5.85+.49*i,90.88,.18,.28,3.11,.26,stone,52)
+      for(let i=0;i<14;i++){
+        const t=i/14,u=(i+1)/14,edge=t=>P(.35+side*t*5.27,87.81),y=t=>8.37-t*t*.69
+        b.quad([[edge(t),y(t)],[edge(u),y(u)],[edge(u),y(u)+.62],[edge(t),y(t)+.62]],stone,51)
+        for(const h of [0,.59])b.beam(edge(t),edge(u),y(t)+h,y(u)+h,.143,copper,56)
+      }
+    }
     box(lodge,87.9,12,5.6,0,3,stone,51)
     for(const v of [85.02,90.78])pane(lodge,v,10.6,.82,1.81,9)
     roof(lodge,87.9,13,6.6,3.38,1.45)
@@ -130,11 +167,33 @@ function draw(b,detail){
       }
     }
   }
+  yield
+  if(rich)for(let j=0;j<16;j++){
+    const t=j*pi/8,edge=u=>P(u*Math.cos(t),-7+u*Math.sin(t)),y=u=>.32+u*1.72+2.3*u*(1-u)
+    for(let k=0;k<6;k++)b.beam(edge(4-k*.5),edge(3.5-k*.5),y(k/6),y((k+1)/6),.036,0xb9e1ea,52)
+    b.drum(...edge(4),.33,.118,.11,0xf9ebbb,89,.116,7)
+  }
   for(const side of [-1,1])for(const x of [7,22,40,58]){
     box(side*x,-41.8,.28,.35,.12,1.43,slate,56)
     box(side*x,-41.8,.32,.38,1.55,.26,0xf2d998,89)
   }
+  // Paved drives over the mapped garden lanes.
+  for(const path of [[[-7,18],[-7,68]],[[8,18],[7,68]],
+      [[30,-2],[28,3],[25,7],[21,11],[16,14],[8,18],[-7,18],[-14,15],[-19,12],[-23,8],[-26,4],[-28,-1]],
+      [[79,3],[75,21],[64,39],[50,51],[35,60],[22,66],[12,68],[-12,68],[-22,65],[-36,60],[-50,50],[-64,37],[-75,20],[-79,1]],[[1,68],[-1,91]]])
+    for(let i=1;i<path.length;i++){
+      const [x,z]=path[i-1],[u,v]=path[i],l=Math.hypot(u-x,v-z),dx=(v-z)/l,dz=(x-u)/l,e=.6/l
+      const p=[x-(u-x)*e,z-(v-z)*e],q=[u+(u-x)*e,v+(v-z)*e]
+      b.flat([P(p[0]+dx*2,p[1]+dz*2),P(p[0]-dx*2,p[1]-dz*2),P(q[0]-dx*2,q[1]-dz*2),P(q[0]+dx*2,q[1]+dz*2)],.092+.002*(i%2),0xd8d2c6,60,undefined,2)
+    }
   b.flat(rect(0,-13.8,144,26),.098,0xe0dbd2,60,undefined,2)
+  if(rich)yield* civic.forecourt(b,P,detail)
+  b.flat([[-10.4,20.5],[10.4,20.5],[10.4,84],[-10.4,84]].map(([x,z])=>P(x,z)),.03,0x9fdc8c,45,undefined,2.5)
+  // The two D-shaped lawns inside the ring drive.
+  for(const side of [-1,1]){
+    const lawn=[[10.4,20.5],[17,17],[23.5,12],[28.5,6.5],[32.5,1.5],[74,1.5],[70.5,20],[61,36],[47.5,48],[33.5,57],[21,63],[10.4,65.4]].map(([x,z])=>P(side*x,z))
+    b.flat(lawn,.07,0x9fdc8c,45,ShapeUtils.triangulateShape(vec(lawn),[]).flat(),2.5)
+  }
   b.flat(rect(0,-34,145,14),.09,0xdad9d4,47,undefined,3)
   b.flat(rect(0,-44.5,145,7),.103,0xe7dfd2,54,undefined,2)
   for(let i=0;i<5;i++)box(0,-41.1-i*.43,9.4-i*.3,6.4-i*.86,.07+.17*i,.17,trim,54)
@@ -149,7 +208,8 @@ function draw(b,detail){
   b.lathe(...P(0,-7),[[.8,.32],[.48,.52],[.28,1.46],[1.6,1.78],[1.6,1.98],[.23,1.94],[.23,2.4],[0,2.61]],trim,52,28)
 }
 export const conventionCentre={name:'International Convention Centre',ne:'अन्तर्राष्ट्रिय सम्मेलन केन्द्र',at:P(0,-54),radius:176,far:640,
-  ids:[15885238,1174359050,1174359043,1174359044,1175285784,1174946551,1174946552,1174359031,1174359036,1412971844],solids,trees,draw,
+  ids:[15885238,1174359050,1174359043,1174359044,1175285784,1174946551,1174946552,1174359031,1174359036,1412971844],solids,trees,draw:withStatues(draw,30000),
+  visitors:[visitor(P(3.26,89.6),0,'listen','M07'),visitor(P(-4,-38),3.1,'phone')],
   floor(x,z){
     const u=c*(x-2790)+s*(z-1884),v=c*(z-1884)-s*(x-2790)
     if(Math.abs(u)<4.7&&v<=-37.9&&v>=-47.5)return .07+.17*Math.min(5,1+Math.floor((-37.9-v)/.86))

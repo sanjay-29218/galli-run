@@ -73,3 +73,10 @@ export function crossesSight(index,ctx,p,q){
   }
   return false
 }
+
+// The airport's streaming radius also covers Koteshwor and Chabahil.
+// The airfield boundary and entrance reserve give its actual footprint.
+export function protectedFront(index,x,z,pad=0){
+  return index.places.some(o=>o.radius>2000&&o.bare&&o.noStreetProps?o.bare(x,z)||o.noStreetProps(x,z,pad+8):
+    (o.at[0]-x)**2+(o.at[1]-z)**2<(o.radius+8+pad)**2)
+}

@@ -3,6 +3,8 @@
 // the science campus, not on the street.
 import {court,signs} from './bhaktapur-craft.js'
 import {withStatues} from '../statues.js'
+import {lean} from './lean.js'
+import {life,layers,someone} from './bhaktapur-life.js'
 const site=court(1207.2,3091.5,-.34),{p,block,frame,floor,steps,solids}=site
 const lime=0xf4eeda,grey=0xb2aba1,red=0xb52c21,blue=0x317995,black=0x372d32,ochre=0xe1aa44,green=0x42715c
 for(const s of signs){
@@ -147,6 +149,24 @@ function* draw(b,near){
   }
 }
 export const patanDhoka={name:'Patan Dhoka',ne:'पाटन ढोका',at:p(0,0),radius:18,ids:[],noStreetProps:(x,z)=>Math.hypot(x-1207.2,z-3091.5)<10,
-  stops:[[...p(6.36,-7.3),'Madan Marga'],[...p(-5.56,9.3),'Old town']],floor,solids,draw:withStatues(draw,26000),
+  stops:[[...p(6.36,-7.3),'Madan Marga'],[...p(-5.56,9.3),'Old town']],floor,solids,draw:withStatues(lean(draw),26000),
   trees:[[...p(10.26,-6.3),'pipal',.88,.087],[...p(10.9,4.2),'bottlebrush',.91,.088],
     ...signs.map(s=>[...p(s*8.39,-1.59),'shrub',.9,.104])]}
+
+// ---- Around the gate: mould on the lime wash, weeds and pigeons on the
+// parapet, wires, parked bikes, fruit baskets and a tea table.
+function* gateSkin(b){
+  for(const a of [0,Math.PI]){
+    const l=life(b,frame(0,0,a));for(const s of signs){l.streaks(s*4.26,1.09,3.02,1.9,.5,7,0xb3a894,s+2);l.streaks(s*3,1.26,8.3,5,.9,16,0xaea38f,s+5);l.streaks(s*6.9,.92,5.86,3.6,.9,12,0xaea38f,s+8);l.wear(s*4.26,1.02,1.9,.1,.5,6)}
+    for(let i=0;i<8;i++)l.tuft(-5+i*1.42,1.1,8.79,1.2,i);for(let i=0;i<4;i++){l.tuft(-8+i*.8,.7,6.06,1.1,i);l.tuft(5.6+i*.8,.7,6.06,1.1,i+3)}yield
+  }
+  const l=life(b,frame(0,0));for(let i=0;i<11;i++)l.perch(-4+i*.77+.2*Math.sin(i*4),.5,9.91,i);l.garland(0,1.2,7.1,1.6);l.cable(-9,1.4,6.6,12,1.4,7.2,.9,16);l.cable(-9,1.5,6.9,12,1.6,7.5,1.1,16);l.cable(-3.2,1,7.6,3.2,1,7.6,.5,14,1)
+}
+function* streetLife(b){
+  const l=life(b,frame(0,0))
+  for(let i=0;i<4;i++)l.motorbike(10.3,1.4+i*.95,.09,i);yield
+  l.kharpan(9.2,-5.4,.09,0xe8912c);l.kharpan(11,-5.2,.09,0x7a9a3b);l.doko(12.3,-5.6,.09,1,0xb84a2a);l.box(7,-8.6,1.8,.7,.09,.76,0x3f6b7a,30);for(let i=0;i<5;i++)l.pot(6.4+i*.28,-8.5,.86,.04,.09,0xe8e4da,50,6);l.gagri(7.7,-8.6,.86,.9,0xb9bcbf);yield
+  l.sign(9.4,-2.9,1.25,'WELCOME TO PATAN',{k:.04,back:0x7a2a24,legs:1.15});l.bicycle(-9.6,3.2,.02,1,3);l.planter(-7.6,1.4,.11,1.2,1);l.planter(7.6,1.4,.11,1.2,2);l.tuft(7.6,1.4,.58,2,2);l.birds(9.6,-8.2,.09,7,1.4,3);l.sack(12.9,-6.6,.09);l.sack(12.5,-6.9,.09,.9,1)
+}
+layers(patanDhoka,[[p(0,0),9,26,gateSkin],[p(6,-2),10,22,streetLife]])
+patanDhoka.visitors=[...signs.flatMap(s=>[someone(frame(s*7.88,-3.34),0,s*.5,s>0?'read':'talk',{seat:.47,level:.104,turn:s>0?Math.PI/2:-Math.PI/2,kind:s>0?'M02':undefined})]),someone(p,9.2,-6.3,'call',{turn:Math.PI}),someone(p,11,-6.1,'sort',{turn:Math.PI}),someone(p,7,-9.4,'tea'),someone(p,8.3,-9.2,'talk',{turn:1})]

@@ -1,9 +1,15 @@
+import {courtLife} from './court-life.js'
 import {statue as carve,withStatues} from '../statues.js'
 import {precinct} from './golden-temple.js'
 const wood=0xb68d76,stone=0xc5bdb1,brass=0xe6b156,red=0xb64536
 // A recessed sanctum, with a free-standing colonnade under the first eave.
 // Each tier specifies the wall, eave span, lip height, rise, neck and finish.
-export function pagoda(site,b,detail,base,tiers,stretch=0){
+// `pagodaSteps` pauses after each side of a tier; `pagoda` builds it in one go.
+export function pagoda(...a){
+  const work=pagodaSteps(...a)
+  for(;;){const {done,value}=work.next();if(done)return value}
+}
+export function* pagodaSteps(site,b,detail,base,tiers,stretch=0){
   const {frame}=site,{box,masonry,roof,crown}=site.tools(b,detail)
   for(const [i,[w,W,y,rise,neck,id,color]] of tiers.entries()){
     masonry(0,0,w+stretch,w,base,y+.19-base,i?0xe2bba1:0xf3dbbd,i===2?29:59)
@@ -46,6 +52,7 @@ export function pagoda(site,b,detail,base,tiers,stretch=0){
         b.beam(f(t*L/2,D),f(t*A,E),y-.23,h-.16,.09,wood,30)
         if(!i)box(f,(t+1/count)*A,E-.06,A*2/count,.065,h-.39,.24,red,50)
       }
+      yield
     }
     base=y+rise-.05
   }
@@ -62,8 +69,8 @@ for(let i=0;i<15;i++)steps.push([0,9.4-i*.32,2.55,.33,.09+(i+1)*.186,stone,54])
 block(0,0,4.6,4.6)
 for(const s of [-1,1])block(s*2.04,7.57,1.36,2.18)
 const tiers=[[4.6,11.6,7.42,1.87,1.86,58,0xd7b29a],[3.83,8,11.47,1.69,1.23,58,0xcfa990],[2.55,5.18,14.88,1.68,.16,58,0xe1b08b]]
-function draw(b,detail){
-  const {box,masonry}=pagoda(site,b,detail,2.88,tiers)
+function* draw(b,detail){
+  const {box,masonry}=yield* pagodaSteps(site,b,detail,2.88,tiers)
   if(!detail)return
   for(const s of [-1,1]){
     for(const t of [-1,1]){
@@ -82,3 +89,9 @@ function draw(b,detail){
   }
 }
 export const umaMaheshwor={name:'Uma Maheshwor',ne:'उमा महेश्वर',at:p(0,0),radius:19,far:515,ids:[323644534],solids,floor,draw:withStatues(draw,21000),stops:[[...p(-3,16),'Elephant stair']]}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(umaMaheshwor,[-3382.42,2887.53,2.079],[
+  ['grain',-7,11.6,0,2],['shoes',4.6,9.2,0],['litter',0,10.6,0,4,2,24],['plant',4.4,11.6,0,3,1.1],['stall',8.6,12.2,3.142,'tea',2,'umbrella'],['line',9.4,2,1.571,5],['pots',-9.4,4.4,1.571],['bench',-9.6,-3,-1.571],['wood',-9.2,8.6,1.571]
+],[
+  [8.4,10.8,0,'tea'],[-5.4,10.5,0,'sort'],[2.2,12.4,3.142,'photo']
+])

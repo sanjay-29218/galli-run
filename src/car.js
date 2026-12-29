@@ -1,3 +1,4 @@
+import {handling} from './handling.js'
 import {collision,spring} from './crash.js'
 // x east, z south. Speeds in m/s, dimensions in metres, mass in kg.
 const spec=(label,top,boost,accel,brake,wheelbase,width,length,mass,wheel,height)=>({
@@ -6,6 +7,9 @@ const spec=(label,top,boost,accel,brake,wheelbase,width,length,mass,wheel,height
 export const CARS={
   taxi:spec('taxi',21,27,5.4,10,2.32,1.51,3.53,780,.273,1.48),
   hatch:spec('hatchback',23,30,6,11,2.48,1.68,3.86,1030,.305,1.53),
+  // `twin` is the older body that stands in where the close-up pack is absent.
+  sedan:{...spec('sedan',23,30,6,11,2.45,1.735,3.995,1010,.302,1.505),twin:'hatch'},
+  suv:{...spec('compact SUV',23,30,5.6,11,2.61,1.79,4.25,1350,.338,1.64),twin:'hatch'},
   jeep:spec('jeep',22,28,5,10,2.73,1.87,4.49,1850,.378,1.84),
   micro:spec('microbus',19,23,4,9,3.12,1.87,5.27,2420,.347,2.27),
   bus:spec('city bus',16,20,3,8,5.65,2.43,10.3,8600,.493,3.21),
@@ -48,6 +52,17 @@ function constrain(k,solve,x,z,h,travel){
   }
   return null
 }
+// How far the body stands inside walls. A corner can slip into one on a lane that brushes
+// a house; whatever brings it out again is allowed.
+function wedged(k,solve,x,z,h){
+  const fx=Math.sin(h),fz=-Math.cos(h)
+  let deep=0
+  for(const [u,v,r] of probes.get(k)){
+    const a=x+fx*v-fz*u,b=z+fz*v+fx*u,q=solve(a,b,r)
+    deep=Math.max(deep,q?Math.hypot(q[0]-a,q[1]-b):1)
+  }
+  return deep
+}
 // Pressed against a wall or a corner, the car swings its nose along it rather than
 // sticking there: the way one steers, or else the way that opens up.
 function scrape(k,s,solve,t,throttle,steer){
@@ -64,26 +79,33 @@ function scrape(k,s,solve,t,throttle,steer){
   }
   if(best){s.pos=best[0];s.heading=s.course=best[1]}
 }
-export function driveStep(s,dt,{throttle=0,steer=0,drift=false,handbrake=drift,boost=false},solve){
+// Keep Auto and the opening seconds independent of the cabin download.
+function plain(s,k,t,throttle,steer,handbrake,boost){
+  s.wheelSteer=null;s.turn=0
+  const prev=s.v,speed=Math.abs(prev),top=boost?k.boost:k.top
+  const ease=steer*s.steer>0&&Math.abs(steer)>Math.abs(s.steer)||steer&&!s.steer?6/(1+speed*.038):13
+  s.steer+=(clip(steer,-1,1)-s.steer)*(1-Math.exp(-t*ease))
+  s.braking=handbrake||throttle*prev<0
+  const force=s.braking&&throttle*prev<0?throttle*k.brake:throttle<0?throttle*3.5:
+    throttle*k.accel*(boost?1.28:1)*clip(2.5*(1-prev/top)+.42,0,1)
+  s.v=clip(prev+t*force,-5,Math.max(top,prev))
+  const drag=(handbrake?5.7:throttle?.14:1.25)+.0016*prev*prev+(prev>top?2:0)
+  s.v-=Math.sign(s.v)*Math.min(Math.abs(s.v),t*drag)
+  const turn=spring(s,t)+s.steer*Math.sign(s.v)*Math.min(speed*.67/k.wheelbase,1.42,12/(speed||1))*(handbrake?1.48:1)
+  const h=wrap(s.heading+t*turn)
+  s.course=speed<1?h:wrap(h-clip(wrap(h-s.course)*Math.exp(-t*(handbrake?2.45:15)),-.54,.54))
+  s.skid=speed<4?0:clip((Math.abs(wrap(h-s.course))-.08)*2.5+(handbrake?.4:0),0,1)
+  s.roll+=(-turn*s.v*.006-s.roll)*(1-Math.exp(-t*7))
+  s.pitch+=(clip((prev-s.v)/t,-12,12)*.004-s.pitch)*(1-Math.exp(-t*8))
+  return turn
+}
+export function driveStep(s,dt,input,solve){
+  const {throttle=0,steer=0,drift=false,handbrake=drift,boost=false}=input
   const k=CARS[s.kind],start=s.pos,steps=Math.max(1,Math.ceil(dt*60)),t=dt/steps
   let crash=0
-  s.throttle=Math.max(0,throttle)
+  if(input.auto||!handling.car)s.throttle=Math.max(0,throttle)
   for(let i=0;i<steps;i++){
-    const prev=s.v,speed=Math.abs(prev),top=boost?k.boost:k.top
-    const ease=steer*s.steer>0&&Math.abs(steer)>Math.abs(s.steer)||steer&&!s.steer?6/(1+speed*.038):13
-    s.steer+=(clip(steer,-1,1)-s.steer)*(1-Math.exp(-t*ease))
-    s.braking=handbrake||throttle*prev<0
-    const force=s.braking&&throttle*prev<0?throttle*k.brake:throttle<0?throttle*3.5:
-      throttle*k.accel*(boost?1.28:1)*clip(2.5*(1-prev/top)+.42,0,1)
-    s.v=clip(prev+t*force,-5,Math.max(top,prev))
-    const drag=(handbrake?5.7:throttle?.14:1.25)+.0016*prev*prev+(prev>top?2:0)
-    s.v-=Math.sign(s.v)*Math.min(Math.abs(s.v),t*drag)
-    const turn=spring(s,t)+s.steer*Math.sign(s.v)*Math.min(speed*.67/k.wheelbase,1.42,12/(speed||1))*(handbrake?1.48:1)
-    const h=wrap(s.heading+t*turn)
-    s.course=speed<1?h:wrap(h-clip(wrap(h-s.course)*Math.exp(-t*(handbrake?2.45:15)),-.54,.54))
-    s.skid=speed<4?0:clip((Math.abs(wrap(h-s.course))-.08)*2.5+(handbrake?.4:0),0,1)
-    s.roll+=(-turn*s.v*.006-s.roll)*(1-Math.exp(-t*7))
-    s.pitch+=(clip((prev-s.v)/t,-12,12)*.004-s.pitch)*(1-Math.exp(-t*8))
+    const turn=handling.car&&!input.auto?handling.car(s,k,t,input,spring(s,t)):plain(s,k,t,throttle,steer,handbrake,boost)
     // Bound both translation and rotation of the outermost corner.
     const count=Math.max(1,Math.ceil(t*(Math.abs(s.v)+Math.abs(turn)*k.length*.6)/.18))
     if(!s.v)continue
@@ -97,9 +119,14 @@ export function driveStep(s,dt,{throttle=0,steer=0,drift=false,handbrake=drift,b
         if(straight){q=straight;s.course=s.heading}
         else if(q)s.heading=heading
       }else if(q)s.heading=heading
-      const got=q?clip(((q[0]-a)*u+(q[1]-b)*v)/ds,0,1):0
+      let got=q?clip(((q[0]-a)*u+(q[1]-b)*v)/ds,0,1):0
+      if(got<.98&&Math.abs(s.v)<4){
+        const deep=wedged(k,solve,a,b,s.heading)
+        if(deep>.02&&wedged(k,solve,x,z,heading)<deep-1e-4){q=[x,z];s.heading=heading;got=1}
+      }
       if(q)s.pos=q
       if(got<.98){
+        if(q&&!input.auto&&handling.graze?.(s,q[0]-x,q[1]-z,got)){s.spin+=ds*got/k.wheel;continue}
         const loss=Math.abs(s.v)*(1-got)
         const hit=collision(s,q?q[0]-x:0,q?q[1]-z:0,loss)
         crash=Math.max(crash,hit)

@@ -1,4 +1,5 @@
 import {Group,Vector3,MathUtils} from 'three'
+import {local,sample,fade} from '../emotes.js'
 import {hero,heroes} from '../people.js'
 import {limbs} from '../life-pose.js'
 import {fighter,strikes} from '../fight.js'
@@ -10,7 +11,7 @@ const smooth=MathUtils.smoothstep
 export function movement(s,fight,waving){
   const r=sprung(s.ride),bike=r?.type==='bike',a=fight?.action
   const action=r?'idle':a==='left'?'punch':a&&ACTIONS.includes(a)?a:
-    fight?.guard?'block':s.airborne?'jump':waving?'wave':s.speed>2?'run':s.speed>.1?'walk':'idle'
+    fight?.guard?'block':s.airborne?'jump':waving?'wave':local&&!local.fade?local.name:s.speed>2?'run':s.speed>.1?'walk':'idle'
   return {x:s.pos[0],z:s.pos[1],y:s.y,heading:s.heading,speed:r?.v??s.speed,action,ride:r?.kind??null,
     pitch:bike?r.lift+r.slope:r?.pitch??0,roll:bike?r.lean:r?.roll??0}
 }
@@ -179,7 +180,8 @@ export function players(net,world,map){
       const s=f.state
       if(f.shown)f.shown.visible=false
       if(!s){f.tag.hidden=f.bubble.hidden=true;continue}
-      const {x,z,y,heading,ride:kind,action,pitch,roll}=s,type=typeOf(kind)
+      const {x,z,y,heading,ride:sent,action,pitch,roll}=s,type=typeOf(sent)
+      const kind=type==='bike'&&!env.models[sent]?(spec(sent).family??(sent==='rickshaw'?'cycle':sent)):sent
       const d=Math.hypot(x-eye.x,z-eye.z),speed=s.stale?0:s.speed
       if(d>(type==='air'?640:type==='car'?216:105)){
         f.tag.hidden=f.bubble.hidden=true;continue
@@ -207,13 +209,16 @@ export function players(net,world,map){
       }else{
         if(kind&&!env.models[kind]){root.visible=false;continue}
         // Idle breathing can run at half rate. Keep every moving frame.
-        if(action==='idle'&&!kind&&speed===0&&now-f.poseTime<29&&f.poseX===x&&f.poseZ===z&&f.yaw===heading&&t>.3)continue
+        if(action==='idle'&&!f.gesture&&!kind&&speed===0&&now-f.poseTime<29&&f.poseX===x&&f.poseZ===z&&f.yaw===heading&&t>.3)continue
         const elapsed=Math.min(.15,(now-f.poseTime)/1000)||dt
         f.poseTime=now;f.poseX=x;f.poseZ=z;f.yaw=heading
-        const ride=kind?{kind,heading,v:speed,steer,lift:pitch,lean:roll,roll:f.spin,throttle:speed>.2?1:0}:null
+        const ride=kind?{kind,family:k.family,wheel:k.wheel,heading,v:speed,steer,lift:pitch,lean:roll,roll:f.spin,throttle:speed>.2?1:0}:null
         const level=Math.max(y,env.level(x,z))
-        actor.pose(f.at,level,heading,Math.abs(speed),elapsed,ride,heading,env.level,action==='jump',ride?null:poseFight(f.fight,action,t,speed))
-        if(action==='wave'&&!ride)wave(root.children[0],t)
+        const gesture=sample(action,t)
+        if(!gesture){if(f.gesture&&(ride||!fade(f.gesture,elapsed)))f.gesture=null}
+        else if(f.gesture?.name===action&&!f.gesture.fade)Object.assign(f.gesture,gesture)
+        else f.gesture=gesture
+        actor.pose(f.at,level,heading,Math.abs(speed),elapsed,ride,heading,env.level,action==='jump',ride?null:poseFight(f.fight,action,t,speed),null,f.gesture)
       }
       root.updateMatrixWorld()
     }
@@ -232,7 +237,9 @@ export function players(net,world,map){
   }
   const view={cars,lights,draw,list,say,attach(e){env=e},has:f=>list.get(f.id)===f,
     markers:(...args)=>pins(list,...args),
-    gesture(root){if(localAction?.action==='wave')wave(root.children[0],(performance.now()-localWave)/1000)},
+    // For the small map: where everybody is.
+    each(fn){for(const f of list.values())if(f.state)fn(f.at)},
+    gesture(root){if(localAction?.action==='wave'&&performance.now()-localWave<1600)wave(root.children[0],(performance.now()-localWave)/1000)},
     wave(){localWave=performance.now()},
     tick(s,paused){
       const now=performance.now()

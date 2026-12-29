@@ -1,3 +1,4 @@
+import {civic,limewash,rich,visitor} from './civic.js'
 // Jang Hiranya Hem Narayan, the white temple in the Kal Mochan ghat court.
 // The actual worship area is 179199446. House 300635905 is the mandir.
 // The four sattal outlines enclose it. +z in this frame looks west, towards the Garuda.
@@ -11,8 +12,10 @@ terraces(site,19.92,19.4,3,0,53,stone)
 block(0,0,13.72,13.1)
 block(-4.05,8.02,2.48,.5)
 block(0,14.3,1.72,1.72)
-const shrines=[[-13,-13],[-13,13],[13,12],[13,-11],[-18,-3]]
-for(const q of shrines)block(...q,3.38,3.38)
+// Two larger shrines stand on the west side of the court, as in the photographs.
+const shrines=[[-13,-13,1],[-13,13,1.22],[13,12,1.22],[13,-11,1],[-18,-3,.86]],pillar=[-6.6,18.6]
+for(const [u,v,k] of shrines)block(u,v,3.38*k,3.38*k)
+block(...pillar,1.1,1.1)
 
 // Inner eaves of the five ranges, clockwise from the north. The two west
 // runs share a bent footprint. Keep the road-facing opening unbuilt.
@@ -24,37 +27,6 @@ const wings=[
   [[657.43,1642.76],[657.72,1608.26],[655.39,1604.26],[650.01,1606.91],[649.76,1644.76]]
 ]
 solids.push(...wings,[[673.73,1647.26],[683.64,1647.83],[683.33,1653.19],[673.42,1652.62]])
-function gallery(b,ring,d,floors){
-  const [a,q]=ring,dx=q[0]-a[0],dz=q[1]-a[1],len=Math.hypot(dx,dz),angle=Math.atan2(dz,dx)
-  const f=(t,v)=>[a[0]+t*dx-v*dz/len,a[1]+t*dz+v*dx/len]
-  const h=3.07*floors,r=h+1.49,n=Math.round(len/2.47)
-  for(let i=0;i<ring.length;i++){
-    const l=ring[i],m=ring[(i+1)%ring.length],w=Math.hypot(m[0]-l[0],m[1]-l[1])
-    b.wall(l,m,.01,h,0xdba788,59,w/1.6,h/1.6)
-    if(d&&i&&w>7)b.wall([l[0]+(m[1]-l[1])*.04/w,l[1]-(m[0]-l[0])*.04/w],[m[0]+(m[1]-l[1])*.04/w,m[1]-(m[0]-l[0])*.04/w],.55,h-.46,0xdcb296,0,Math.round(w/3),floors)
-  }
-  const back=ring.at(-1),end=ring[2]
-  const ridge=(x,y)=>[(x[0]+y[0])/2,(x[1]+y[1])/2]
-  const A=ridge(a,back),B=ridge(q,end)
-  b.wall(f(0,1.22),f(1,1.22),h-.3,r,0xca8862,57,len/2,2.5,A,B)
-  b.wall(back,end,h,r,0xae7254,57,len/2,2,A,B)
-  for(const [l,m,t] of [[a,back,A],[q,end,B]])b.wall(l,m,h,r,0xb88d71,37,3,1,t,t)
-  if(ring.length===5)b.flat(ring,h,0xbd8f78,57,[1,2,3,1,3,4,1,4,0],2)
-  b.wall(f(0,.06),f(1,.06),.42,2.89,0x9a7360,31,n,1)
-  b.beam(f(0,1.22),f(1,1.22),h-.26,h-.26,.2,0xddae89,30)
-  if(!d)return
-  for(let i=0;i<=n;i++){
-    b.box(...f(i/n,.38),.22,.24,.12,2.92,0xb18b70,angle,27,30)
-    b.beam(f(i/n,.07),f(i/n,1.17),h-1.41,h-.32,.132,0xa27b63,27)
-    if(i===n)continue
-    for(let j=1;j<floors;j++){
-      b.box(...f((i+.5)/n,.06),1.31,.18,j*3.07+.57,1.55,0xbd906e,angle,29,30)
-      b.box(...f((i+.5)/n,.17),1.69,.39,j*3.07+2.08,.14,0xad8969,angle,27,30)
-    }
-  }
-  for(const y of [.44,3.16])b.beam(f(0,.21),f(1,.21),y,y,.46,y<1?stone:0xcba184,y<1?53:30)
-}
-
 // Pointed cusps stand proud of the limewash. The top two dressings of each
 // bay turn through shallow scallops rather than forming a semicircular arch.
 function cusp(b,f,u,z,y,w,h,t,col){
@@ -68,6 +40,7 @@ function cusp(b,f,u,z,y,w,h,t,col){
   }
 }
 function* draw(b,d){
+  limewash(b,ivory,lime,shadow)
   const {masonry,box}=site.tools(b,d)
   const court=[[657.72,1608.26],[693.01,1587.85],[717.7,1617.99],[694.3,1656.88],[668.4,1654.77],[657.43,1642.76]]
   for(let i=0;i<court.length;i++)b.flat([p(0,0),court[i],court[(i+1)%court.length]],.072,i%2?0xe2d7c2:0xded4bf,54,[0,1,2],2)
@@ -83,7 +56,7 @@ function* draw(b,d){
   for(const [w,y,h,col,id] of [[14.34,2,.23,shadow,53],[14.14,2.23,.16,ivory,51],[13.96,2.4,.13,shadow,51],[13.91,4.85,.13,ivory,51],[14.03,8.62,.12,ivory,51],[14.32,8.77,.25,0xb87860,28],[14.64,9.03,.26,lime,51],[15.11,9.31,.17,ivory,51],[15.51,9.5,.24,0xe7e1d6,51],[9.12,13.18,.21,shadow,51],[9.54,13.4,.19,lime,51],[9.94,13.6,.23,ivory,51],[10.26,13.84,.24,0xd9d2c4,51]]){
     masonry(0,0,w,w-(y<10?.62:0),y,h,col,id)
   }
-  if(d)yield
+  yield
   for(let j=0;j<4;j++){
     const f=frame(0,0,pi*j/2),z=j%2?6.86:6.55
     box(f,0,z+.03,2.3,.21,2.04,3.69,0x674935,31)
@@ -132,11 +105,13 @@ function* draw(b,d){
       for(let i=-2;i<=2;i++)box(f,.3*i,5.51,.29,.18,10.17,.6,ivory,51,51,.06)
     }
     b.lathe(...f(0,5.02),[[.63,12.09],[.73,12.26],[.7,12.49],[.46,12.78],[.11,12.99],[0,13.51]],lime,51,d?24:8)
-    if(d)yield
+    yield
   }
   b.drum(...p(0,0),14.04,3.56,.46,0x9d4939,28,3.7,d?48:16)
-  const dome=[[3.62,14.5],[3.79,15.11],[3.88,16.03],[3.76,16.96],[3.39,17.84],[2.73,18.62],[1.94,19.22],[1.16,19.57],[.56,19.7],[0,19.77]]
-  b.lathe(...p(0,0),dome,d?0xece9dd:ivory,51,d?56:18,3)
+  const dome=[[3.42,14.9],[3.8,15.5],[4.02,16.35],[4.02,17.2],[3.8,18.05],[3.3,18.95],[2.55,19.7],[1.75,20.2],[1,20.5],[0,20.62]]
+  b.drum(...p(0,0),14.48,3.62,.44,0xb03a30,42,3.5,d?48:16)
+  b.lathe(...p(0,0),dome,0xc9ccbc,51,d?56:18,3)
+  civic.dome(b,p,d)
   if(d){
     for(let j=0;j<48;j++){
       const a=j*pi/24,P=r=>p(r*Math.cos(a),r*Math.sin(a))
@@ -144,22 +119,13 @@ function* draw(b,d){
       if(j%4)continue
       for(let i=1;i<dome.length;i++){
         const [r,y]=dome[i-1],[R,Y]=dome[i]
-        b.beam(P(r+.025),P(R+.025),y+.052,Y+.052,.045,0xc9c5b8,51)
+        b.beam(P(r+.025),P(R+.025),y+.052,Y+.052,.045,0xaeb0a2,51)
       }
     }
     yield
   }
-  b.lathe(...p(0,0),[[.89,19.62],[.72,19.89],[.41,20.53],[.22,20.75],[.36,20.96],[.32,21.14],[.12,21.35],[0,22.36]],gold,56,d?32:10,1)
-  if(d)for(let j=0;j<4;j++){
-    const f=frame(0,0,pi*j/2+.24)
-    let q=f(0,.07),h=21.94
-    for(const [r,y] of [[.38,21.56],[.42,21.19],[.73,20.83],[.72,20.39],[.97,20.31],[1.13,20.54],[1.09,20.77]]){
-      const a=f(0,r)
-      b.beam(q,a,h,y,.085,bronze,56)
-      q=a;h=y
-    }
-    b.blob(...q,h,.11,.15,.12,gold,32,10)
-  }
+  b.lathe(...p(0,0),[[.5,22.25],[.32,22.5],[.46,22.72],[.2,22.95],[.36,23.2],[.14,23.45],[.24,23.7],[.06,23.95],[0,24.8]],gold,56,d?32:10,1)
+  civic.serpents(b,frame(0,0),21.5,1.35,d)
   for(let i=0;i<4;i++){
     const f=frame(0,0,pi*i/2),q=f(3.86,3.86)
     b.drum(...q,14.04,.56,.86,ivory,51,.56,8)
@@ -172,55 +138,42 @@ function* draw(b,d){
     b.lathe(...q,[[.14,15.81],[.14,15.97],[0,16.22]],gold,56,24)
     const lion=f(i%2?6.13:6.58,i%2?6.58:6.13)
     b.box(...lion,1.41,1.29,9.74,.18,shadow,f.a,53,53)
-    statue(b,i%2?'singha':'singhini',lion,9.92,f.a-.785,.92,0x705b43,56,1,true)
+    const out=frame(0,0,pi*i/2+pi/4),r=Math.hypot(6.13,6.58)
+    civic.rearing(b,Object.assign((u,v)=>out(-u,r+v),{a:out.a}),9.92,1.12,d&&rich)
     yield
   }
   // Low brick store on the south of the court, below the gallery roof.
   const store=precinct(678.53,1650.23,.057)
   store.tools(b,d).masonry(0,0,9.93,5.37,.02,3.11,0xd49e7c,59)
   for(const x of [-3.2,0,3.2])b.box(...store.p(x,-2.72),1.74,.15,.22,2.39,0xa88c71,.057,31,30)
-  for(const k of [-1,1])b.wall(store.p(-5.53,3.31*k),store.p(5.53,3.31*k),2.93,4.23,0xc0916a,57,5.4,1.7,store.p(-5.53,0),store.p(5.53,0))
+  for(const k of [-1,1])b.wall(store.p(-5.53,3.31*k),store.p(5.53,3.31*k),2.93,4.23,0x93634e,57,5.4,1.7,store.p(-5.53,0),store.p(5.53,0))
   for(const k of [-1,1])b.wall(store.p(k*4.96,-2.69),store.p(k*4.96,2.69),3.13,4.23,0xc29476,59,3,1,store.p(k*4.96,0),store.p(k*4.96,0))
   masonry(0,14.3,1.72,1.72,.075,1.14,0xc5b6a2,53)
   masonry(0,14.3,1.91,1.91,1.22,.22,stone,54)
   if(d)statue(b,'garuda',p(0,14.3),1.44,p.a+pi,.77,0x735740,56,1,true)
-  if(d)yield
+  yield
   for(const [i,ring] of wings.entries()){
-    gallery(b,ring,d,i===2?3:2)
-    if(d)yield
+    civic.gallery(b,ring,d,i===2?3:2,0x9d6b55)
+    yield
   }
-  for(const [u,v] of shrines){
-    masonry(u,v,3.38,3.38,.08,.32,stone,54)
-    masonry(u,v,2.91,2.91,.4,.29,shadow,53)
-    masonry(u,v,2.19,2.19,.69,2.78,ivory,51)
-    masonry(u,v,2.59,2.59,3.46,.22,lime,51)
-    const f=frame(u,v,v>0?pi:0)
-    box(f,0,1.14,.93,.16,.71,1.82,iron,31)
-    if(d){
-      cusp(b,f,0,1.2,2.49,.58,.54,.12,ivory)
-      for(let k=0;k<4;k++){
-        const g=frame(u,v,k*pi/2)
-        for(const s of [-1,1])box(g,s*.87,1.1,.18,.24,.68,2.81,0xdbd4c7,51)
-      }
-    }
-    b.lathe(...p(u,v),[[1.07,3.68],[1.18,4.12],[1,4.71],[.46,5.17],[.23,5.46],[0,5.51]],0xe3dcd2,51,d?24:8)
-    b.lathe(...p(u,v),[[.27,5.46],[.13,5.62],[.2,5.81],[0,6.2]],gold,56,d?24:8)
-    if(d){
-      for(let j=0;j<14;j++){
-        const g=frame(u,v,j*pi/7)
-        for(const s of [-1,1]){
-          b.beam(g(0,1.1),g(s*.219,1.18),3.72,4.12,.081,shadow,51)
-          b.beam(g(s*.219,1.18),g(0,.97),4.12,4.81,.081,shadow,51)
-        }
-      }
-      yield
-    }
+  for(const [i,[u,v,k]] of shrines.entries()){
+    yield* civic.lotusShrine(b,frame(u,v),k,i===2||i===3?4:i===4?6:0,d)
+    yield
+  }
+  // King on a tall stone pillar, beside the way to the stair.
+  const [cx,cz]=pillar
+  masonry(cx,cz,1.6,1.6,.07,.3,stone,54)
+  b.lathe(...p(cx,cz),[[.62,.37],[.5,.6],[.42,.8],[.38,5.6],[.42,5.7],[.72,5.95],[.98,6.3],[1,6.55],[.8,6.62],[0,6.62]],0xb3aa9a,53,d?16:6)
+  if(d){
+    for(const y of [1.7,3.1,4.5])b.drum(...p(cx,cz),y,.47,.16,0x9b9284,53,.47,8)
+    for(let i=0;i<14;i++)b.blob(...p(cx+.92*Math.cos(i*pi/7),cz+.92*Math.sin(i*pi/7)),6.36,.17,.22,.17,0xa69d8e,53,6)
+    if(rich)civic.monarch(b,...p(cx,cz),p.a-pi/2,1.12,false,0x5d4c33)
   }
 }
 const woodTint=0xba9c7d
 export const kalmochan={
   name:'Kalmochan Temple',ne:'कालमोचन मन्दिर',at:p(0,0),radius:47,ids:[300635905,650461422,673545021,673545022,673545023,1374002887],
-  solids,floor,stops:[[...p(0,12),'Garuda stair'],[...p(-16,6),'North court']],
+  solids,floor,visitors:[visitor(p(-3,13),3.1,'listen')],stops:[[...p(0,12),'Garuda stair'],[...p(-16,6),'North court']],
   trees:[[-15,17,'bottlebrush',.98],[14,-14,'ashoka',.96],[12,16,'shrub',1.07],[-9,11,'marigold',.87],[-8,11,'marigold',1.06]].map(([x,z,k,r])=>[...p(x,z),k,r,0]),
-  draw:withStatues(draw,32000)
+  draw:withStatues(draw,45000)
 }

@@ -1,6 +1,5 @@
-import {projectTerrain,rise} from './terrain.js'
-import * as T from 'three'
-import {receiveCityShadows} from './sunlight.js'
+// The tier-two module reuses the renderer and terrain from the opening bundle.
+export function aircraftKit(T,projectTerrain,rise,receiveCityShadows){
 
 const {PI,sin,cos}=Math,tau=2*PI
 const white=0xe4e7e5,navy=0x142b42,red=0xd63723,gold=0xffb52c,ink=0x192129,steel=0x929ca3,black=0x10151b
@@ -481,7 +480,7 @@ function finish(uniforms,glass){
   return m
 }
 
-export function createAircraft(scene,uniforms,assets,small){
+function createAircraft(scene,uniforms,assets,small){
   const lit={...uniforms,cityFog:uniforms.cityFog??uniforms.fogColor}
   const mats={paint:finish(lit,false),glass:[T.BackSide,T.FrontSide].map(side=>Object.assign(finish(lit,true),{side}))}
   const distant={...lit,sight:{value:small?1800:2900}}
@@ -553,11 +552,18 @@ export function createAircraft(scene,uniforms,assets,small){
     while(parked.length)take(parked.at(-1))
     for(const {kind,x,z,y,turn} of list){park(kind,x,z,y,turn);await pace()}
   }
-  function near(x,z){
+  // `y` keeps to aircraft at that height, `hits` collects their bodies.
+  function near(x,z,hits,y){
     let closest=null,range=4
     for(const item of parked){
+      if(Math.abs(x-item.x)>7||Math.abs(z-item.z)>7)continue
+      if(hits){
+        const heli=item.kind==='heli',u=sin(item.turn),v=-cos(item.turn)
+        const t=Math.max(heli?-1.33:-2.2,Math.min(1.96,(x-item.x)*u+(z-item.z)*v))
+        hits.push([item.x+t*u,item.z+t*v,heli?.92:.59])
+      }
       const d=Math.hypot(x-item.x,z-item.z)
-      if(d<=range){closest=item;range=d}
+      if(d<=range&&(y==null||Math.abs(item.y-y)<.65)){closest=item;range=d}
     }
     return closest
   }
@@ -594,8 +600,8 @@ export function createAircraft(scene,uniforms,assets,small){
     position(shadow,x,z,floor,heading)
     shadow.rotateX(-PI/2)
     shadow.material.opacity=.61*clamp(1-agl/21)
-    shadow.visible=agl<21
-    light.visible=night>.1
+    shadow.visible=!state.ditched&&agl<21
+    light.visible=!state.ditched&&night>.1
     light.position.set(heli?0:1.12,heli?.47:2.09,heli?1.95:1.1)
     light.material.opacity=night
     if(agl<32&&light.visible){
@@ -605,13 +611,14 @@ export function createAircraft(scene,uniforms,assets,small){
       pool.rotateX(-PI/2);pool.material.opacity=night*.82*(1-agl/32)
     }
     age+=dt
-    if(heli&&speed>.5&&agl<7){
-      dust.visible=true;dust.position.set(x,floor,z)
+    if(state.ditched||heli&&speed>.5&&agl<7){
+      dust.visible=true;dust.position.set(x,state.ditched?0:floor,z)
       puffs.forEach((p,i)=>{
         const t=(age*.92+i*.618)%1,r=1+6*t,a=i*2.4+age*.35
         p.position.set(r*cos(a),.17+t*.8,r*sin(a))
         p.scale.set(2+4*t,1+1.9*t,1)
-        p.material.opacity=.24*sin(PI*t)*(1-agl/7)*speed
+        p.material.color.setHex(state.ditched?0xc9ebf5:0xccb695)
+        p.material.opacity=state.ditched?.9*sin(PI*t)*(1-state.ditched/1.6):.24*sin(PI*t)*(1-agl/7)*speed
       })
     }
     active.updateMatrixWorld()
@@ -707,6 +714,15 @@ export function createAircraft(scene,uniforms,assets,small){
         await pace()
       }
     }
+    // The player's own two, with cabin and pilot: built here, or the first flight waits for them.
+    for(const kind of ['heli','plane']){
+      const key=kind+'-pilot'
+      if(!cache.has(key)){cache.set(key,model(kind,true));await pace()}
+      active.add(cache.get(key).root)
+    }
   }
-  return {place,placeAsync,warmTraffic,near,take,park,fly,traffic,model}
+  function warmed(){for(const kind of ['heli','plane'])active.remove(cache.get(kind+'-pilot').root)}
+  return {place,placeAsync,warmTraffic,warmed,parked,near,take,park,fly,traffic,model}
+}
+return createAircraft
 }

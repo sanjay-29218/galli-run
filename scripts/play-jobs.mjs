@@ -37,6 +37,8 @@ async function wave(b,touch){
     kinds.add(m.kind)
     if(intro.includes(id)){
       await p.waitForFunction(id=>window.__probe.jobs.offer?.id===id,id,{timeout:5000})
+      // The offer shows once the last job's result card has gone.
+      await p.locator('#jobOffer').waitFor({state:'visible',timeout:9000})
       await p.screenshot({path:out+'/'+device+'-'+id+'-offer.png'})
       await press('jobOffer','f')
     }else await p.evaluate(id=>{
@@ -86,7 +88,8 @@ async function wave(b,touch){
     for(const k of all)if(!kinds.has(k))throw Error('Missed '+k)
     await press('mapBtn','m');await press('placesBtn')
     const album=await p.locator('#placeList h3').first().textContent()
-    if(!album.includes('24 / 24'))throw Error(album)
+    const total=await p.evaluate(()=>__probe.jobs.list().find(m=>m.id==='wonders').steps.length)
+    if(!album.includes(total+' / '+total))throw Error(album)
     console.log(album)
     await p.screenshot({path:out+'/album.png'})
   }
@@ -94,8 +97,66 @@ async function wave(b,touch){
   await p.close()
 }
 
+// Exercise the pause menu, chapter travel and checkpoint handovers in sequence.
+// The Linux check drives the roads and flies the entire route under simulation.
+async function chapters(){
+ const p=await capturePage(b,1152,720),errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ await p.waitForFunction(()=>__probe.jobs.list().some(m=>m.chapter),null,{timeout:15000})
+ const shot=name=>p.screenshot({path:out+'/'+name+'.jpg',quality:86})
+ const ids=await p.evaluate(()=>__probe.jobs.list().filter(m=>m.chapter).map(m=>m.id))
+ if(ids.length!==8)throw Error(ids)
+ for(const id of ids){
+  await p.evaluate(()=>{
+    document.getElementById('jobFinish').click()
+    document.getElementById('info').click()
+    document.getElementById('jobsOpen').click()
+  })
+  if(id===ids[0])await shot('board')
+  if(id==='spark'){
+    await p.evaluate(()=>{
+      for(const key of ['teal','shell','sun'])document.querySelector('[data-item="'+key+'"]').click()
+      const save=JSON.parse(localStorage.getItem('galli-run-1'))
+      if(!['teal','shell','sun'].every(k=>save.wardrobe.owned.includes(k)))throw Error('Garage purchase failed')
+    })
+    await shot('garage')
+  }
+  await p.evaluate(()=>document.getElementById('nextChapter').click())
+  await p.waitForFunction(id=>__probe.jobs.state()?.id===id,id,{timeout:2000})
+  if(id==='doctor')await p.keyboard.press('t')
+  else {await p.keyboard.down('w');await p.waitForTimeout(200);await p.keyboard.up('w')}
+  await shot(id)
+  console.log(await p.evaluate(id=>{
+    const g=__probe,j=g.jobs,m=j.list().find(m=>m.id===id),balance=j.money
+    if(id==='doctor'){
+      if(!j.state().auto)throw Error('Auto did not start')
+      for(let i=0;j.state()&&i<9000;i++){
+        const bars={steer:0,throttle:0,climb:0}
+        j.book.drive(g.pose(),bars,1/30)
+        g.step(2,undefined,bars)
+        j.update(1/30,g.pose())
+      }
+      if(j.state())throw Error('Doctor Auto stuck at '+j.state().step+' '+g.pose().pos)
+    }
+    for(let i=0;j.state()&&i<m.steps.length;i++){
+      const {target:t,heading:h=0}=j.state()
+      if(m.vehicle)g.mount(m.vehicle,t.slice(0,2),h,t[2])
+      else g.goto(t,h)
+      g.step(1)
+      for(let n=0;n<120&&j.state()?.target===t;n++)j.update(.1,g.pose())
+      if(j.state()?.target===t)throw Error('Stuck '+id+' '+j.state().instruction)
+    }
+    if(j.state()||!m.done||j.money<=balance)throw Error('No reward '+id)
+    return [id,m.steps.length,j.money-balance]
+  },id))
+  await p.waitForTimeout(255)
+  await shot(id+'-end')
+ }
+ if(errors.length)throw Error(errors.join('\n'))
+}
 try{
-  if(process.argv.includes('--wave')){
+  if(process.argv.includes('--chapters'))await chapters()
+  else if(process.argv.includes('--wave')){
     await wave(b,true)
     await wave(b,false)
   }else await sample()

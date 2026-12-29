@@ -10,3 +10,38 @@ The terrace centres and angles come from the project's OpenStreetMap extract (©
 - Wikimedia photographs of the [bell](https://commons.wikimedia.org/wiki/File:Lalitpur_Durbar_Square_Bell_2023.jpg), [Hari Shankar](https://commons.wikimedia.org/wiki/File:Lalitpur_Durbar_Square_Temple_2023.jpg), [Chyasin Dega and palace](https://commons.wikimedia.org/wiki/File:Patan_Durbar_Square-2644.jpg), [Garuda and mandaps](https://commons.wikimedia.org/wiki/File:Temples_at_Patan_Durbar_square.jpg), [museum courtyard](https://commons.wikimedia.org/wiki/File:Keshav_Narayan_chowk,_Patan_Durbar_Square,_Lalitpur,_Nepal.jpg) and [Mul Chowk](https://commons.wikimedia.org/wiki/File:Mul_Chowk,_Patan_Durbar_Square_04.jpg).
 
 The figures, roof carvings, openings, garden planting and smaller court shrines are stylised. The hiti uses an above-ground parapet with inward steps and shallow pools because the street surface remains intact. Only the lower terraces and courtyard paths are traversable. The temple upper floors are exterior geometry.
+
+Photos studied in the realism round (looking only, never used as textures):
+- w00: https://commons.wikimedia.org/wiki/File:Big_Bell,_Patan_Durbar_Square_in_the_evening.jpg (CC BY-SA 4.0)
+- w01: https://commons.wikimedia.org/wiki/File:Nepal_Patan_Durbar_Square_10_(full_res).jpg (CC BY-SA 4.0)
+- w02: https://commons.wikimedia.org/wiki/File:Taleju_temple,_Patan_Durbar_Square.jpg (CC BY-SA 4.0)
+- w03: https://commons.wikimedia.org/wiki/File:Panoramic_view_of_Patan_Durbar_Square.jpg (CC BY-SA 4.0)
+- w04: https://commons.wikimedia.org/wiki/File:Lalitpur_Patan_Durbar_Square_2023_02.jpg (CC BY-SA 4.0)
+- w05: https://commons.wikimedia.org/wiki/File:Krishna_Mandir,_Patan,_Lalitpur.jpg (CC BY-SA 4.0)
+- w06: https://commons.wikimedia.org/wiki/File:Patan-Krishna_Mandir-08-2013-gje.jpg (CC BY-SA 4.0)
+- w07: https://commons.wikimedia.org/wiki/File:Patan-Krishna_Mandir-11-Vishwanath-2015-gje.jpg (CC BY-SA 4.0)
+- w08: https://commons.wikimedia.org/wiki/File:Manga_Hiti_on_Patan_Durbar_Square.jpg (CC BY 2.0)
+- w09: https://commons.wikimedia.org/wiki/File:Manga_Hiti,_Patan_2007-12-0257_(2579732269).jpg (CC BY 2.0)
+- w10: https://commons.wikimedia.org/wiki/File:Chaitya_at_Manga_Hiti,_Patan_IMG_7510_(8922986300).jpg (CC BY 2.0)
+- w11: https://commons.wikimedia.org/wiki/File:Manga_Hiti,_Patan_(5097334948).jpg (CC BY-SA 2.0)
+
+## Seen in the photographs, missing here, now built (patan-durbar.js)
+
+- red valances with bells on Bhimsen, Vishwanath, Char Narayan, Hari Shankar and both rest houses
+- relief band and balcony medallions on Krishna Mandir
+- gods in its upper arches
+- people on every plinth edge
+- stone lions and long benches at the museum front
+- gods in the bays of the golden window
+- painted Bhairav faces beside Degu Talle
+- Narsingha, Ganesh and vermilion Hanuman under an umbrella
+- black mossy water spouts with carved hoods
+- stone tub and white votive stupa in Manga Hiti
+- brass pots waiting in a row
+- metal workers' shelves of gilt gods
+- thangka, mask and shawl racks under the bell
+- eight-sided pond with flower pots
+- flocks of pigeons and corn sellers
+- benches from the map with old people
+- school children, trinket cloths
+- chains on the great bell, pennant strings

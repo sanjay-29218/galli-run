@@ -1,3 +1,4 @@
+import {courtLife} from './court-life.js'
 // The small square 906837529 immediately west of the temple pin.
 import {precinct} from './golden-temple.js'
 import {statue,withStatues} from '../statues.js'
@@ -107,3 +108,9 @@ function* draw(b,d){
 export const shobhaBhagwati={name:'Shobha Bhagwati',ne:'शोभा भगवती',at:p(0,0),radius:13,ids:[906837529],
   solids:court.solids,floor:court.floor,
   stops:[[...p(14.82,-3.08),'Golden gateway']],draw:withStatues(draw,38000)}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(shobhaBhagwati,[-800.12,-991.75,-.074],[
+  ['lamps',4.9,-4.2,-1.571,2],['row',3.5,0,-1.571,9,2],['shoes',6.6,4.5,1.571],['litter',4.9,-1.2,0,2.6,3,30],['stall',11.9,.9,-1.571,'flower',1,'umbrella'],['stall',11.9,-6.1,-1.571,'puja',3,'sheet'],['plant',-4.2,4.6,0,3,1.1],['bowl',4.6,1.3,0],['banner',4,5.9,0,5.6,0xc9402c]
+],[
+  [13.2,.8,1.571,'offer'],[4.9,-.4,1.571,'offer'],[5.8,-3.9,1.571,'offer']
+])

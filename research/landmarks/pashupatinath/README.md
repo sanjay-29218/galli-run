@@ -39,3 +39,48 @@ The terrace heights, stair pitches, shrine mouldings, wood platforms and grouped
 Study 02 shows a nearly level entry with darker carved wood framing pale painted walls, small figures over the niches and a raised central gable. Study 00 shows the much longer stairway down to Arya Ghat. In game, the paved approach rises 3.81 m in 34 m and levels out before three 176 mm risers. The court is 4.40 m above the street and 15 risers above the 1.76 m river terrace. The square tapers down to street height on the side paths, before the neighbouring buildings. The north bay ends at a brass rail so that the offset view of Nandi is accessible from way 185567049.
 
 An idle pedestrian was sampled at local (40.88, 48.20), outside the ghat mesh at the foot of the bridge. Idle walkers use a wider offset than moving pedestrians. Their shared obstacle test ignores water. The site now supplies the exposed channel and wet treads as solid strips with cutouts along both bridge rails. This limits the player to the upper five steps of the main ghats too.
+
+## Surroundings round, December 2026
+
+What the model lacked, from the photographs and the brief. Items 12, 16 and 19 follow the brief and not one particular photograph. All of it is now built in `pashupatinath-ghats.js`, with `devotion.js` and `smoke.js`:
+
+1. Square stone platforms built out over the river stairs, with laid wood, a burning stack and an ash bed. There are no bodies.
+2. Smoke that rises and drifts from them, and embers.
+3. A tall stack of split logs against the wall by the gate stair.
+4. Blue slatted benches on the ghat.
+5. Small stone chaityas along the foot of the long rest house.
+6. Holy men on low platforms, with mats, tridents and brass pots.
+7. Bachhareshwari on the west bank below the bridge, with red cloth fringes under both roofs.
+8. A white domed shrine and two red ones beside it.
+9. Washing hung across the arcade of the rest house.
+10. Tall masts bound in saffron cloth with pennants.
+11. Aarti tables with three-tier lamps, bells, marigold strings and bulbs.
+12. Striped carpets, stacked plastic chairs and loudspeakers for the evening worship.
+13. People sitting on the far stairs, looking across the river.
+14. Small shrines in the gaps between the white shikharas.
+15. The lane from the west packed with sellers of beads, marigolds, vermilion, brass, cloth and offerings under sheets and umbrellas.
+16. Shoe racks and iron lamp racks beside the west gate.
+17. A second pagoda, Bhasmeshwar, by the round platforms downstream, and an open wood store with a beam scale.
+18. Leaf bowls and petals on the water and the paving.
+19. Spotted deer inside a chain fence on Mrigasthali.
+
+Approximate: heights of the small shrines, the position of the wood store and masts, and the pen, whose real outline is not in the map. The pati that stood where Bachhareshwari belongs had no footprint in OpenStreetMap. It moved back to the mapped long hall 913244097.
+
+Further pictures looked at (Wikimedia Commons, study only):
+
+- https://commons.wikimedia.org/wiki/File:Flames_of_Farewell-_The_cremation_ghats_of_Pashupatinath.jpg
+- https://commons.wikimedia.org/wiki/File:Monkeys_at_Pashupatinath_-_panoramio.jpg
+- https://commons.wikimedia.org/wiki/File:Pashupatinath_Temple%27s_Monkey.jpg
+- https://commons.wikimedia.org/wiki/File:A_monkey_eating_a_seized_pack_of_sweet_sugar_in_Pashupatinath_Temple.png
+- https://commons.wikimedia.org/wiki/File:Pashupatinath-Affe-06-2014-gje.jpg
+- https://commons.wikimedia.org/wiki/File:Pashupatinath-Affe-02-2007-gje.jpg
+- https://commons.wikimedia.org/wiki/File:Pashupatinath-Affe-04-2014-gje.jpg
+- https://commons.wikimedia.org/wiki/File:Monkey_at_Pashupatinath_Temple.jpg
+- https://commons.wikimedia.org/wiki/File:Bachhareshwari_Temple_20170707_124244.jpg
+- https://commons.wikimedia.org/wiki/File:Bachhareshwari_Temple_20170707_124246.jpg
+- https://commons.wikimedia.org/wiki/File:Sadu_Kathmandu_Pashupatinath_2006_Luca_Galuzzi.jpg
+- https://commons.wikimedia.org/wiki/File:Sadhu_Giving_Blessings_to_a_Devotee_During_Maha_Shivaratri_at_Pashupatinath_Temple,_Kathmandu,_Nepal-070A6924.jpg
+- https://commons.wikimedia.org/wiki/File:Sadhu_during_Maha_Shivaratri_Celebrations_at_Pashupatinath_Temple,_Kathmandu,_Nepal-070A6901.jpg
+- https://commons.wikimedia.org/wiki/File:PAS_-_Sadhu_at_Pashupatinath_Temple,_Kathmandu,_Nepal,_2016.jpg
+- https://commons.wikimedia.org/wiki/File:Sadhu_during_Maha_Shivaratri_Celebrations_at_Pashupatinath_Temple,_Kathmandu,_Nepal-070A6903.jpg
+- https://commons.wikimedia.org/wiki/File:PAS_-_Sadhus_at_Pashupatinath_Temple,_Kathmandu,_Nepal,_2016.jpg

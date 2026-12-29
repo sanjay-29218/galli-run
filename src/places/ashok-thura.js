@@ -1,13 +1,14 @@
 // Patan's cardinal thuras share a wheel gallery and four recessed shrines.
 // r is the radius inside the mapped walking circuit, h the full height.
 import {prayerWheel} from '../life-wheels.js'
-import {statue,withStatues} from '../statues.js'
+import {withStatues} from '../statues.js'
+import {statue,lean,rafter,some} from './lean.js'
 import {court,signs,torana} from './bhaktapur-craft.js'
 import {flags} from './charumati.js'
 const pi=Math.PI,tau=2*pi,white=0xf2eee2,grey=0xc2b9ae,red=0xb2543d,bronze=0x976836,gold=0xe6b34d,black=0x363039
 export function thura(direction,ne,x,z,r,h,angle,id,arrival){
   const site=court(x,z,angle),{p,frame,block,solids}=site
-  const north=direction==='Northern',south=direction==='Southern',east=direction==='Eastern'
+  const west=direction==='Western',north=direction==='Northern',south=direction==='Southern',east=direction==='Eastern'
   const pt=(d,a)=>p(d*Math.cos(a),d*Math.sin(a))
   const circuit=r+(north?4.2:south?4.65:east?1.26:3.07)
   const mast=r+(north?3.37:south?3.75:.04),trees=[]
@@ -21,13 +22,13 @@ export function thura(direction,ne,x,z,r,h,angle,id,arrival){
     }
   }
   function* draw(b,near){
-    const {box}=site.tools(b,near),n=near?96:28
+    const {box}=site.tools(b,near),n=near?some(96,.75,.55):28
     const ring=(u,v,y,c,id)=>{for(let i=0;i<n;i++)
       b.flat([pt(u,i*tau/n),pt(v,i*tau/n),pt(v,(i+1)*tau/n),pt(u,(i+1)*tau/n)],y,c,id,undefined,2)}
     ring(r-.2,circuit,.088,grey,54)
-    b.lathe(x,z,[[r-.06,.018],[r-.06,.45],[r-.31,.52],[r-.31,1.66],[r-.12,1.76],[r-.18,1.89]],north||east?white:0xbd9b81,north||east?51:59,n,1.85)
+    b.lathe(x,z,[[r-.06,.018],[r-.06,.45],[r-.31,.52],[r-.31,1.66],[r-.12,1.76],[r-.18,1.89]],north||east?white:south?0xa08a78:0xc25a48,north||east?51:59,n,1.85)
     b.lathe(x,z,[[r,.42],[r,.65],[r-.4,.66]],grey,54,n)
-    b.lathe(x,z,[[r-.28,1.59],[r+.02,1.71],[r+.02,1.8],[r-.19,1.85]],north?white:east?0x4f88a0:south?0x5b9992:gold,north?51:56,n)
+    b.lathe(x,z,[[r-.28,1.59],[r+.02,1.71],[r+.02,1.8],[r-.19,1.85]],north?white:east?0x4f88a0:south?0x4aa0d6:0xd9a02a,north?51:south?57:56,n)
     if(east){
       b.lathe(x,z,[[r+.03,1.6],[r+.19,1.62],[r+.19,1.71],[r-.12,1.85]],0x568a9d,57,n)
       b.lathe(x,z,[[r+.02,.34],[r+.02,.44]],red,50,n)
@@ -39,6 +40,11 @@ export function thura(direction,ne,x,z,r,h,angle,id,arrival){
       return [(r-.16)*(1-t**1.23),1.83+(top-1.83)*(1-(1-t)**(south?1.10:1.44))]
     })
     b.lathe(x,z,mound,north?white:south?0xdce7af:east?0xdad3ae:0xc9bc8e,north?51:45,n,2.42)
+    if(near&&south)for(const [a0,turn] of [[.28,.22],[1.62,-.12],[3.3,.2],[4.9,-.18]])for(let i=2;i<13;i++){
+      // Paths worn by the men who climb up to hang the flags.
+      const w=.13+.05*Math.sin(i*2),at=(j,s)=>{const [d,y]=mound[j],t=a0+turn*Math.sin(j*.37);return [pt(d,t+s*w/Math.max(d,1.4)),y+.035]}
+      b.quad([at(i-1,-1),at(i-1,1),at(i,1),at(i,-1)],i%3?0x7d8a4c:0x8c7a50,45,.3,1)
+    }
     yield
     // The shoulders of the central chaitya emerge through the turf.
     const w=north?3.12:south?1.62:2.41,base=top-.26,Y=north?top+2:south?top+.28:top+1.05
@@ -91,7 +97,8 @@ export function thura(direction,ne,x,z,r,h,angle,id,arrival){
         }
         for(let j=0;j<32;j++){
           const spiral=k=>[f((.042+.005*k)*Math.cos(k*.285),w/2+.06),top+.62+(.042+.005*k)*Math.sin(k*.285)-.01*k]
-          const [l,A]=spiral(j),[q,B]=spiral(j+1)
+          if(j%2)continue
+          const [l,A]=spiral(j),[q,B]=spiral(j+2)
           b.beam(l,q,A,B,.032,black,50)
         }
       }
@@ -127,8 +134,8 @@ export function thura(direction,ne,x,z,r,h,angle,id,arrival){
       // A stepped sill for the lamps and pierced side screens.
       box(f,0,r+.58,2.64,.16,.09,.19,grey,53)
       for(const s of signs){
-        box(f,s*1.03,r+.53,.4,.06,.63,.79,north?grey:bronze,29)
-        for(let j=0;j<3;j++){
+        box(f,s*1.03,r+.53,.4,.06,.63,.79,0xd9982a,29)
+        for(let j=0;j<3;j+=2){
           const l=f(s*(.46+.22*j),r+.712)
           b.lathe(...l,[[.071,.451],[.042,.501],[.109,.565],[.091,.602],[0,.574]],bronze,56,24)
           if(j!==1)b.drum(...l,.58,.029,.087,0xffcc77,89,0,8)
@@ -142,25 +149,25 @@ export function thura(direction,ne,x,z,r,h,angle,id,arrival){
       statue(b,'buddha',f(0,r+.661),.44,f.a,.587,i%2?0xc28b52:gold,56,1)
       yield
       // Ring mouldings under the gallery and thin brass axle rails.
-      const count=south?51:26,skip=1.61/r
+      const count=some(south?44:26,.75,.55),skip=1.61/r
       for(let k=0;k<count;k++){
         const t=i*pi/2+skip+(k+.5)*(pi/2-2*skip)/count
         const span=(pi/2-2*skip)/count
         for(const y of [.775,1.462])b.beam(pt(r-.09,t-.5*span),pt(r-.09,t+.5*span),y,y,.063,bronze,56)
         prayerWheel(b,pt(r-.092,t),.84,.164,.554)
-        if(k%5===0)b.drum(...pt(r,t-.5*(pi/2-2*skip)/count),.65,.045,1.03,bronze,56,.045,8)
+        if(k%5===0)b.drum(...pt(r,t-.5*(pi/2-2*skip)/count),.65,.045,1.03,south||west?0xe2ad22:bronze,56,.045,8)
         if(k%10===9)yield
       }
       for(const a of [.32,.5,.68]){
         const q=pt(mast,(i+a)*pi/2)
         b.drum(...q,.072,.047,3.94,bronze,56,.038,8)
         b.drum(...q,4,.084,.18,gold,56,.01,8)
-        flags(b,p(0,0),q,neck+.35,4.1,Math.round(mast*2.14))
+        flags(b,p(0,0),q,neck+.35,4.1,some(Math.round(mast*2.14),.75,.55))
       }
       yield
     }
   }
   return {name:direction+' Ashok Stupa',ne,at:[x,z],radius:Math.ceil(circuit+3),ids:id?[id]:[],solids,trees,
     floor(X,Z){const d=Math.hypot(X-x,Z-z);return d>=r-.2&&d<=circuit ? .088 : null},
-    stops:[[...p(...arrival),'Wheel gallery']],draw:withStatues(draw,44000)}
+    stops:[[...p(...arrival),'Wheel gallery']],draw:withStatues(lean(draw),44000)}
 }

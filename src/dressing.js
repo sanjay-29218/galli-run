@@ -176,8 +176,9 @@ function rickshaw(b,at,box){
     b.quad([[at(-1.29,a),h(a)],[at(-.21,a),h(a)],[at(-.21,a+.14),h(a+.14)],[at(-1.29,a+.14),h(a+.14)]],i%2?red:0xffb321)
   }
 }
-export function dressing(material,small){
+export function dressing(material,small,crops){
   if(material)dressMaterial(material)
+  if(crops&&crops!==material)dressMaterial(crops)
   load(small)
   return (b,i,j,near)=>{
     for(const row of tiles.get(key(i,j))??[]){

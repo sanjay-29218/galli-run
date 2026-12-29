@@ -5,6 +5,7 @@
 const TURN=.0023,TILT=.0021
 export function mouseLook({overlay,stage,world,fight,keys,riding,busy,pause,changed,notify,enabled,speed}){
   let worked=false,refused=false,asked=false,leaving=false,told=false,edge=0,again=0
+  let recapture=false,pending=false
   const locked=()=>document.pointerLockElement===overlay
   const wanted=()=>enabled()&&!busy()
   function turn(dx,dy){
@@ -14,6 +15,7 @@ export function mouseLook({overlay,stage,world,fight,keys,riding,busy,pause,chan
     world.orbit(x*TURN*k,y*TILT*k,true);changed()
   }
   function failed(){
+    pending=false
     // Only a refusal straight after a click means that it never works here.
     if(asked&&!worked){refused=true;world.steady=true}
     // Straight after Escape the browser makes a page wait for a second.
@@ -21,12 +23,18 @@ export function mouseLook({overlay,stage,world,fight,keys,riding,busy,pause,chan
     asked=false
   }
   function capture(click=false){
-    if(!wanted()||locked()||!overlay.requestPointerLock||refused)return
-    asked=click;leaving=false
+    if(!wanted()||!overlay.requestPointerLock||refused)return
+    // Closing the map can beat the browser's unlock event. Finish that
+    // release before asking again, or it looks like a second Escape.
+    if(leaving){recapture=true;return}
+    // A dialog close and a map close may arrive in the same turn.
+    // Two pending grabs can generate two releases and a spurious pause.
+    if(locked()||pending)return
+    pending=true;asked=click
     try{overlay.requestPointerLock()?.catch?.(failed)}catch{failed()}
   }
   function free(){
-    edge=0
+    edge=0;recapture=false
     if(!locked())return
     leaving=true;document.exitPointerLock()
   }
@@ -34,7 +42,7 @@ export function mouseLook({overlay,stage,world,fight,keys,riding,busy,pause,chan
   document.addEventListener('pointerlockchange',()=>{
     stage.classList.toggle('looking',locked());world.steady=locked()
     if(locked()){
-      worked=true;asked=false
+      pending=false;worked=true;asked=false
       if(busy()){free();return}
       if(!told){told=true;notify('Move the mouse to look around · V shows the cursor · Esc pauses',4200)}
       return
@@ -43,6 +51,7 @@ export function mouseLook({overlay,stage,world,fight,keys,riding,busy,pause,chan
     // Escape frees the mouse before the page hears of it, so that is the pause key here.
     if(!leaving&&document.hasFocus()&&!busy())pause()
     leaving=false
+    if(recapture){recapture=false;capture()}
   })
   document.addEventListener('mousemove',e=>{
     if(locked())turn(e.movementX,e.movementY)

@@ -3,6 +3,7 @@ import {advance,attack,defend,fighter,hitAdult,nearestTarget,react,strikes,vulne
 import {health,fallDamage,recovery} from '../src/health.js'
 import {severity,sprung} from '../src/crash.js'
 import {streetFights} from '../src/fight-game.js'
+import {avoid} from '../src/footwork.js'
 import {begin,advance as drive} from '../src/vehicles.js'
 import {valley} from './load.mjs'
 import {newSession} from '../src/session.js'
@@ -63,7 +64,7 @@ assert.equal(drop.state().y,0)
 const saved={money:41},jobs=createMissions({data,index,graph:session.graph,places,save:{get:()=>saved,set:x=>Object.assign(saved,x)}})
 assert(jobs.start('thieves'))
 assert.equal(jobs.knockout(),25);assert(!jobs.state());assert.equal(saved.money,16)
-const ui={style:{},classList:{add(){},remove(){},toggle(){}},setAttribute(){}}
+const ui={style:{},classList:{add(){},remove(){},toggle(){},contains:()=>false},setAttribute(){}}
 globalThis.document={getElementById:()=>ui}
 let parked
 const pool=[],calls=[]
@@ -87,6 +88,22 @@ for(let i=0;i<100;i++)fights.tick(1/60,session.state())
 assert(!car.stunned&&!car.roll)
 session.abandon();session.visit([-254,205])
 fights.reset()
+// A first punch must work before either bystander has dodged traffic.
+for(const [kind,side] of [['C01',-1],['M14',1]]){
+  const at=[-254+side*.6,204.2]
+  pool.push({live:true,kind,child:kind==='C01',monk:kind==='M14',at,pos:at.slice()})
+}
+fights.input('punch')
+for(let i=0;i<30;i++){
+  fights.tick(1/60,session.state())
+  for(const w of pool)avoid(w,session.state().pos,1/60,null,null,()=>null,()=>true,false)
+}
+for(const w of pool){
+  assert(!w.fight&&!w.injury&&!w.dead)
+  assert((w.at[0]+254)*(w.pos[0]+254)>.36&&w.at[1]<204.1,w.kind+' should step away')
+}
+pool.length=0
+fights.reset()
 const protectedAdult={live:true,kind:'M14',at:[-254,204],pos:[-254,204],root:{}}
 pool.push(protectedAdult)
 fights.input('kick')
@@ -95,4 +112,4 @@ assert(protectedAdult.jump&&!protectedAdult.fight)
 session.mount('taxi',[-254,205],0)
 fights.tick(1/60,{...session.state(),speed:11})
 assert(!protectedAdult.fight)
-console.log('Health, knockout and fee, combo, defence, protected roles, 6 vehicles, ejection and remount passed.')
+console.log('Health, knockout and fee, combo, defence, protected roles and first dodge, 6 vehicles, ejection and remount passed.')

@@ -94,4 +94,20 @@ fights.reset()
 for(let n=0;n<55;n++)world.combat.bump(pool[0],{rank:2,damage:2,down:true},state.pos)
 assert.equal(fights.inspect().hp,1)
 assert(!fights.down)
+const faults=[]
+// A corner close to one fighter, or a parked two-wheeler between the two.
+// The old test at the exact midpoint missed both.
+for(const barrier of ['none','wall','bike']){
+  fights.reset()
+  const w=actor()
+  pool.splice(0,pool.length,w)
+  index.inside=(x,z,r)=>barrier==='wall'&&Math.abs(z+.28)<r+.03
+  world.cars=()=>barrier==='bike'?[{fx:1,fz:0,x:0,z:-.5,w:.23,l:.86,parked:true}]:[]
+  fights.input('punch');tick(14)
+  if(!!w.fight!==(barrier==='none'))faults.push(barrier+' between fighters')
+}
+for(const kind of ['cycle','mountain','roadster','vendor','rickshaw']){
+  for(const hp of [1,4,45])if(vehicleDamage(kind,false,12,hp)>=hp)faults.push(kind+' at '+hp+' hp')
+}
+assert.deepEqual(faults,[])
 console.log('Lethal strikes, fleeing, protected roles, speed thresholds, wall fit, passing, persistence, cap and slot reuse passed.')

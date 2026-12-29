@@ -1,8 +1,11 @@
+import {body as waterBody} from '../water-body.js'
 import {portal} from './pashupatinath-portal.js'
 import {inscription} from './pashupatinath-signs.js'
 import {gorakhnath,gorakhSolids} from './pashupatinath-gorakhnath.js'
 import {bell,festoon,linga,torana} from './pashupatinath-craft.js'
 import {statue as carve,withStatues} from '../statues.js'
+import {aryaBlocks,extraSolids,people,surroundings,temples} from './pashupatinath-ghats.js'
+import {pagoda} from './devotion.js'
 // Pashupati, Deopatan. Local u runs along the axis of Nandi and the sanctum,
 // v downstream. Survey, height and photo references in research/landmarks/pashupatinath.
 const A=Math.atan2(.6,.8)
@@ -58,7 +61,7 @@ function grade(t,v){
 }
 const arch=t=>4*t*(1-t)
 const level=t=>deck+1.08*arch(t)
-const solids=[...gorakhSolids]
+const solids=[...gorakhSolids,...extraSolids,...aryaBlocks(v=>edge(west,v))]
 function block(u,v,w,d,a=0){solids.push(rect(frame(u,v,a),w,d))}
 for(const i of pyres)block(...platforms[i],1.56,2.12,i*.19)
 for(const p of aarti)block(...p,1.45,2.42,-.07)
@@ -135,10 +138,10 @@ const houses=[ // u,v,width,depth,rotation,base,storeys,facade
   [-18,-21.45,33,8.6,0,court,2,2],[-15,19.65,26,7.6,-.05,court,2,0],
   [-37,-15,20.6,7,Math.PI/2,court,2,2],[-37,15.5,15.8,7.5,Math.PI/2,court,2,2],
   [20,-17.55,14.9,7,Math.PI/2,court,2,2],[27.45,-26,20,6.7,Math.PI/2,deck,3,2],
-  [27,17.85,11.7,5.8,Math.PI/2,deck,3,0],[26.9,37.3,14.2,5.2,Math.PI/2,deck,2,0],
+  [27,17.85,11.7,5.8,Math.PI/2,deck,3,0],[20.8,43.35,21.2,3.6,1.376,0,2,0],
   [63.65,34.15,8.7,5.1,1.37,deck,1,0]
 ]
-for(const [u,v,w,d,a,y] of houses)if(y===deck)block(u,v,w,d,a)
+for(const [u,v,w,d,a,y] of houses)if(y!==court)block(u,v,w,d,a)
 for(const v of [-.95,3.35,7.65])block(26.15,v,3.62,3.62)
 // Surveyed forks of the path to the eastern saddle, in (t,v).
 const paths=[
@@ -168,7 +171,7 @@ for(const [u,v,a] of stalls){
   for(let j=-2;j<=2;j++)if(v>0||u===-59.25)
     trees.push([...frame(u,v,a)(j*.48,.48),'marigold',.94+.13*Math.cos(j+u),forecourt(u,v)+.88])
 }
-for(const [u,v] of [[-68,9],[-73,-7],[-59,-10],[-30,36],[12,34],[25,67],[31,79],[38,92],[68.9,65],[72,75],[82,85],[85,91],[69,-36],[62,-48]]){
+for(const [u,v] of [[-68,9],[-73,-7],[-59,-10],[-30,36],[12,34],[25,67],[22,86],[31,103],[68.9,65],[72,75],[82,85],[85,91],[69,-36],[62,-48]]){
   trees.push([...P(u,v),'pipal',1+.11*Math.cos(u),floor(...P(u,v))??0]);block(u,v,.57,.57)
 }
 function plant(u,v,kind,scale){
@@ -256,6 +259,7 @@ function* draw(batch,detail){
   yield* gorakhnath(batch,detail)
   yield
   // One surveyed cross-section at each change of either shoreline.
+  batch.body=waterBody('river')
   const cuts=[-60,...[...east,...west].map(p=>p[0]).filter(v=>v>-60&&v<99),99].sort((a,b)=>a-b)
   for(let i=1;i<cuts.length;i++){
     const a=cuts[i-1],b=cuts[i],L=v=>P(edge(west,v),v),R=v=>P(edge(east,v),v)
@@ -282,7 +286,7 @@ function* draw(batch,detail){
     const p=P(edge(bank,v)+(bank===west?-.46:.46),v)
     if(detail)batch.lathe(...p,[[.17,deck],[.13,deck+.06],[.054,deck+.26],[.15,deck+.36],[0,deck+.4]],brass,56,12)
     else batch.drum(...p,deck,.17,.39,brass,56,.09,4)
-    batch.drum(...p,deck+.39,.071,.15,0xffcf86,bank===west?89:89.1,.035,5)
+    batch.drum(...p,deck+.39,detail?.03:.071,detail?.1:.15,0xffcf86,bank===west?89:89.1,detail?.005:.035,5)
   }
   // Cap the narrow downstream retaining wall beside the pilgrim path.
   if(detail){
@@ -309,29 +313,6 @@ function* draw(batch,detail){
   }
   yield
   if(detail){
-    // Unoccupied wood stacks. Alternate the bearing of each course,
-    // catching the end grain separately on the sawn tips.
-    for(const i of pyres){
-      const [u,v]=platforms[i],f=frame(u,v,.19*i)
-      for(let j=0;j<5+i%3;j++){
-        const y=deck+.43+.167*j
-        for(let k=-2;k<=2;k++){
-          const dir=j%2,r=.19*k,a=.97+.12*Math.sin(9*k+j+i),d=.61+.06*Math.cos(k*j+3*i)
-          const p=dir?f(-d,r*1.43):f(r,-a),q=dir?f(d,r*1.43):f(r,a)
-          const w=.181+.017*Math.sin(13*k+10*j),c=(i===2||i===5)&&j>3?0x6b584f:k%3?0xbb8558:0xe4b581
-          batch.beam(p,q,y,y+.028,w,c,30)
-          const a0=A+.19*i+(dir?Math.PI/2:0),dx=.5*w*Math.cos(a0),dz=.5*w*Math.sin(a0)
-          for(const [x,z] of [p,q])batch.wall([x-dx,z-dz],[x+dx,z+dz],y-w+.02,y+.01,0xc48b58,49)
-        }
-      }
-      // Fine, interrupted grey threads diverge above the smouldering logs.
-      if(i===2||i===5)for(let k=0;k<6;k++)for(let j=0;j<18-k;j++){
-        const at=t=>[f(.08*k+.27*Math.sin(t*.54+k)+.12*t,.28*Math.cos(t*.78+k)+.03*t),deck+1.36+.31*t]
-        const [p,h]=at(j),[q,t]=at(j+.88)
-        const w=.022*(1-j/23)
-        batch.quad([[p,h],[q,t],[[q[0]+w,q[1]+w],t],[[p[0]+w,p[1]+w],h]],j>9?0xe4e0d8:0xafaca8,50)
-      }
-    }
     for(const [u,v] of seats){
       const h=deck+9*step
       box(u,v,1.08,2.24,h,.41,stone,53,54,1,-.196)
@@ -343,11 +324,6 @@ function* draw(batch,detail){
     for(const [u,v] of aarti){
       box(u,v,1.45,2.42,deck,.47,0xad4a30,37,54,1,-.07)
       box(u,v,1.53,2.46,deck+.47,.12,0xb63226,50,50,1,-.07)
-      for(const s of [-1,1]){
-        const p=P(u-.38,v+s*.87)
-        batch.lathe(...p,[[.22,2.35],[.22,2.41],[.08,2.48],[.035,2.94],[.09,3],[.27,3.13],[.27,3.16],[0,3.16]],brass,56,24)
-        for(let k=0;k<8;k++)batch.drum(p[0]+.22*Math.cos(k*.785),p[1]+.22*Math.sin(k*.785),3.16,.049,.16+.03*Math.cos(k),0xffbb53,89.1,0,6)
-      }
       batch.lathe(...P(u,v),[[.26,2.35],[.12,2.46],[.23,2.52],[.24,2.66],[.13,2.75],[.17,2.78],[0,2.79]],gold,56,24)
     }
     for(let j=0;j<85;j++){
@@ -729,6 +705,7 @@ function* draw(batch,detail){
   }
   yield
   // Open Mukti Mandap above the east retaining wall.
+  for(const t of temples)yield* pagoda(batch,...P(...t.at),A,t.y,t.o,detail)
   function pavilion(u,v,y,w,h,c,id){
     const f=frame(u,v),r=w/2
     box(u,v,w,w,y,.48,stone,53)
@@ -1040,5 +1017,8 @@ export const pashupatinath={
     1094633491,1094633492,1094633493,1094633496,1368994740,1368994741,
     258616171,258616175,258616178,258616183,258616185,258616192,
     ...Array.from({length:11},(_,i)=>1032548353+i)],
-  trees,solids,floor,stops:[[...P(-58,1.5),'West gate'],[...P(34,52),'Bagmati footbridge']],draw:withStatues(draw,90000)
+  trees,solids,floor,stops:[[...P(-58,1.5),'West gate'],[...P(34,52),'Bagmati footbridge']],draw:withStatues(draw,92000)
 }
+pashupatinath.visitors=people(v=>edge(east,v))
+pashupatinath.sections=[{name:'Pashupatinath',at:pashupatinath.at,radius:290,far:550,draw:pashupatinath.draw},
+  ...surroundings({westEdge:v=>edge(west,v),eastEdge:v=>edge(east,v),forecourt})]

@@ -8,7 +8,7 @@ process.env.GALLI_GPU??='metal'
 const {openBrowser}=await import('./headless.mjs')
 const body=gzipSync(readFileSync(process.env.GALLI_OUT||'dist/Galli-Run.html'),{level:6})
 // Megabytes a second.
-const speeds=[1.5,4,12,40]
+const speeds=process.argv[2]?.split(",").map(Number)??[1.5,4,12,40]
 const server=createServer(async(q,r)=>{
   if(!q.url.startsWith('/play')){r.writeHead(404);r.end();return}
   const rate=Number(new URL(q.url,'http://x').searchParams.get('rate'))*1e6,piece=65536,t0=performance.now()
@@ -25,7 +25,17 @@ try{
   await Promise.all(speeds.map(async rate=>{
     const errors=[],c=await b.newContext({viewport:{width:1200,height:750}}),p=await c.newPage()
     p.on('pageerror',e=>errors.push(e.message))
-    p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/favicon|404/.test(m.text()))errors.push(m.text().slice(0,900))})
+    p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/favicon|404|KHR_parallel_shader_compile extension not/.test(m.text()))errors.push(m.text().slice(0,900))})
+    // Names a shader that does not link; the game itself does not wait for the driver to ask.
+    if(process.env.LINKS)await p.addInitScript(()=>{
+      const gl=WebGL2RenderingContext.prototype,link=gl.linkProgram
+      gl.linkProgram=function(program){
+        link.call(this,program)
+        if(this.getProgramParameter(program,this.LINK_STATUS))return
+        const src=this.getAttachedShaders(program).map(s=>this.getShaderSource(s)+(this.getShaderInfoLog(s)||'')).join('\n')
+        console.error('LINK '+this.isContextLost()+' '+this.getProgramInfoLog(program)+' '+(src.match(/#define SHADER_(?:NAME|TYPE)[ \t]+\S+/g)||[]).join()+' '+(src.match(/ERROR:.*/g)||[]).slice(0,3).join(' ; ')+' samplers '+[...new Set(src.match(/uniform [^;]*sampler[^;]*/g))].map(x=>x.split(' ').pop()).join())
+      }
+    })
     const t0=Date.now()
     await p.goto(`http://127.0.0.1:${server.address().port}/play?rate=${rate}&welcome#qa`,{waitUntil:'commit'})
     await p.waitForFunction(()=>window.__probe&&!document.getElementById('welcome').matches(':not([open])'),null,{timeout:60000}).catch(()=>errors.push('never ready'))

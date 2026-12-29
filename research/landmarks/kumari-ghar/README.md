@@ -13,3 +13,24 @@ The local extract has the bounds of relation 2688997 and the Kumari Ghar point 2
 - 6 [Commons](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square.jpg)
 - 7 [Commons](https://commons.wikimedia.org/wiki/File:Basantapur_Kathmandu_Nepal_(2)_(5119604212).jpg)
 - 9 [Commons](https://commons.wikimedia.org/wiki/File:Basantapur_Kathmandu_Nepal_(5119559272).jpg)
+
+## Eye-level comparison
+
+Missing or understated in the first pass, including adjacent street activity. Study targets, not a completion checklist.
+
+1. Painted red tympanum
+2. Metal edging
+3. Pendant strings
+4. Tied garlands
+5. Copper studs
+6. Monster face surround
+7. Red procession cloth
+8. Weathered lower wall
+9. Relief surrounds
+10. Split wood leaves
+11. Closer lattice
+12. Carved sills
+13. Lamps
+14. Offering marks
+15. Visitor signs
+16. Red patches

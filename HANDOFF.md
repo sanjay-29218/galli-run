@@ -1,4 +1,6 @@
-# Galli Run: handoff (28 Dec 2026)
+# Galli Run: handoff (29 Dec 2026)
+
+Online since 29 December: the simple version (commit 069247a). What is described here is the big upgrade after it; it goes online only when the user says so.
 
 Open-world browser game set in the real Kathmandu Valley. Moved from
 `~/.t3/scratch/2026-12-27-i-m-thinking-of-creating-fea92d9d` (left there as a backup, do not edit it).
@@ -14,7 +16,7 @@ Open-world browser game set in the real Kathmandu Valley. Moved from
 
 ## Where things are
 
-`npm run build` writes `dist/Galli-Run.html`, one offline file. `npm test` checks data, routes, movement, walls, riding and the hand-built places without a browser (about 8 s).
+`npm run build` writes `dist/Galli-Run.html`, one offline file. It also writes `dist/site/`, the same game in pieces for the internet (`GALLI_SITE=1` for a build with `GALLI_OUT`). `npm test` checks data, routes, movement, walls, riding and the hand-built places without a browser (about 8 s).
 
 `ENGINE.md` explains every module, the coordinates, the texture ids, the budgets and the rules for several people working at once. Read it first. `src/places/CONTRACT.md` and `src/landmarks/CONTRACT.md` explain how a famous place is built.
 
@@ -58,6 +60,8 @@ In a local copy (or online with `#fly` at the end of the address) X, or Pause an
 | `node scripts/hitch.mjs` | The longest picture when something happens for the first time. |
 | `node scripts/soak.mjs` | Laps of the valley; memory must settle. |
 | `node scripts/perf.mjs` | Frame times on desktop and in a phone-sized window with a 4× slower processor. |
+| `node scripts/jobs-play-check.mjs` | Every job except the fight, the album and the flags, played from its real start to its end by Auto and by three scripted people (careful, good, quick), in Node without traffic or people. Writes `checks/jobs-play/table.md` with times against medals and pay. About a minute. |
+| `node scripts/jobs-page-check.mjs out id:keys,id:touch,id:auto` | The same for a few named jobs in the real page at real speed, with traffic and people. |
 | `node scripts/play-jobs.mjs out` | One job of every kind from start to finish in the page. |
 | `node scripts/play-air.mjs out` | Boards the helicopter, flies, lands, takes a taxi. |
 | `node scripts/chauffeur.mjs out taxi x,z x,z hour seconds rain` | Drives a real route with the keys and logs stops, frame times and screenshots. |
@@ -67,42 +71,60 @@ In a local copy (or online with `#fly` at the end of the address) X, or Pause an
 | `node scripts/mouse-check.mjs` | Mouse look, buttons, V, map, pause, settings and the refused case. Headless browsers never grant pointer lock, so it uses a stand-in; `--window` opens a real window and takes over the mouse. |
 | `node scripts/run-over-check.mjs` | Drives at people fast, slowly, with the horn and at protected people, and counts who is hit. |
 | `node scripts/bump-check.mjs`, `play-bump.mjs` | Bump rules without a browser, then 90 collisions in the page with pictures in `checks/bump`. |
-| `node scripts/fight-check.mjs`, `play-fight.mjs` | Health, combos, crashes into walls and parked cars; the same with real keys in the page. |
+| `node scripts/fight-check.mjs`, `fight-play-check.mjs`, `play-fight.mjs` | Health, combos, whether thinking beats mashing one key, crashes into walls and parked cars; the same with real keys in the page. |
 | `node scripts/death-check.mjs`, `play-death.mjs` | Lethal hits, protected roles, vehicle speeds, passing and recycling. Headless pictures of contact, rest and eight seconds later go in `checks/death`. |
 | `node scripts/crash-check.mjs out` | Head-on, rear and side crashes with moving traffic; nothing may end up inside anything. |
 | `node scripts/shops-check.mjs` | Signs with OpenStreetMap names. |
 | `node scripts/open-check.mjs old.html` | Opening times, old and new build in turn. |
 | `node scripts/early-check.mjs out` | Presses Play at once and mashes keys while crowd and traffic are still arriving, on desktop and a slow phone. Look at its pictures: the numbers alone once passed with no city. |
 | `node scripts/drawn-check.mjs out` | Everything on screen is drawn where the game says it is: crowds, aircraft, traffic police, rides. Run it after any change to matrices. |
+| `GALLI_SITE_DIR=dist/site node scripts/site-check.mjs faults` | The online folder: second visit, missing and stalled packs, no connection, phone, quality hook. `speed old.html` with `RATES=40,12` or `RATES=4g` measures times and bytes. `ONLY=offline,phone` picks cases. |
 | `node scripts/arrive-check.mjs old.html` | When people, traffic and the last shader arrive after an instant Play, old and new build in turn. |
 | `node scripts/fallback-check.mjs out` | The same without workers, without `DecompressionStream`, and in Safari's engine (`WEBKIT=path/to/pw_run.sh` if Playwright's own copy is missing). |
 | `node scripts/long-check.mjs [seconds] [ms] [route…]` | The slowest pictures of a ride and the functions they were spent in. Build with `GALLI_PLAIN=1` for readable names. Start here when something stutters. |
 | `node scripts/tiles-check.mjs [out.json]` | A hash of every tile's geometry at seven places and the time tile building takes. The hash must not change when only speed was the aim. |
+| `node scripts/houses-check.mjs` | Neighbouring houses differ, setbacks stay inside their plots, commercial fronts fit. |
+| `node scripts/compare-builds.mjs a.html b.html …` | Milliseconds per picture of several builds, measured in turn in one browser. `QUALITY`, `VIEWS`, `ROUNDS`. Run it on a quiet machine after every change to a shader. |
+| `node scripts/nan-find.mjs eye at [hour]` | Watches one view for invalid (black) pixels and names the mesh that draws them. |
 | `node scripts/gpu-check.mjs`, `gpu-pictures.mjs`, `cpu-check.mjs` | Graphics and processor cost of fixed scenes, old and new build in turn. |
 
 Browser checks use `GALLI_OUT` to pick the build to test.
 
+`node scripts/duty-check.mjs` checks taxi duty from the nearest stand, Auto against the player's own pin, and a job that cannot start. `node scripts/traffic-view-check.mjs Kalanki` counts the vehicles one can see: about 10 of the 12 it asks for, in both the build of 29 Dec 02:48 and today's.
+
 ## Known limits
 
+- A loop with a variable count in the big surface shader (`src/surfaces.js`) makes every pixel slower, 4.5 ms on an M4. Use fixed counts.
+- Look at Medium and Low too when the ground, water or light changes: they have their own branches (`LEVEL`), and most players get them.
+- Medium and Low have plainer water. Narrow old lanes are slow to drive, and the camera comes close to walls there. The mirrors of the cars show a painted street.
 - Never run on a real phone. The phone case is a phone-sized window on this Mac.
 - When Play is pressed the moment the page opens, the square is empty at first: bikes arrive after about 1.5 s, people after 3 s, traffic after 4 s. Waiting on the title for a few seconds hides this.
 - Only a small part of the footprints have a mapped height or floor count; the rest are estimates from area, street and neighbourhood.
 - Sides of famous places that no reference photo showed are approximate.
 - Mapped businesses use OpenStreetMap names on original signboards. Locations are estimated from footprints and nearby streets. Unmapped shops use generic trade labels. Refresh with `node scripts/fetch-shops.mjs` then `node scripts/shops.mjs` and verify with `node scripts/shops.mjs --check`.
 - Ground height comes from a 30 m survey smoothed to a 32 m grid, so short steep ramps are gentler than in life. The simulation itself is flat: height is added when drawing, and slopes only change speed.
-- The map is L-shaped: the Ring Road area, plus a wing along the Araniko Highway to Thimi and Bhaktapur. The countryside beyond is scenery.
+- The map is L-shaped: the Ring Road area, plus a wing along the Araniko Highway to Thimi and Bhaktapur. The countryside beyond is scenery, with its measured shape (`src/range/`).
 - The Kalanki underpass and flyovers are drawn at street level.
-- Footsteps, blows and crashes are CC0 recordings (`src/foley.js`); all other sound is synthesised.
+- Streets, engines, horns, bells, birds and rain are CC0 or CC-BY recordings, many from Nepal (`assets/CREDITS.md`). Still synthesised: the radio, the title music, Tihar lamps and damaru, the turbine and the turbo.
 - Fight moves are animated by hand in `src/fight-pose.js`: the avatar library has no recordings of fighting.
 - Traffic can still bunch up for a while at the busiest old-town junctions.
-- After the map changes, bake in this order: `scripts/prepare.mjs` → `passages-check.mjs --bake` → `facades.mjs --map` → `src/dressing-layout.js` → `scripts/straits.mjs` → `missions-check.mjs --bake` → `src/land-use.js` → `src/land-layout.js`. After places or ground change: `scripts/terrain.py` (needs numpy, scipy, tifffile, imagecodecs) → `scripts/far-land.mjs` → `terrain-check.mjs`. Building numbers of the first 248,583 must stay as they are; new areas are appended. `scripts/east-check.mjs old-valley.bin` proves it.
+- After the map changes, bake in this order: `scripts/prepare.mjs` → `passages-check.mjs --bake` → `facades.mjs --map` → `src/dressing-layout.js` → `scripts/straits.mjs` → `missions-check.mjs --bake` → `src/land-use.js` → `src/land-layout.js`. After places or ground change: `scripts/terrain.py` (needs numpy, scipy, tifffile, imagecodecs) → `scripts/far-land.mjs` → `scripts/mountains.py` and `scripts/mountains.mjs` → `terrain-check.mjs`. Building numbers of the first 248,583 must stay as they are; new areas are appended. `scripts/east-check.mjs old-valley.bin` proves it.
 - Weather and the time of day are simulated. Nothing is fetched while playing.
+
+- Raising the level in Settings gives the finer picture at once; the closest vehicle models come with the next visit, and Settings says so.
+- After a change from High to Low the fine wall picture stays in memory (about 100 MB) until the next visit.
 
 ## Next steps
 
 1. Try it on a real budget Android phone and an iPhone.
 2. The rest of Patan's and Bhaktapur's courtyards, Changu Narayan, Budhanilkantha.
 3. Flyovers and underpasses: ground height is real (`src/terrain.js`, baked by `scripts/terrain.py` from `research/valley.tif`), but every road lies on the ground. Kalanki's underpass is still at street level. `research/heights-valley.json` holds building heights, not terrain.
+
+### Order of a release
+
+1. Publish the room server first (`server/README.md`). Pages already open keep working with it: it translates new vehicles and gestures for them. A new page on the old server also works, but friends then see the old vehicles and no gestures.
+2. Then push the page, as one squashed commit. The local `safety/shared` branch is a private history of snapshots and is never pushed.
+3. Pages that were open before learn of the new version by themselves (`replaced` in `src/open-start.js`): on the title they start it, in play they say so.
 
 ## Credits to sort out before publishing
 
@@ -115,3 +137,10 @@ Browser checks use `GALLI_OUT` to pick the build to test.
 ## Loading over the internet
 
 Online the one HTML file arrives a piece at a time, and the game starts before the end of it is there. Anything read synchronously (`galliBlobSync`) must be in the first tier of `scripts/build.mjs`, before `galliOpen.start()`. `node scripts/stream-check.mjs` serves a build at four speeds and checks that the 3D city starts; `node scripts/live-check.mjs` plays the public page. Opening the file from disk never shows this kind of fault, so run stream-check before every push.
+
+## Graphics settings and the tester's link (29 December)
+
+- High and Ultra start at a moderate inner picture (`start` in `src/quality.js`) and grow to the full canvas while the chip has room. `src/bench.js` times the chip for about 25 ms at every visit; `advice()` and `strain()` feed the "recommended" and "heavy" labels.
+- Settings > Graphics (`src/graphics-menu.js`): each part may follow another level (`PARTS`, `customise`, `recipe`); the dials are shared uniforms in `src/look.js`.
+- `node scripts/play-server.mjs` serves the game on this computer only, with "Send picture (9)" and "Record (0)". They arrive in `checks/reports/` and one line each in `inbox.log`. Nothing of it is in the published page. Test: `scripts/report-check.mjs`.
+- `scripts/retina-speed.mjs` measures picture size and pace on a sharp screen; `scripts/faint-ab.mjs` takes five views for comparing two builds.

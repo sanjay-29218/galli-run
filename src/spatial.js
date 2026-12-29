@@ -1,8 +1,46 @@
 import {compoundSolids} from './compounds.js'
-import {passages} from './houses-crossings.js'
+import {passages as crossings} from './houses-crossings.js'
 import {passage} from './houses-passages.js'
+import {plan} from './houses-plan.js'
 import {TILE} from './valley.js'
 import {REACH,tileTables} from './open-tables.js'
+// A lane can miss a building by centimetres and still have no room
+// between its neighbours. Recess the ground floor under the original
+// footprint. The renderer and collision index share these same arcades.
+const passages={...crossings,
+  177830:[55864,55865],177832:[55864,55865], // Shakti Binayak Marg
+  89778:[107180,107181],89772:[107180,107181], // Musu Ganesh Marg
+  213006:[49605,49606],213016:[49605,49606],
+  // Ground-floor jambs within 54 cm of the mapped centre at the
+  // scooter stalls from solid-check --roads and the five field routes.
+  6027:[146108],20876:[123471],20889:[123471],45585:[110278],45587:[110278],
+  45591:[110278],49667:[88693],59786:[136269],69713:[135973],76922:[109407],
+  76930:[109407],79960:[95821],83637:[96613],83638:[96613],83639:[96613],
+  97230:[105101],106218:[3038],106327:[1695],108689:[101733,101734],108697:[101733,101734],
+  109774:[1882],109781:[1882],113017:[2347,2348,2349],113025:[2347,2348,2349],113052:[2339],
+  113069:[2339],113083:[2410],113103:[2410],113128:[2556],113137:[2556],
+  113158:[2716],113178:[2501],114919:[2438],114944:[2416],114945:[2416,2417],
+  117052:[2698],117067:[2698],117107:[2695],117951:[103399],119006:[2623,2624],
+  119008:[2623,2624],119018:[2623],119029:[2637],119033:[2637],119042:[2630],
+  119043:[2630],120947:[1352],121000:[2668,2669],121001:[2668,2669],125048:[2681],
+  125049:[2681],126681:[92346],131340:[93180],134317:[131119],140127:[102171],
+  140128:[102171],141059:[20395],141100:[20395],143357:[43312],143364:[43312],
+  143378:[43312],145206:[43312],146777:[21267,21268],146781:[21267,21268],146784:[21267],
+  177632:[53371],186636:[52087],186649:[52087],186798:[67990],187781:[51560],
+  189524:[16834,16835],189525:[16834,16835],190634:[15056],196052:[11576],196070:[11576],
+  196071:[11576],196072:[11576],196078:[11576],196643:[48441],196649:[48441],
+  197711:[14563],198400:[51768,51769],198401:[51768,51769],198653:[52383,52384,52385],198656:[52383,52384],
+  201122:[46946],201434:[50776,50777],201438:[50777],201459:[50776,50777],216639:[26279],
+  219242:[63730],223049:[34258,34259],223050:[34258,34259],223056:[34259],230431:[26871],
+  230438:[26871],231153:[62537],233821:[33423],234891:[63977],254088:[153840],
+  254091:[153840],256053:[170532],
+  // Include the opposite jamb and the approach at the end of the bend.
+  125051:[2681],125047:[2681],230434:[26871],230442:[26871],83636:[96613],
+  140126:[102171],140139:[102171],20885:[123471],20887:[123471],
+  224485:[34257],224488:[34257],4309:[144614],121240:[94415],
+  // The delivery scooter needs both faces of the dogleg below Kopan.
+  49172:[140339,140340],49173:[140337,140338],49178:[140337],
+}
 // Shared metre-space index for placement, walking and camera collision. The valley has a
 // quarter of a million buildings, so everything here is worked out for one small cell at a
 // time, the first time somebody asks about it.
@@ -60,7 +98,11 @@ export function cityIndex(data,places=[],compounds=true,prepared){
     const n=b[6],ids=passages[n]
     if(!ids)return
     if(!openings.has(n)){
-      const arch=passage(b,b.poly??=outline(b[0]),ids.filter(id=>id<total).map(lane))
+      // At these bends the jamb continues past the node. Leave room
+      // for a scooter to straighten before its rear wheel enters.
+      const lanes=ids.filter(id=>id<total).map(id=>
+        id===2681||id===102171?{...lane(id),approach:2.6}:lane(id))
+      const arch=passage(b,b.poly??=outline(b[0]),lanes)
       // The boundary can have multiple disjoint loops. Iterate independent
       // pairs instead of joining them with invisible solid edges.
       if(arch)arch.edges=arch.walls.flatMap(([a,b])=>[a,b])
@@ -103,7 +145,7 @@ export function cityIndex(data,places=[],compounds=true,prepared){
   const bridge=(x,z)=>{const hit=nearest(x,z);return !!hit&&hit.d<hit.lane.w/2-.1}
   // House bounds come from the cell scan. Solids already include a
   // 1.7 m margin. Cut-throughs have independent edges, so test in full.
-  const outside=(w,x,z,r)=>!w.arch&&(x+r<w.l||x-r>w.r||z+r<w.t||z-r>w.u)
+  const outside=(w,x,z,r)=>!w.arch&&(x+r<w.l||x-r>w.r||z+r<w.t||z-r>w.u||w.poly.enabled&&!w.poly.enabled())
   function inside(x,z,r=0,exclude=null){
     const walls=here(x,z).walls
     for(let k=0;k<walls.length;k++){
@@ -209,8 +251,11 @@ export function cityIndex(data,places=[],compounds=true,prepared){
           if(d<best){best=d;px=u;pz=v}
         }
         const d=Math.sqrt(best),need=inPoly?r+d:r-d
-        if(need<=worst||d<1e-9)continue
+        if(need<=worst)continue
         if(water&&(dry??=bridge(x,z)||raised(x,z)>.3))continue
+        // Exactly on an edge there is no unique outward direction.
+        // Refuse this move instead of reporting the full circle clear.
+        if(d<1e-9)return null
         const k=(inPoly?1:-1)*need/d
         worst=need;mx=(px-x)*k;mz=(pz-z)*k
       }
@@ -256,12 +301,19 @@ export function cityIndex(data,places=[],compounds=true,prepared){
     }
     return odd
   }
+  // Estimate an untagged roof with the same plan as its visible walls.
+  // Compute only for flight queries, never for pedestrians or water.
+  function wallHeight(b,arch){
+    if(arch)return arch.top
+    if(!b.poly||b[3]||b[4]||b[6]<0)return b[2]*.1
+    return b.visualHeight??=plan(b,b.poly).h
+  }
   // Highest roof over a point, null over open ground.
   function roof(x,z){
     let top=peakAt(x,z)
     for(const {poly,b,water,arch} of here(x,z).walls){
       if(water||skip(b))continue
-      const h=arch?arch.top:b[2]*.1
+      const h=wallHeight(b,arch)
       if(h>(top??0)&&within(poly,x,z))top=h
     }
     return top
@@ -274,7 +326,7 @@ export function cityIndex(data,places=[],compounds=true,prepared){
     for(let pass=0;pass<6;pass++){
       let worst=1e-6,mx=0,mz=0
       for(let i=floor(x-r);i<=floor(x+r);i++)for(let j=floor(z-r);j<=floor(z+r);j++)for(const {poly:ring,b,water,arch} of cell(i,j).walls){
-        if(water||skip(b)||(arch?arch.top:b[2]*.1)<=y)continue
+        if(water||skip(b)||(wallHeight(b,arch))<=y)continue
         // Too wide for any archway: an aircraft meets the building as a whole.
         const below=arch&&r<1.5&&y<(arch.clearance?arch.clearance(x,z):arch.low),poly=below?arch.edges:ring
         let best=Infinity,px=0,pz=0

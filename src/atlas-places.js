@@ -1,4 +1,5 @@
 import {places} from './places/index.js'
+import {byName} from './atlas-facts.js'
 
 // Neighbourhood nodes in research/osm/places.json.gz. Junctions use the
 // corresponding road intersection in roads.json.gz, not the suburb centroid.
@@ -43,39 +44,27 @@ export const junctions=[
 ].map(([name,x,z])=>({name:name+' Chowk',short:name,ne:areas.find(a=>a.name===name).ne+' चोक',
   at:[x,z],junction:true,fact:'This junction is on Kathmandu’s Ring Road.'}))
 
+// Symbol and short name; the sentence about each place is in map-facts.js.
 const guide={
-  'Bhaktapur Durbar Square':['palace','The Golden Gate opens into the palace courtyards beside the 55-Window Palace.','Bhaktapur Durbar'],
-  'Nyatapola Temple':['pagoda','Five pairs of guardians flank the steps up from Taumadhi Square.'],
-  'Bhairavnath Temple':['pagoda','This three-tiered temple overlooks Taumadhi Square.'],
-  Swayambhunath:['stupa','A long staircase climbs the eastern slope to this hilltop stupa.'],
-  Boudhanath:['stupa','The white dome is encircled by a walking route lined with shops.'],
-  Pashupatinath:['pagoda','The temple stands on the west bank of the Bagmati River.'],
-  Dharahara:['tower','The rebuilt white tower stands just east of the old Dharahara memorial.'],
-  'Rani Pokhari':['pagoda','A footbridge leads from the west bank to the temple in the pond.'],
-  'Patan Durbar Square':['palace','The former royal palace houses the Patan Museum.'],
-  'Narayanhiti Palace Museum':['palace','The former royal residence is now a museum at the head of Durbar Marg.','Narayanhiti'],
-  'Singha Durbar':['palace','The palace complex houses offices of Nepal’s government.'],
-  'Tribhuvan International Airport':['plane','The runway runs northeast to southwest, east of the city centre.','Tribhuvan Airport'],
-  'Dasharath Rangasala':['stadium','An athletics track surrounds the football pitch.'],
-  'Garden of Dreams':['garden','Grass terraces edged in brick form an open-air theatre beside the garden pools.'],
-  'Maitighar Mandala':['mandala','A circle of painted lotus petals fills a square on this traffic island.'],
-  'International Convention Centre':['palace','A broad forecourt separates the hall from the main gate in New Baneshwor.','Convention Centre'],
-  'Golden Temple':['pagoda','A pair of stone lions guards the entrance to this monastery in Patan.'],
-  Kumbheshwar:['pagoda','A row of bells hangs beneath the temple’s broad lower roof.']
+  'Bhaktapur Durbar Square':['palace','Bhaktapur Durbar'],'Nyatapola Temple':['pagoda'],'Bhairavnath Temple':['pagoda'],
+  Swayambhunath:['stupa'],Boudhanath:['stupa'],Pashupatinath:['pagoda'],Dharahara:['tower'],'Rani Pokhari':['pagoda'],
+  'Patan Durbar Square':['palace'],'Narayanhiti Palace Museum':['palace','Narayanhiti'],'Singha Durbar':['palace'],
+  'Tribhuvan International Airport':['plane','Tribhuvan Airport'],'Dasharath Rangasala':['stadium'],'Garden of Dreams':['garden'],
+  'Maitighar Mandala':['mandala'],'International Convention Centre':['palace','Convention Centre'],'Golden Temple':['pagoda'],Kumbheshwar:['pagoda']
 }
-export const highlights=places.map(({name,ne,at,stops})=>{
-  const [icon,fact,short]=guide[name]??['pagoda','This is one of the valley’s hand-built landmarks.']
-  return {name,ne,at,stop:stops[0].slice(0,2),icon,fact,short}
+export const highlights=places.map(({name,ne,at,stops,focus=at,arrival=0,icon:symbol})=>{
+  const [icon,short]=guide[name]??[symbol??'pagoda']
+  return {name,ne,at:focus,stop:stops[arrival].slice(0,2),icon,short}
 })
 export const historic=[
-  ['Kasthamandap','काष्ठमण्डप',-317.7,229,'Kathmandu takes its name from this wooden pavilion.'],
-  ['Taleju','तलेजु',-102.7,121.7,'The temple rises above the northeastern corner of Durbar Square.'],
-  ['Akash Bhairav','आकाश भैरव',42.1,-.4,'The shrine overlooks the market at Indra Chowk.'],
-  ['Maju Dega','माजु देग',-278.8,192.4,'Broad brick steps climb to the tiered temple.'],
-  ['Annapurna','अन्नपूर्ण',318,-151.4,'The shrine stands in the heart of Asan market.'],
-  ['Ghantaghar','घण्टाघर',771.1,-167.15,'The clock tower stands just east of Rani Pokhari.','clock'],
-  ['Gaddi Baithak','गद्दी बैठक',-221.2,216.8,'White columns line the palace façade on Durbar Square.','palace'],
-  ['Shiva Parvati','शिव पार्वती',-247.4,175.9,'Shiva and Parvati look out of a carved window at the square below.'],
-  ['Kal Bhairav','काल भैरव',-188.1,141.3,'A painted stone relief of Bhairav faces the square.']
-].map(([name,ne,x,z,fact,icon='pagoda'])=>({name,ne,at:[x,z],fact,icon}))
+  ['Kasthamandap','काष्ठमण्डप',-317.7,229],
+  ['Taleju','तलेजु',-102.7,121.7],
+  ['Akash Bhairav','आकाश भैरव',42.1,-.4],
+  ['Maju Dega','माजु देग',-278.8,192.4],
+  ['Annapurna','अन्नपूर्ण',318,-151.4],
+  ['Ghantaghar','घण्टाघर',771.1,-167.15,'clock'],
+  ['Gaddi Baithak','गद्दी बैठक',-221.2,216.8,'palace'],
+  ['Shiva Parvati','शिव पार्वती',-247.4,175.9],
+  ['Kal Bhairav','काल भैरव',-188.1,141.3]
+].map(([name,ne,x,z,icon='pagoda'])=>({name,ne,at:[x,z],icon}))
 export const metres=d=>d>=1000?(d/1000).toFixed(1)+' km':Math.ceil(d)+' m'

@@ -1,3 +1,4 @@
+import {look} from './look.js'
 import {Color,Vector3,Vector4,MathUtils} from 'three'
 import {kathmandu,presets} from './weather.js'
 
@@ -54,13 +55,22 @@ export function headlights(){
   }
   return {uniforms:{playerCar,beamCount:count,beamPos:{value:lamps},beamAxis:{value:axes},bodyLength:{value:body}},setHeadlights,follow}
 }
+// By the hour: share of lit windows, and of the traffic.
+const windows=[[0,.07],[2,.035],[4.4,.04],[5.6,.2],[7,.16],[17.4,.1],[18.4,.4],[19.5,.5],[21,.44],[22,.3],[23,.15],[24,.07]]
+const roads=[[0,.12],[2,.06],[4.5,.12],[6,.6],[8,1],[18.5,1],[20,.85],[21,.7],[22.5,.35],[24,.12]]
+function curve(list,h){
+  let i=1
+  while(list[i][0]<h)i++
+  const [a,p]=list[i-1],[b,q]=list[i]
+  return p+(q-p)*(h-a)/(b-a)
+}
 export function atmosphere(u,ambient,sun){
   let hour=9.15,goal=hour,mode='cycle',day=96
   const now={...presets.sun},target={...now}
   const scratch=new Color(),mix=(c,r,g,b,t)=>c.lerp(scratch.setRGB(r,g,b),t)
   const solarDir=new Vector3(),skyTop=new Color(),direct=new Color(),bounce=new Color()
   Object.assign(u,{solarDir:{value:solarDir},skyTop:{value:skyTop},direct:{value:direct},bounce:{value:bounce},
-    cloud:{value:0},mist:{value:0},flash:{value:0},dusk:{value:0},damp:{value:0}})
+    cloud:{value:0},mist:{value:0},airAmount:look.haze,flash:{value:0},dusk:{value:0},damp:{value:0},evening:{value:new Vector4(0,0,1,12)}})
   function setTime(h,play='paused',instant=false){
     if(play==='now'){
       const live=kathmandu()
@@ -99,24 +109,28 @@ export function atmosphere(u,ambient,sun){
     const flash=smooth(rain,.65,.98)*(.62*Math.exp(-bolt*17)+.27*Math.exp(-Math.abs(bolt-.22)*26))
     u.flash.value=flash;u.cloud.value=cloud;u.mist.value=fog;u.dusk.value=dusk*(1-grey)
     u.wet.value=rain;u.night.value=night
+    // Lamps and windows come on from ten to six, while the sky is still bright.
+    u.evening.value.set(1-smooth(y,-.04,.112),curve(windows,hour),curve(roads,hour),hour)
     // Precipitation stops before the road dries. A weather preset snapped
     // with instant=true also resets the film, keeping QA views independent.
     u.damp.value=Math.max(rain,u.damp.value-dt*(.025+.035*high))
-    const power=(.037+(1.32+.37*high)*smooth(y,-.042,.15))*(1-.96*grey)*(1-.55*fog)
+    const power=(.037+(1.22+.32*high)*smooth(y,-.042,.15))*(1-.96*grey)*(1-.55*fog)
     u.sunPower.value=power
     // The moon takes over below the horizon, while direct light is at its minimum.
     u.sunDir.value.copy(solarDir).multiplyScalar(y<-.04?-1:1)
     direct.setRGB(1,.315,.085)
-    mix(direct,1,.91,.74,high)
+    mix(direct,1,.834,.604,high)
     mix(direct,.45,.64,1,night)
     direct.multiplyScalar(power)
-    bounce.setRGB(.034,.054,.101)
+    bounce.setRGB(.054,.069,.108)
     mix(bounce,.087,.121,.216,twilight)
-    mix(bounce,.25,.32,.48,daylight)
+    mix(bounce,.344,.382,.576,daylight)
     // Sky fill plus sun reflected from ochre brick, pale stone and dust.
-    mix(bounce,.55,.555,.59,high)
-    mix(bounce,.30,.266,.35,dusk*.32*(1-grey))
+    mix(bounce,.476,.56,.724,high)
+    mix(bounce,.49,.45,.61,dusk*.94*(1-grey))
     mix(bounce,.58,.635,.70,grey*daylight)
+    // The streets lie in shade before the sky above them darkens.
+    bounce.multiplyScalar(1-.72*(1-smooth(y,.0,.1))*smooth(y,-.21,-.06))
     bounce.multiplyScalar(1-(.44-.24*night)*rain).addScalar(flash*.54)
     skyTop.setRGB(.002,.005,.019)
     mix(skyTop,.018,.043,.143,twilight)
@@ -124,8 +138,8 @@ export function atmosphere(u,ambient,sun){
     mix(skyTop,.054,.235,.60,high)
     mix(skyTop,.22,.285,.36,grey*daylight)
     skyTop.multiplyScalar(1-.51*rain).addScalar(flash)
-    const haze=u.fogColor.value.setRGB(.019,.037,.083)
-    mix(haze,.238,.246,.415,twilight)
+    const haze=u.fogColor.value.setRGB(.042,.046,.072)
+    mix(haze,.315,.232,.437,twilight)
     mix(haze,.80,.92,1.08,daylight)
     mix(haze,.66,.745,.81,grey*daylight)
     haze.multiplyScalar(1-.47*rain).addScalar(flash)

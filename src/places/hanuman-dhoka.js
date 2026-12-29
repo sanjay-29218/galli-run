@@ -68,6 +68,7 @@ function* draw(b,d){
   }
   box(p,0,3.86,4.44,.16,3.54,.42,gold,28)
   for(const i of [-1,0,1]){
+    yield
     const x=i*1.43
     box(p,x,3.53,1.44,.5,4.25,1.82,blue,50)
     statue(b,i?'king':'garuda',p(x,3.8),4.25,p.a,i?.74:.82,gold,56,1,true)
@@ -107,4 +108,6 @@ function* draw(b,d){
   }
 }
 export const hanumanDhoka={name:'Hanuman Dhoka Gate',ne:'हनुमानढोका',at:p(0,0),radius:14,ids:[1117943799],solids,floor,
-  stops:[[...p(-1,8.9),'Hanuman statue']],draw:withStatues(draw,29000)}
+  // The Hanuman statue is inside the enclosed palace compound. Collect
+  // the album stamp and prayer flag at the public north doors instead.
+  stops:[[-192,158,'North palace doors']],draw:withStatues(draw,29000)}

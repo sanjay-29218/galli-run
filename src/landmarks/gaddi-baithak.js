@@ -10,7 +10,7 @@ export function gaddiBaithak(batch,b,detail){
   const glass=0x17232b, paint=0x506169, rail=0x34454c, iron=0x302e2a
   const sides=[-1,1], floor=4.1, ceiling=12.56, roof=14.15
   const distance=([x,z],[X,Z])=>Math.hypot(x-X,z-Z)
-  const wall=(p,q,y,h,col=white,id=42)=>batch.wall(p,q,y,y+h,col,id,distance(p,q)/3,h/3)
+  const wall=(p,q,y,h,col=white,id=51)=>batch.wall(p,q,y,y+h,col,id,distance(p,q)/3,h/3)
   const edge=(i,y,h,col,id)=>wall(corners[i],corners[(i+1)%22],y,h,col,id)
 
   // Each elevation runs left to right as viewed from outside, depth positive
@@ -51,7 +51,7 @@ export function gaddiBaithak(batch,b,detail){
         quad([l,q,v,u],white)
         quad([l,q,arc(i+1,r,back),arc(i,r,back)],shade)
         if(open){
-          quad([u,v,[v[0],d,ceiling],[u[0],d,ceiling]],lime,42)
+          quad([u,v,[v[0],d,ceiling],[u[0],d,ceiling]],lime,51)
         }else{
           triangle([[x,back,y],arc(i,r,back),arc(i+1,r,back)],glass)
           if(detail){
@@ -102,7 +102,7 @@ export function gaddiBaithak(batch,b,detail){
 
     function column(x,d,r=.46){
       const w=2*r+.29
-      box(x,d,w,w,floor,detail ? 1.2:1.31,lime,42)
+      box(x,d,w,w,floor,detail ? 1.2:1.31,lime,51)
       if(detail)box(x,d,w+.07,w+.07,5.25,.16)
       const n=detail ? 36:8
       // Slight taper with twelve shallow channels cut into each drum.
@@ -204,8 +204,8 @@ export function gaddiBaithak(batch,b,detail){
   for(const k of sides){
     // Leave the southwest corner clear of the south pavilion's window.
     const outer=k>0 ? 6.98:8.81
-    box(k*(5.14+outer)/2,-2.72,outer-5.14,3.02,floor,ceiling-floor,0xd6d2cb,42)
-    box(k*8.19,-.77,1.25,1.28,floor,ceiling-floor,white,42)
+    box(k*(5.14+outer)/2,-2.72,outer-5.14,3.02,floor,ceiling-floor,0xd6d2cb,51)
+    box(k*8.19,-.77,1.25,1.28,floor,ceiling-floor,white,51)
     if(detail)for(let j=0;j<13;j++)face(k*8.19,-.1,1.25,5.59+j*.51,.028,stone)
   }
   wall(west.p(-5.2,-3.97),west.p(5.2,-3.97),floor,ceiling-floor,0xb9b6b3)
@@ -226,7 +226,7 @@ export function gaddiBaithak(batch,b,detail){
     for(const x of [6.05,7.13])west.column(k*x,-.55,.49)
   }
   west.cornice(0,-.72,17.64,3.6)
-  box(0,-1.03,10.46,.47,roof,1.06,lime,42)
+  box(0,-1.03,10.46,.47,roof,1.06,lime,51)
   if(detail){
     slab(0,-.75,10.52,.17,14.46,.11)
     slab(0,-.75,10.52,.17,14.98,.1)
@@ -290,10 +290,10 @@ export function gaddiBaithak(batch,b,detail){
   }
   for(const k of sides){
     const x=k*8.01
-    box(x,.02,1.47,1.19,0,5.24,white,42)
+    box(x,.02,1.47,1.19,0,5.24,white,51)
     slab(x,.02,1.67,1.42,5.18,.23)
     if(!detail)continue
-    box(x,.02,1.62,1.35,0,1.75,lime,42)
+    box(x,.02,1.62,1.35,0,1.75,lime,51)
     for(let j=0;j<6;j++)box(x,.02,1.55,1.29,1.81+j*.55,.485,lime)
     drum(x,.04,5.41,.191,.24,.13,iron)
     drum(x,.04,5.65,.105,1.49,.066,rail)
@@ -332,7 +332,7 @@ export function gaddiBaithak(batch,b,detail){
   for(const [side,w] of [[south,start],[end,8.64]]){
     const x=w/2
     const cut=side===south ? 1.48:0
-    side.box(x+cut/2,-2.58,w-cut,3.56,floor,ceiling-floor,0xd6d2cd,42)
+    side.box(x+cut/2,-2.58,w-cut,3.56,floor,ceiling-floor,0xd6d2cd,51)
     for(const k of sides){
       const width=k<0 ? 2.13-cut*.5:2.13
       const u=x+k*(x-2.13+width/2)
@@ -380,7 +380,7 @@ export function gaddiBaithak(batch,b,detail){
       }
     }
     if(!detail){
-      side.face(x,.01,w,.4,3.34,lime,42)
+      side.face(x,.01,w,.4,3.34,lime,51)
       return
     }
     // The opening surrounds close the sides of the dressed stone courses.

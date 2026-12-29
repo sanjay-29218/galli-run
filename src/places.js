@@ -1,3 +1,4 @@
+import {Q} from './quality.js'
 import {wheelMaterial} from './life-wheels.js'
 import {Batch} from './batch.js'
 import {places} from './places/index.js'
@@ -7,7 +8,8 @@ import {floodMaterial} from './floodlights.js'
 // detail nearby and simplified further away.
 // `hazy` is the same surface seen through less haze, for icons on the skyline.
 export function createPlaces(scene,distant,material,hazy,small,index){
-  const near=small?60:110,keep=small?3:7,list=places.map(p=>({p,mesh:null,level:-1,near:null,used:0}))
+  // A runway, terminal and remote apron share one destination but stream independently.
+  const keep=small?3:7,list=places.flatMap(p=>p.sections??p).concat(index.courts??[]).map(p=>({p,mesh:null,level:-1,near:null,used:0}))
   let turn=0,half=null
   function show(e,level,mesh){
     if(e.mesh){e.mesh.removeFromParent();if(e.mesh!==e.near)e.mesh.geometry.dispose()}
@@ -16,12 +18,12 @@ export function createPlaces(scene,distant,material,hazy,small,index){
   }
   // Drawing a place takes 10 to 25 ms, so only one is worked on per picture: first its
   // shape, then its mesh. Until then the old one stays up. The last few are kept.
-  return (focus,first,preparing=false)=>{
+  return (focus,first,preparing=false,ms=3)=>{
     let changed=false,budget=first?Infinity:1,pending=false
     turn++
     const want=e=>{
       const d=Math.hypot(e.p.at[0]-focus[0],e.p.at[1]-focus[1])-e.p.radius
-      return d<near+(e.level===1?15:0)?1:d<(e.p.far??420)?0:-1
+      return d<(e.p.near??(small?60:110))*Q.places+(e.level===1?15:0)?1:d<(e.p.far??420)?0:-1
     }
     // The player turned back before it was done.
     if(half&&want(half.e)!==half.level)half=null
@@ -49,11 +51,19 @@ export function createPlaces(scene,distant,material,hazy,small,index){
         }while(first&&half.parts)
         if(!first)continue
       }
-      const {batch}=half;half=null
+      const {batch}=half
       const skin=level?(e.closeMat??=floodMaterial(material,e.p)):(e.farMat??=floodMaterial(hazy,e.p))
-      const mesh=batch.finish(wheelMaterial(skin,batch,e.p))
+      // The mesh of a large court takes 100 ms: a few milliseconds of it per picture.
+      half.mesh??=batch.finishing(wheelMaterial(skin,batch,e.p))
+      const begin=performance.now()
+      let made
+      do made=half.mesh.next()
+      while(!made.done&&(first||performance.now()-begin<ms))
+      if(!made.done)continue
+      const mesh=made.value
+      half=null
       // Tell the city how tall it is, once, so aircraft can fly round it.
-      if(mesh&&!e.known){index.shapeOf(batch.data,10);e.known=true}
+      if(mesh&&!e.known&&!e.p.decor){index.shapeOf(batch.data,10);e.known=true}
       if(level)e.near=mesh
       show(e,level,mesh);changed=true
     }

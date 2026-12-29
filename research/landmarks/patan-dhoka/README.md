@@ -9,3 +9,24 @@
 - [9.jpg](https://commons.wikimedia.org/wiki/File:Patan-14-Tor-2013-gje.jpg)
 
 The Patan Dhoka locality POI is away from the arch. Based on the geotagged Patan_Dhoka.jpg, ticket counter and street 124177631, the gate is on the lane south of Madan Marga. The Matrika paintings are original simplified reliefs and the dimensions are estimated from the lane and photographs.
+
+Photos studied in the realism round (looking only, never used as textures):
+- w00: https://commons.wikimedia.org/wiki/File:Patan_Gate_aka_Patan_Dhoka.jpg (CC BY-SA 4.0)
+- w01: https://commons.wikimedia.org/wiki/File:Patan_dhoka_is_located_at_lalitpur.jpg (CC BY-SA 4.0)
+- w02: https://commons.wikimedia.org/wiki/File:Alko_Dhoka_(Gate)_Imukhel_Patan_Lalitpur_Nepal_Rajesh_Dhungana_(4).jpg (CC BY-SA 4.0)
+- w03: https://commons.wikimedia.org/wiki/File:Gate_Out_Of_Patan_Lalitpur_(221931911).jpeg (CC BY 3.0)
+
+## Seen in the photographs, missing here, now built (patan-dhoka.js)
+
+- mould streaks below each cornice
+- weeds on the parapet
+- pigeons on top
+- bundles of wires
+- bulbs and garland in the arch
+- row of parked motorbikes
+- fruit carriers
+- tea table
+- welcome board
+- loaded bicycle
+- sacks, flower pots
+- people on both benches

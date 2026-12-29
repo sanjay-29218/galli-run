@@ -3,6 +3,7 @@
 // fades once the way is clear. It is kept from frame to frame, so a person who
 // is bumped goes round and never swaps sides through the body.
 import {alongBody} from './death.js'
+import {footfall} from './footwork.js'
 import {progress} from './bump.js'
 export const TOUCH=.62,CLEAR=.8
 const PAIR=.5,SLOW=1.7,FAST=4.6
@@ -149,6 +150,15 @@ export function elbow(w,list,p,walking,dt,open,manual=false){
       x=u;z=v;best=gap;w.held=.25
       if(gap>=.35**2)break
     }
+  }
+  w.footstep=!fresh&&!b&&!w.job?.route&&w.root?._rotY!=null&&
+    (!walking||w.rest>0||w.jump>0||Math.abs(w.off2?.[0]||0)+Math.abs(w.off2?.[1]||0)>.01)
+  if(w.footstep){
+    footfall(w,x,z,dt,open,walking?p:null,TOUCH)
+    x=a[0];z=a[1]
+  }else{
+    if(w.pace!=null&&!b&&!fresh&&!w.cross&&!w.job)w.player.crossFade(w.still||w.waiting?'idle':'walk',.15,(w.speed||w.natural)/w.natural)
+    w.pace=null
   }
   s[0]=x-bx;s[1]=z-bz
   a[0]=x;a[1]=z

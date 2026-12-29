@@ -13,3 +13,23 @@ Place the monument west of Jagannath, south of Kal Bhairav. Its footing and heig
 - 7 [Commons](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_(17207060993).jpg)
 - 8 [Commons](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_2020a.jpg)
 - 9 [Commons](https://commons.wikimedia.org/wiki/File:Basantapur_Durbar_Square_2020b.jpg)
+
+## Eye-level comparison
+
+Missing or understated in the first pass, including adjacent street activity. Study targets, not a completion checklist.
+
+1. Plinth joints
+2. Uneven stones
+3. Brick shade
+4. Waterline
+5. Green weathering
+6. Rubbed edges
+7. Dark sill
+8. Inscription panel
+9. Linework
+10. Grey striation
+11. Pale drying streaks
+12. Tucked offerings
+13. Grain
+14. Low birds
+15. Stone cracks

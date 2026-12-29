@@ -113,6 +113,7 @@ for(const [site,p] of Object.entries(sites)){
             assert.notEqual(c.colour,o.colour,site+' repeated '+c.kind+' paint')
         }
         if(c.bike){
+          if(c.k.family==='cycle')assert.equal(c.load,0,'no pillion on pedal bicycles')
           assert(c.shirt&&c.helmet&&c.fabric&&c.load>=0&&c.load<=3)
           paint.add(c.colour);helmets.add(c.helmet);shirts.add(c.shirt);loads[c.load]++
         }
@@ -162,6 +163,8 @@ for(const [site,p] of Object.entries(sites)){
   console.log(site,{calls,held,blinks,seen:seen.size,kinds:kinds.size,avgCars:+(count*4/times.length).toFixed(1),close:+(close*4/times.length).toFixed(2),moving:+(active*4/times.length).toFixed(1),
     left:+(100*left/n).toFixed(2),out,walls,overlap,under1m:slowest.toFixed(2),wait:wait.toFixed(2),ms:+avg(times).toFixed(3),p95:+times[Math.floor(times.length*.95)].toFixed(3)},wait>10?JSON.stringify(bad):'')
   if(site==='Kalanki'&&seconds>=300){
+    for(const kind of ['roadster','vendor','mountain','sathi','gorkha','baagh','himal','danfe','naag','yak','chari','maiti'])
+      assert(kinds.has(kind),kind+' never joined moving traffic')
     assert(calls>0,'no buses served a shelter')
     assert(held>0&&blinks>0,'missing queues or indicators')
   }

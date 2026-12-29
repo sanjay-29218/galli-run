@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import {execFileSync} from 'node:child_process'
 import {createRequire} from 'node:module'
 import {NodeIO, Logger} from '@gltf-transform/core'
 import {ALL_EXTENSIONS,EXTTextureWebP,EXTMeshoptCompression} from '@gltf-transform/extensions'
@@ -169,7 +170,7 @@ async function processModel(from,name,width,hero=false,limit=Infinity){
   for(const tex of root.listTextures()){
     const normal=hero&&root.listMaterials().some(m=>m.getNormalTexture()===tex)
     const body=hero&&root.listMaterials().some(m=>/body/.test(m.getName())&&m.getBaseColorTexture()===tex)
-    const max=normal?1024:hero&&!body?1024:width
+    const max=name==='hero'&&/opacity/.test(tex.getName())?768:normal?1024:hero&&!body?1024:width
     let img=decode(tex)
     if(/^C\d\d$/.test(name)){
       const raw=await img.removeAlpha().raw().toBuffer({resolveWithObject:true})
@@ -186,6 +187,54 @@ async function processModel(from,name,width,hero=false,limit=Infinity){
   fs.writeFileSync(out+name+'.glb',bytes)
   console.log(name,Math.round(bytes.length/1024)+' KiB',root.listMeshes().reduce((n,m)=>n+m.listPrimitives().reduce((s,p)=>s+p.getIndices().getCount()/3,0),0),'triangles',root.listTextures().length+' maps')
 }
+// The close meshes share bind transforms and UV layouts with the light
+// avatars. Only the face gets another colour map. Never duplicate clips,
+// the hero's expression shapes, or an entire set of body textures.
+async function closeModel(from,name){
+  const file=from+'.high.glb',hero=name==='hero'
+  const bytes=fs.existsSync(src+file)?fs.readFileSync(src+file):
+    execFileSync('unzip',['-p',src+'rb-high.zip',file],{maxBuffer:16e6})
+  const doc=await io.readBinary(bytes),root=doc.getRoot()
+  doc.setLogger(quiet)
+  const low=(await io.read(out+name+'.glb')).getRoot()
+  for(const node of root.listNodes()){
+    node.setWeights([])
+    if(!node.getSkin())continue
+    const match=low.listNodes().find(n=>n.getName()===node.getName())
+    const joints=s=>s.listJoints().map(n=>n.getName()).join()
+    if(!match||joints(match.getSkin())!==joints(node.getSkin()))throw Error(name+' skin order')
+  }
+  for(const mesh of root.listMeshes()){
+    mesh.setWeights([]);mesh.setExtras({})
+    for(const p of mesh.listPrimitives()){
+      const mat=p.getMaterial(),part=mat.getName()
+      for(const t of p.listTargets())p.removeTarget(t)
+      // Keep the original cutouts, including their hand-fitted edges.
+      if(/opacity/.test(part)){mesh.removePrimitive(p);continue}
+      if(hero&&/body/.test(part))refineFace(p)
+      const clean=doc.createMaterial(part)
+      if(/head/.test(part)){
+        const tex=mat.getBaseColorTexture()
+        let img=decode(tex)
+        if(name[0]==='C'){
+          const {data,info}=await img.removeAlpha().raw().toBuffer({resolveWithObject:true})
+          repaint({...info,data},name,tex.getName())
+          img=sharp(data,{raw:info})
+        }
+        const image=await img.resize(hero?2048:1024).webp({quality:hero?91:80,effort:4}).toBuffer()
+        clean.setBaseColorTexture(tex.setImage(image).setMimeType('image/webp'))
+      }
+      p.setMaterial(clean)
+    }
+  }
+  await doc.transform(prune({keepLeaves:true,keepAttributes:true}),dedup())
+  for(const ext of root.listExtensionsUsed())if(['KHR_texture_basisu','KHR_materials_specular','KHR_materials_emissive_strength'].includes(ext.extensionName))ext.dispose()
+  doc.createExtension(EXTTextureWebP).setRequired(true)
+  doc.createExtension(EXTMeshoptCompression).setRequired(true)
+  const packed=await io.writeBinary(doc)
+  fs.writeFileSync(out+name+'HD.glb',packed)
+  console.log(name,packed.length)
+}
 async function sky(){
   const buf=fs.readFileSync(src+'sky.hdr')
   const {data,width,height}=new HDRLoader().setDataType(FloatType).parse(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength))
@@ -194,13 +243,15 @@ async function sky(){
   for(let i=0;i<width*height;i++)for(let c=0;c<3;c++)scaled[i*3+c]=channel(data[i*4+c]*1.45)
   await sharp(scaled,{raw:{width,height,channels:3}}).webp({quality:93}).toFile(out+'sky.webp')
 }
+const adults=['M07','M02','M08','M17','F03','F05','F08','M03','M14','M05','M15','F06','F14','F02']
 const args=process.argv.slice(2)
 const wants=task=>!args.length||args.includes(task)
 if(wants('textures')){
  await sky()
- for(const name of ['materials','living','shops','heritage','lanes']){
+ // surfaces.mjs builds materials.webp in register with the HD atlas.
+ for(const name of ['living','shops','heritage','lanes']){
    if(!fs.existsSync(src+name+'.png'))continue
-   const {width,height,size}=await sharp(src+name+'.png').webp({quality:name==='materials'?87:89,effort:6}).toFile(out+name+'.webp')
+   const {width,height,size}=await sharp(src+name+'.png').webp({quality:89,effort:6}).toFile(out+name+'.webp')
    console.log(name,width,height,size)
  }
 }
@@ -209,12 +260,19 @@ if(wants('people')){
  await processModel('Male_Adult_10.high','hero',2048,true)
  await processModel('Male_Adult_07.high','heroDenim',1536,true)
  await processModel('Female_Adult_12.high','heroHood',1536,true)
- for(const who of ['M07','M02','M08','M17','F03','F05','F08','M03','M14','M05','M15','F06','F14','F02']){
+ for(const who of adults){
    await processModel((who[0]==='F'?'Female':'Male')+'_Adult_'+who.slice(1)+'.low',who,512)
  }
 }
 if(wants('children')||wants('people')){
  for(const [name,file] of children)await processModel(file,name,512)
+}
+if(wants('hd')||wants('people')){
+  if(!wants('people'))await processModel('Male_Adult_10.high','hero',2048,true)
+  await closeModel('Male_Adult_10','hero')
+  for(const kind of adults)
+    await closeModel((kind[0]==='F'?'Female':'Male')+'_Adult_'+kind.slice(1),kind)
+  for(const [name,file] of children)await closeModel(file.replace('.low',''),name)
 }
 if(wants('props')){
  const props={'motor-scooter':'scooter','sport-motorcycle':'moto','city-bicycle':'cycle','delivery-scooter':'cargo','potted-alley-plants':'pots','potted-red-geranium':'flowers','hiking-backpack':'bag','pottery-stall':'pottery','street-food-stall-cart':'cart','cloth-merchants-stall':'cloth','crate-of-apples':'fruit','tied-burlap-sack':'sack','strangler-fig':'fig','grey-alder':'alder','banana-plant':'palm'}

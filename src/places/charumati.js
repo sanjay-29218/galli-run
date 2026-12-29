@@ -1,3 +1,4 @@
+import {courtLife} from './court-life.js'
 import {tint} from '../batch.js'
 import {prayerWheel} from '../life-wheels.js'
 import {statue as carve,withStatues} from '../statues.js'
@@ -173,3 +174,11 @@ function* draw(b,d){
 export const charumati={name:'Charumati Stupa',ne:'चारुमती स्तूप',at:[X,Z],radius:24,ids:[112144558],solids,draw:withStatues(draw,45000),
   floor(x,z){const r=Math.hypot(x-X,z-Z);return r<=8.06?.7:r<=8.47?.5:r<=8.88?.3:floor(x,z)},
   stops:[[...p(-3,18),'Chabahil courtyard']]}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(charumati,[X,Z,.16],[
+  ['chaitya',-4.7,11.7,0,1.15,1],['chaitya',4.9,11.9,0,.95,3],['chaitya',.1,14.4,0,.8,0],['rope',9.3,12.9,-.35,5],['corn',-8.8,13.2,-.4],['litter',-8.2,11,0,4,2.6,40],
+  ['lamps',-13.6,1.4,-1.571,2.4],['stall',13.6,4.2,1.571,'flower',1,'umbrella'],['stall',13.6,7.1,1.571,'puja',3,'sheet'],['bench',-13.8,-4,-1.571],['bench',13.8,-3.4,1.571],
+  ['plant',-13.6,5.6,0,2,1.3],['shoes',3.4,-13,0],['row',-1.7,9.4,0,5,1],['row',1.7,9.4,0,5,1],['mast',-14.4,9.4,0]
+],[
+  [-8.6,11.5,0,'offer'],[12.4,4.2,-1.571,'offer'],[-12.4,1.6,1.571,'offer'],[1.6,13.2,3.142,'photo'],[-6.8,12.6,2.4,'photo']
+])

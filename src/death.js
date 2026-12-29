@@ -1,10 +1,12 @@
+import {BIKES} from './ride.js'
+
 // Distance to the segment from heels to shoulders. The player and traffic
 // ignore it, but a walker needs the full length when choosing a side.
 export function alongBody(d,x,z){
   return Math.max(-.75,Math.min(.74,(x-d.x)*d.dx+(z-d.z)*d.dz))
 }
 export function vehicleDamage(kind,car,speed,hp){
-  const cycle=kind==='cycle'
+  const cycle=kind==='cycle'||kind==='rickshaw'||BIKES[kind]?.family==='cycle'
   if(speed<6)return 0
   if(!cycle&&speed*3.6>=(car?40:48))return hp
   return Math.min(cycle?hp-1:hp,Math.round((speed-4)*(cycle?2.2:car?5.6:4.4)))
@@ -61,7 +63,7 @@ export function settle(w,dt){
   if(t===1)d.rest=true
 }
 export function recycle(w){
-  w.dead=w.reaction=w.lastLine=w.shove=w.base=w.away=w.cross=w.task=w.sees=null
+  w.dead=w.reaction=w.lastLine=w.shove=w.base=w.escape=w.cross=w.task=w.sees=null
   w.stained=w.live=w.root.visible=w.contact=false;w.newPose=true
   w.injury=null;w.immune=w.bumps=w.jump=w.hop=w.twist=w.skip=0;w.lastBump=-Infinity
 }

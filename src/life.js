@@ -1,3 +1,4 @@
+import {share} from './quality.js'
 import {perimeter} from './places/boudhanath.js'
 import {marketNear,marketStalls} from './dressing.js'
 import {shopkeepers} from './life-shops.js'
@@ -96,6 +97,10 @@ export function streetLife(scene,uniforms,index,list,open,play){
       const seat=s.bench?.43:index.level(s.x,s.z)-level
       if(seat>.31&&seat<.56)jobs.push({...s,seat,level})
     }
+    for(const place of index.visitorSites??index.places??[]){
+      if(!place.visitors||dist(p,...place.at)>place.radius+34)continue
+      for(const job of place.visitors)if(near(p,job)<32&&(!night||job.night)&&open(job.x,job.z))jobs.push(job)
+    }
     if(nearestPlace&&!night){
       for(const [x,z] of nearestPlace.stops??[]){
         if(dist(p,x,z)>32)continue
@@ -168,7 +173,8 @@ export function streetLife(scene,uniforms,index,list,open,play){
     }
     jobs.sort((a,b)=>!!b.kind-!!a.kind||near(p,a)-near(p,b))
     for(const job of jobs){
-      const free=w=>!w.dead&&!w.fight&&!w.sleep&&!w.job&&(!w.live||dist(p,...w.pos)>18)&&w.kind!=='M05'
+      const free=w=>!w.entry&&!w.dead&&!w.fight&&!w.sleep&&!w.job&&(!w.live||dist(p,...w.pos)>18)&&w.kind!=='M05'&&
+        !list.some(o=>o!==w&&o.live&&o.kind===w.kind&&dist(o.pos,job.x,job.z)<25)
       // Every spot draws its own people, or the same four stand at each temple.
       const from=Math.abs(Math.round(job.x*7.3+job.z*13.7))%list.length,others=list.slice(from).concat(list.slice(0,from))
       const w=(job.kind&&others.find(w=>free(w)&&w.kind===job.kind))||
@@ -190,10 +196,16 @@ export function streetLife(scene,uniforms,index,list,open,play){
     if(first||night!==dark||dawn!==early||refresh<0||dist(last,...p)>6){
       night=dark;dawn=early;refresh=first?.5:4;last=[...p]
       for(const w of list){
-        w.sleep=!w.dead&&!w.fight&&night&&(w.rank??w.id)%5<2&&w.kind!=='F05'&&w.kind!=='M14'
+        // A lower level keeps every so many-th place in the crowd empty, once nobody would see them go.
+        const porter=w.kind==='M05'&&!goods.some(s=>near(p,s)<32)&&(first||!w.live||dist(p,...w.pos)>30)
+        const few=share('people',small),spare=porter||few<1&&(w.rank??w.id)*.618034%1>=few&&(w.sleep||first||!w.live||dist(p,...w.pos)>25)
+        w.sleep=!w.entry&&!w.dead&&!w.fight&&(spare||night&&(w.rank??w.id)%5<2&&w.kind!=='F05'&&w.kind!=='M14')
         if(w.sleep)w.live=w.root.visible=false
       }
       plan(p,first)
+      for(const w of list)if(w.kind==='M14'&&!w.job&&!w.entry&&!w.fight&&!w.dead&&(first||!w.live||dist(p,...w.pos)>30)){
+        w.sleep=true;w.live=w.root.visible=false
+      }
     }
     for(const w of list)if(w.job){
       const j=w.job

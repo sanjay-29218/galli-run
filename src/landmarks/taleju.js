@@ -243,13 +243,13 @@ export function taleju(batch,b,detail){
         for(let m=0;m<rows;m++){
           const t=m/rows,s=(m+1)/rows
           const a=edge(u,t),b=edge(v,t),c=edge(v,s),d=edge(u,s)
-          const sheet=(level===0?[0x998663,0xac946f,0xa58f6b,0xa38e66]:
+          const sheet=(level===0?[0x85856a,0xac946f,0xa58f6b,0xa38e66]:
             [0xb29360,0xc5a572,0xc09f6b,0xb99a68])[(j+3*i+level)%4]
-          batch.quad([a,b,c,d],sheet,42)
+          batch.quad([a,b,c,d],sheet,56)
           if(detail){
             const width=j===0?.18:.046
             const strip=(p,t)=>[face(i,u*(e+(cap-e)*t)+width,e+(cap-e)*t),p[1]+.046]
-            batch.quad([[a[0],a[1]+.046],strip(a,t),strip(d,s),[d[0],d[1]+.046]],j===0?gold:brass,42)
+            batch.quad([[a[0],a[1]+.046],strip(a,t),strip(d,s),[d[0],d[1]+.046]],j===0?gold:brass,56)
             if(j===0)batch.beam(a[0],d[0],a[1]+.14,d[1]+.14,.19,gold,42)
           }
         }
@@ -281,7 +281,7 @@ export function taleju(batch,b,detail){
         batch.wall(l,r,lip-.41,lip-.1,white,32)
       }else{
         batch.drum(...a,lip-1.13,.21,.4,gold,42,.076,7)
-        batch.drum(...a,lip-.73,.06,.67,brass,42,.05,5)
+        batch.drum(...a,lip-.73,.06,.67,brass,56,.05,5)
       }
     }
   }
@@ -295,7 +295,7 @@ export function taleju(batch,b,detail){
       [[0,.56],[.62,.69],[1.29,.35],[1.72,.47],[2.17,.24],[3.06,.015]]
     for(let j=1;j<profile.length;j++){
       const [h,r]=profile[j-1],[t,w]=profile[j]
-      batch.drum(...p,y+h*s,r*s,(t-h)*s,j%3===0?brass:gold,42,w*s,n)
+      batch.drum(...p,y+h*s,r*s,(t-h)*s,j%3===0?brass:gold,56,w*s,n)
     }
   }
   spire([x,z],33.05,1,detail?10:6)

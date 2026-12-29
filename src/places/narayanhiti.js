@@ -1,3 +1,4 @@
+import {limewash,rich,visitor} from './civic.js'
 import {statue as carve,withStatues} from '../statues.js'
 import {glazing} from '../houses-glass.js'
 // The Durbar Marg axis runs through the carriage loop to way 169444000.
@@ -5,7 +6,7 @@ import {glazing} from '../houses-glass.js'
 const a=.12,C=Math.cos(a),S=Math.sin(a)
 const P=(x,z)=>[894+C*x-S*z,-974+S*x+C*z]
 const world=(x,z)=>[x,z]
-const cream=0xf4e6db,rose=0xe7b4a9,blush=0xedd0c6,stone=0xeee8de,
+const cream=0xf6e3d6,rose=0xeda893,blush=0xf2c2ab,stone=0xeee8de,
   slate=0x888e93,bronze=0x644f42,glass=0xcbd7df,gold=0xe8b040,white=0xf4f2ec
 const sides=[-1,1]
 const wings=[[-35,-15,40,21,10],[30,-14,30,20,11],[-26,-2,9,25,6],
@@ -41,6 +42,7 @@ function floor(x,z){
 }
 const trees=[]
 for(const s of sides){
+  for(let i=0;i<11;i++)trees.push([...P(-2+s*5.55,138.4+i*2),i%2?'shrub':'marigold',i%2?.8:1.1,.05])
   for(let i=0;i<8;i++)trees.push([...P(s*(52+Math.sin(i)*2),27+11*i),i%3?'silkoak':'pine',1+.15*Math.cos(i*3),0])
   for(let i=0;i<2;i++)trees.push([...P(s*(19+i*7),120+i*5),'camphor',1+i*.12,0])
   for(const x of [7,39])for(let j=0;j<66;j++)trees.push([...P(x*s,25.5+j),'hedge',1,.053,a+Math.PI/2])
@@ -51,7 +53,8 @@ for(const s of sides){
 }
 for(let i=0;i<7;i++)trees.push([666+i*20,-869+i*4,'camphor',1+.13*Math.sin(i),0])
 
-function draw(b,detail){
+function* draw(b,detail){
+  limewash(b,white,cream,rose,blush)
   let point=P,angle=a
   const material=c=>c===gold||c===bronze?56:c===white?51:c===stone?52:50
   const metres=id=>id===56?1:id>=47&&id<=51?3:2
@@ -104,7 +107,7 @@ function draw(b,detail){
       }
     }
   }
-  wings.forEach(block)
+  for(const w of wings){block(w);yield}
   // Gorkha Baithak, with its tall, narrowing curtain wall and clerestory.
   box(0,-10,15,16,16,10,cream)
   box(0,-10,16,17,25.8,2.1,blush)
@@ -118,6 +121,7 @@ function draw(b,detail){
   box(0,-1.8,14.9,1.6,10,15.7,cream,52)
   const widths=[3.55,3.44,3.22,2.82,2.28,1.72]
   for(let i=0;i<5;i++){
+    yield
     const w=widths[i],t=widths[i+1],y=10+i*3
     glazing(b,P(-w,-.92),P(w,-.92),y,y+3,glass,8,1,0,0,P(-t,-.92),P(t,-.92))
     if(detail){
@@ -134,6 +138,7 @@ function draw(b,detail){
     for(const y of [25.65,27.72])box(0,-10,16.6,18.5,y,.21,bronze)
   }
   // The separate fluted pink spire is taller than the throne room.
+  yield
   for(let i=0;i<5;i++){
     const w=6.2-i*.89
     box(22,-6,w,w,i*5,i===4?21:5,blush)
@@ -142,6 +147,7 @@ function draw(b,detail){
   }
   box(22,-6,2.6,2.6,41,2.8,bronze,56,56,.08)
   drum(22,-6,43.8,.15,.8,gold,0)
+  yield
   // Kaski entrance and stone steps
   box(0,1.35,11,5.3,0,4.09,stone,52,54)
   for(let i=0;i<20;i++){
@@ -153,6 +159,7 @@ function draw(b,detail){
   panel(0,-.9,11,4.09,4.75,bronze,31)
   hip(0,2.4,13,5.2,8.85,1.1,.28)
   for(const s of sides){
+    yield
     box(s*6,2,1.1,4,0,4.8,cream)
     b.quad([[P(s*5.45,14),0],[P(s*6.55,14),0],[P(s*6.55,4),4.1],[P(s*5.45,4),4.1]],stone,52,1,5)
     for(const x of [5.45,6.55])b.quad([[P(s*x,14),0],[P(s*x,4),0],[P(s*x,4),4.1],[P(s*x,14),.2]],stone,52,5,2)
@@ -167,9 +174,10 @@ function draw(b,detail){
       const x=s*6,y=z===4?5.3:1.54
       box(x,z,1.5,1.7,0,y,stone,52,54)
       box(x,z,1.67,1.87,y,.18,cream)
-      carve(b,s<0?'singha':'singhini',P(x,z),y+.18,a,1,0x936c48,56,detail?0:2)
+      carve(b,s<0?'singha':'singhini',P(x,z),y+.18,a,1,0x936c48,56,detail?1:2)
     }
   }
+  yield
   for(const s of sides){
     box(s*14.7,-1.3,11.2,3.6,0,9.85,rose)
     box(s*14.7,-1.3,11.5,3.9,9.85,.24,blush)
@@ -180,7 +188,7 @@ function draw(b,detail){
     }
   }
   point=east
-  annex.forEach(block)
+  for(const w of annex){block(w);yield}
   point=P
   // Low garden wings and the open screen on the east terrace.
   for(const s of sides){
@@ -203,7 +211,7 @@ function draw(b,detail){
   drive([[882,-877],[845,-885],[836,-898],[843,-963],[938,-951],[929,-886],[917,-875],[882,-877]],7,.075)
   strip(P(-21,12),P(21,12),14,.109,stone,54)
   for(const s of sides){
-    strip(P(s*23,25),P(s*23,91),32,.053,0xcce1d4,45)
+    strip(P(s*23,25),P(s*23,91),32,.053,0xbfe3ab,45)
     if(detail)for(let i=0;i<12;i++){
       const [x,z]=P(s*8.7,28+i*5.4)
       b.drum(x,z,0,.085,7.6,0xc2beb2,56,.064,6)
@@ -212,6 +220,7 @@ function draw(b,detail){
   }
   for(const path of fences)for(let j=1;j<path.length;j++){
     const [x,z]=path[j-1],[u,v]=path[j],l=Math.hypot(u-x,v-z),t=Math.atan2(v-z,u-x)
+    yield
     const h=2.2
     const course=(w,y,d,c)=>masonry((x+u)/2,(z+v)/2,l,w,y,d,c,t)
     course(.66,0,h,blush)
@@ -223,7 +232,10 @@ function draw(b,detail){
       const m=x+(u-x)*k/n,r=z+(v-z)*k/n
       masonry(m,r,.89,.89,0,3.28,cream,t)
       masonry(m,r,1.13,1.13,3.28,.19,stone,t)
-      for(let i=1;i<=9;i++)b.box(m+(u-x)*i/(10*n),r+(v-z)*i/(10*n),.058,.058,h+.18,.88,bronze,t,56,56)
+      for(let i=1;i<=9;i++){
+        const bar=d=>[m+(u-x)*(i/(10*n)+d/l),r+(v-z)*(i/(10*n)+d/l)]
+        b.wall(bar(-.03),bar(.03),h+.18,h+1.06,bronze,56)
+      }
     }
     course(.11,3.12,.1,bronze)
   }
@@ -237,6 +249,35 @@ function draw(b,detail){
     box(g,161,2,2,6.4,.43,rose)
     drum(g,161,6.83,.58,1,gold,.06)
     if(!detail)continue
+    // Shaded gallery of windows and piers along the drive.
+    const face=x-s*5.56
+    for(let j=0;j<6;j++){
+      const z=140+j*4
+      glazing(b,point(face,z-1.5),point(face,z+1.5),1,3.3,glass,4)
+      box(face,z,.2,3.3,.82,.18,cream)
+      box(face,z,.34,3.4,3.3,.2,cream)
+      box(face,z+2,.32,.62,0,4.3,cream)
+    }
+    box(face,150,.24,25,0,.6,0x9c8a80,53)
+    if(rich){
+      for(let j=-5;j<=5;j++){
+        box(x+j*.92,163.05,.066,.08,.69,3.07,cream)
+        for(const y of [1.18,3.23])box(x+j*.92,163.09,.84,.08,y,.085,gold)
+      }
+      for(let i=0;i<15;i++){
+        const z=156.7+i*.29
+        box(g-s*.81,z,.08,.075,1.07,1.46,cream)
+        box(g-s*.81,z,.12,.11,1.68,.2,gold)
+      }
+      for(const y of [1.07,2.51])box(g-s*.81,158.76,.11,4.6,y,.09,gold)
+      box(g,162.16,.77,.49,2.57,.37,bronze)
+      b.drum(...P(g,162.14),2.94,.27,.74,0xffe3af,89,.34,8)
+      box(g,162.16,.88,.76,3.68,.11,bronze)
+      for(const k of [-1,1]){
+        box(g+k*.26,162.38,.062,.062,2.94,.74,bronze)
+        box(x+k*3,163.05,1.66,.1,3.6,.16,0xffdfa3,89)
+      }
+    }
     box(x,162.71,11.4,.8,.13,.54,stone,33)
     box(x,162.71,11.7,1,3.76,.32,cream)
     box(g,161,1.84,1.84,0,.86,stone,33)
@@ -252,15 +293,16 @@ function draw(b,detail){
     for(let j=0;j<5;j++)box(x-4+j*2,162.8,.28,.51,0,4.3,cream)
     for(const y of [.4,4.1,5.9])box(g,161,1.74,1.74,y,.23,bronze)
     for(let j=0;j<=13;j++){
-      box(g-s*.75,161-j*.35,.08,.08,0,3.8,bronze)
-      drum(g-s*.75,161-j*.35,3.8,.11,.32,gold,0)
+      box(g-s*.75,161-j*.35,.08,.08,0,3.8,white)
+      drum(g-s*.75,161-j*.35,3.8,.11,.32,0xcfd3d2,0)
     }
-    for(const y of [.35,2.9,3.61])box(g-s*.75,158.72,.14,4.8,y,.13,bronze)
+    for(const y of [.35,2.9,3.61])box(g-s*.75,158.72,.14,4.8,y,.13,white)
   }
 }
 export const narayanhiti={
   name:'Narayanhiti Palace Museum',ne:'नारायणहिटी दरबार सङ्ग्रहालय',
-  at:[845,-951],radius:350,far:600,
+  at:[845,-951],focus:P(0,-10),radius:350,far:600,
   ids:[169444000,206868352,680355308,239546404],
+  visitors:sides.map(k=>visitor(P(-2+k*4.2,163.2),0,'listen','M07')),
   solids,floor,trees,draw:withStatues(draw,52000),stops:[[873,-807,'Durbar Marg gate'],[890,-941,'Grand staircase']]
 }

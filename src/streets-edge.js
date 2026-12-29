@@ -1,4 +1,6 @@
-import {inSight} from './streets-sight.js'
+import {courtSurface} from './streets-mesh.js'
+import {board} from './streets-signs.js'
+import {inSight,protectedFront} from './streets-sight.js'
 // For placement use the edge of *every* carriageway, including the wide
 // through road behind a nearer narrow footway.
 export function clear(index,[x,z],r,ignore){
@@ -44,17 +46,42 @@ export function bridge(f,index){
 function strip(b,f,a,e,t,w,top,id,side,shade=0xffffff){
   const {at,d,start,end,station}=f
   const pt=(s,q)=>at(s-q*(s===0?start.m:s===d?end.m:0),q)
-  const p=pt(a,t),q=pt(e,t),r=pt(e,t+w),s=pt(a,t+w)
-  if(id===98)b.quad([[p,top],[q,top],[r,top],[s,top]],shade,98,e-a,1,station+a)
-  else if(id===99)b.quad([[p,top],[s,top],[r,top],[q,top]],shade,99)
-  else b.flat([p,q,r,s],top,shade,id,undefined,2)
-  if(side){
-    b.quad([[p,.01],[q,.01],[q,top],[p,top]],shade,side,e-a,1,station+a)
-    b.wall(s,r,.01,top,0xcabdaa,49,(e-a)/3,.12)
-    // Close exposed concrete ends at dropped kerbs, bridge entries and driveways.
-    if(a!==0||start.m===null)b.wall(p,s,.01,top,0xd9d1c0,49,Math.abs(w)/3,.08)
-    if(e!==d||end.m===null)b.wall(q,r,.01,top,0xd9d1c0,49,Math.abs(w)/3,.08)
+  // A driveway or junction cuts the paving short. Drop the final metre
+  // within its footprint. Keep the seams at continuous mitres level.
+  const paving=id===60||id===99||id===98
+  const length=paving&&e-a>1.5?Math.min(1.12,(e-a)*.35):0
+  const left=a!==0||start.m===null?length:0,right=e!==d||end.m===null?length:0
+  const foot=-.12
+  function span(x,y,h,g,dust=false){
+    const p=pt(x,t),q=pt(y,t),r=pt(y,t+w),s=pt(x,t+w)
+    if(id===98)b.quad([[p,h],[q,g],[r,g],[s,h]],shade,98,y-x,1,station+x)
+    else if(id===99)b.quad([[p,h],[s,h],[r,g],[q,g]],shade,99)
+    else if(h===g)b.flat([p,q,r,s],h,shade,id,undefined,2)
+    else{
+      // Batch adds terrain rise at each vertex. Use the flat pavement's
+      // world-space UVs and bury both corners, fading only the toe into soil.
+      for(const [v,z] of [[p,h],[q,g],[r,g],[p,h],[r,g],[s,h]]){
+        const c=dust&&z<0?0xad8b62:z<.115?0xcbbfb0:shade
+        b.vert(v,z,c,id,v[0]/2,v[1]/2)
+      }
+    }
+    if(!side)return
+    b.quad([[p,foot],[q,foot],[q,g],[p,h]],shade,side,y-x,1,station+x)
+    b.quad([[s,foot],[r,foot],[r,g],[s,h]],0xcabdaa,49,(y-x)/3,.12)
+    // The next way may have no pavement even at a matching road mitre.
+    if(x===a)b.wall(p,s,foot,h,0xd9d1c0,49,Math.abs(w)/3,.08)
+    if(y===e)b.wall(q,r,foot,g,0xd9d1c0,49,Math.abs(w)/3,.08)
   }
+  // Stop tactile bars at the shoulder of a ramp, not over its lip.
+  const low=-.025
+  function ramp(s,dir,len){
+    const toe=Math.min(len*.48,.30),k=s+dir*toe,y=low+(top-low)*toe/len
+    if(dir>0){span(s,k,low,y,true);span(k,s+len,y,top)}
+    else{span(s-len,k,top,y);span(k,s,y,low,true)}
+  }
+  if(left&&id!==99)ramp(a,1,left)
+  span(a+left,e-right,top,top)
+  if(right&&id!==99)ramp(e,-1,right)
 }
 function rail(b,f,a,e,t,high,detail){
   const {at,angle}=f,top=high?1.31:.93,base=high?.45:.27
@@ -139,10 +166,18 @@ export function edge(b,f,index,detail){
       const offset=m&&Math.abs(m.t-t)<.075?t:m?.t
       const next=offset&&clear(index,at(a,offset),.09)&&clear(index,at(e,offset),.09)?offset:0
       if(next===t)continue
-      if(t)rail(b,f,start,a,t,false,detail)
+      if(t){
+        rail(b,f,start,a,t,false,detail)
+        // Small paper posters tied between existing rails, below the handrail.
+        if(detail&&b.retail===2)for(let s=start+2+(l.id%7);s<a-1;s+=17){
+          if(protectedFront(index,...at(s,t),1))continue
+          for(const k of [-1,1])board(b,at(s-.65*k,t+.071*k),at(s+.65*k,t+.071*k),.34,.51,10+(l.id+Math.floor(s))%4)
+        }
+      }
       start=a;t=next
     }
   }
+  if(courtSurface(l))return
   for(const side of [-1,1]){
     let begin=0,last=0
     for(let i=0;i<=n;i++){
@@ -193,7 +228,7 @@ export function trees(i,j,index,ctx,hash){
     function plant(s,t,kind,scale,angle=0){
       const [x,z]=at(s,t)
       if(Math.floor(x/64)!==i||Math.floor(z/64)!==j||!clear(index,[x,z],.47)||index.wet(x,z))return
-      if(kind!=='shrub'&&inSight(index,ctx,[x,z],3.5))return
+      if(kind!=='shrub'&&inSight(index,ctx,[x,z],3.5)||index.places.some(p=>p.noTrees?.(x,z)))return
       if(out.some(([a,b])=>(x-a)**2+(z-b)**2<9))return
       out.push([x,z,kind,scale,angle,0]);return true
     }

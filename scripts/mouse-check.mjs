@@ -2,28 +2,12 @@
 // come back wherever something has to be clicked.
 import {strict as assert} from 'node:assert'
 import {mkdirSync} from 'node:fs'
-import {openBrowser,gameURL} from './headless.mjs'
+import {openBrowser,gameURL,standIn} from './headless.mjs'
 process.env.GALLI_GPU??='metal'
 const out='checks/mouse';mkdirSync(out,{recursive:true})
 const real=process.argv.includes('--window')
 const browser=await openBrowser(!real),W=1280,H=800
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
-// No headless browser hands over the mouse, so the page gets a stand-in that keeps the same
-// rules: ask with a recent click, wait a second after Escape, movement goes to the element.
-// `--window` opens a real window instead and uses the browser's own.
-function standIn(){
-  let held=null,left=-1e9
-  const tell=type=>document.dispatchEvent(new Event(type))
-  Object.defineProperty(document,'pointerLockElement',{get:()=>held})
-  document.exitPointerLock=()=>{if(held){held=null;setTimeout(()=>tell('pointerlockchange'))}}
-  window.pressEscape=()=>{left=performance.now();document.exitPointerLock()}
-  Element.prototype.requestPointerLock=function(){
-    return new Promise((ok,no)=>setTimeout(()=>{
-      if(performance.now()-left<1250||!navigator.userActivation.isActive){tell('pointerlockerror');no(new DOMException('wait','NotAllowedError'));return}
-      held=this;tell('pointerlockchange');ok()
-    }))
-  }
-}
 async function open(url,before){
   const ctx=await browser.newContext({viewport:{width:W,height:H}}),page=await ctx.newPage(),errors=[]
   page.on('pageerror',e=>errors.push(e.message))

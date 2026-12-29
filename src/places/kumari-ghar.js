@@ -15,8 +15,9 @@ for(const s of signs){
 }
 block(0,-9.6,10.2,5.6)
 function arch(b,f,x,z,y,w,r){
-  const pt=i=>[f(x+w*Math.cos(i*pi/14),z),y+r*Math.sin(i*pi/14)]
-  for(let i=0;i<14;i++){
+  const n=w<.8?8:14
+  const pt=i=>[f(x+w*Math.cos(i*pi/n),z),y+r*Math.sin(i*pi/n)]
+  for(let i=0;i<n;i++){
     const [a,h]=pt(i),[q,H]=pt(i+1)
     b.beam(a,q,h,H,.143,wood,27)
     b.quad([[a,y-.035],[q,y-.035],[q,H],[a,h]],wood,27)
@@ -72,8 +73,8 @@ function* draw(b,d){
         if(d&&(front||inner)){
           arch(b,g,x,depth+.27,5.62,centre?1.06:.76,.61)
           const r=centre?.89:.58
-          for(let k=0;k<16;k++){
-            const t=k*pi/8
+          for(let k=0;k<12;k++){
+            const t=k*pi/6
             b.beam(g(x+.17*Math.cos(t),depth+.29),g(x+r*Math.cos(t),depth+.29),4.87+.17*Math.sin(t),4.87+.66*Math.sin(t),.044,0xb38d67,30)
           }
           b.blob(...g(x,depth+.34),4.85,.164,.164,.059,0xb78f6e,27,8,g.a)
@@ -81,7 +82,7 @@ function* draw(b,d){
       }
       for(const i of [-1,0,1])palaceWindow(b,g,i*L*.644,depth,6.91,i===0?L*.48:L*.41,1.94,d,true)
       if(!d)continue
-      if(front||inner)yield
+      yield
       if(opening){
         for(const s of signs){
           box(g,s*1.49,depth+.13,.34,.47,.09,3.15,wood,27)
@@ -89,7 +90,7 @@ function* draw(b,d){
         }
         box(g,0,depth+.34,3.94,.56,2.99,.31,wood,27)
         arch(b,g,0,depth+.48,3.28,1.39,.85)
-        statue(b,'mask',g(0,depth+.54),2.95,g.a,.43,0xad7754,30,1,true)
+        statue(b,'mask',g(0,depth+.54),2.95,g.a,.43,0xad7754,30,2,true)
       }
       if(front||inner)for(const i of [-1,0,1]){
         const x=i*L*.644

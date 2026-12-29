@@ -6,7 +6,7 @@ import {signTexture} from './streets-signs.js'
 import {meshContext,pave,hash} from './streets-mesh.js'
 // The old squares keep their cables out of sight of the temples.
 const squares=/Durbar Square|Boudhanath|Nyatapola|Bhairavnath|Siddhi Lakshmi|Yaksheshwor|Dattatreya|Pujari|Pottery/
-const monument=(index,[x,z])=>index.places.some(p=>squares.test(p.name)&&Math.hypot(x-p.at[0],z-p.at[1])<p.radius*.85)
+const monument=(index,[x,z])=>index.places.some(p=>squares.test(p.name)&&Math.hypot(x-p.at[0],z-p.at[1])<p.radius*.85||p.noPoles?.(x,z))
 // Before the first draw, whether tiles are built or come ready-made: a sampler
 // without its texture makes the driver refuse every wall and street.
 export function streetSigns(material){
@@ -55,7 +55,7 @@ export function localWires(batch,lanes,index,data,lod,small){
   const ctx=meshContext(index,data)
   for(const l of lanes)if(l.k>=2){
     const f=ctx.get(l)
-    if(!bridge(f,index)){edge(batch,f,index,lod&&!small);furniture(batch,f,index,lod&&!small,ctx)}
+    if(!bridge(f,index)){edge(batch,f,index,lod&&!small);furniture(batch,f,index,lod&&!small,ctx,wire)}
   }
   if(!lod)return
   for(const lane of lanes){
@@ -88,6 +88,7 @@ export function localWires(batch,lanes,index,data,lod,small){
       for(const site of posts){
         if(!site)continue
         solid(site,.14)
+        index.airspace?.wire(site,site,y+.41,y+.41,0)
         batch.drum(...site,.01,.125,y+.4,0xe8e2d9,49,.075,8)
         batch.box(...site,.09,1.15,y,.08,0x55504a,Math.atan2(dz,dx),30)
         const pos=(s,t)=>[site[0]+ux*s-uz*t,site[1]+uz*s+ux*t],angle=Math.atan2(dz,dx)
@@ -112,6 +113,7 @@ export function localWires(batch,lanes,index,data,lod,small){
         const p=posts[i],q=posts[i+1]
         if(!p||!q||crossesSight(index,ctx,p,q))continue
         const span=Math.hypot(p[0]-q[0],p[1]-q[1])
+        index.airspace?.wire(p,q,y+.2,y+.2,span*.02)
         for(let j=0;j<(small?5:10);j++){
           const t=j<3?(j-1)*.48:.08*Math.sin(j+id),offset=p=>[p[0]-uz*t,p[1]+ux*t]
           const h=j<3?y+.2:y-.62-.38*hash(id+j)
@@ -126,7 +128,10 @@ export function localWires(batch,lanes,index,data,lod,small){
     }
     if(id%3===0&&w<8)for(const f of [.25,.72]){
       const p=wall(f,1,.05),q=wall(f+.06,-1,.05)
-      if(p&&q&&!crossesSight(index,ctx,p,q))for(let j=0;j<3;j++)wire(batch,p,q,5.2+j*.6+id%3*.2,5.6+j*.45,.35+j*.12,.022,0x242323)
+      if(p&&q&&!crossesSight(index,ctx,p,q)){
+        index.airspace?.wire(p,q,6.4+id%3*.2,6.5,.59)
+        for(let j=0;j<3;j++)wire(batch,p,q,5.2+j*.6+id%3*.2,5.6+j*.45,.35+j*.12,.022,0x242323)
+      }
     }
   }
 }

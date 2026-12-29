@@ -33,3 +33,36 @@ footprints. Its painted facades and rooftop awnings are representative.
 - 8 https://commons.wikimedia.org/wiki/File:Boudhanath_stupa_entrance_gate.jpg
 - 9 https://commons.wikimedia.org/wiki/File:A_view_of_Boudhanath_Premises_2017_17.jpg
 - 10 https://commons.wikimedia.org/wiki/File:A_view_of_Boudhanath_Premises_2017_22.jpg
+
+## Surroundings round, December 2026
+
+What the model lacked, from the photographs, the shop names in OpenStreetMap and the brief. All of it is now built in `boudhanath-ring.js`. Items 2, 4, 5, 7 and the corn sellers follow the brief and the kind of shop on the map, not one particular photograph.
+
+1. Thangkas in brocade mounts hung outside the shops.
+2. Stepped stands of singing bowls, the largest on a cushion with its mallet.
+3. Bundles of prayer flags hanging from the shop fronts.
+4. Shawls on rails and folded stacks.
+5. Crates of incense and wicks, and hand prayer wheels.
+6. Menu boards and potted plants before the cafes.
+7. Boards hung across the walkway.
+8. Roof cafes with tables, sunshades, plants and flag lines.
+9. The monastery porch with a white valance and endless knots.
+10. The golden wheel with two deer, and victory banners on the eaves.
+11. Rain chains and brass basins at the porch.
+12. A soot-dark butter lamp house with a tarpaulin and a pink curtain.
+13. Long lamp tables near Ajima.
+14. Corn sellers with basins and saucers, and grain on the paving for the pigeons.
+15. Tall poles with one long printed cloth each.
+16. Lions on the side pillars of the main gate, railings and a thick bundle of cables.
+
+Approximate: which shop sells what, the plan of the lamp house, and the places of the tall poles. They stand on open ground that the map leaves free.
+
+Further pictures looked at (Wikimedia Commons, study only):
+
+- https://commons.wikimedia.org/wiki/File:20110725_Kora_pilgrimage_Bodhnath_stupa_Kathmandu_Nepal.jpg
+- https://commons.wikimedia.org/wiki/File:Tashi_Yangtse,_Chorten_Kora,_devotees_(15660256687).jpg
+- https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa,_Kathmandu_-2026.jpg
+- https://commons.wikimedia.org/wiki/File:Setting_wicks_for_offerings_of_butter_lamps_and_Prayers_at_Boudha.jpg
+- https://commons.wikimedia.org/wiki/File:Boudhanath_stoupa_from_a_roof.JPG
+- https://commons.wikimedia.org/wiki/File:Boudhanath_(17639853658).jpg
+- https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa_and_Butter_Lamp.jpg

@@ -31,15 +31,27 @@ function shape(name,dye){
   if(name==='umbrella'){
     disk(-.12,.01,.9,ink,0,0,6);disk(-.132,.018,.18,wood,0,0,7)
     disk(.76,.014,.074,ink)
-    const p=(j,r,off=0)=>[Math.cos(j*tau/24)*r,.786-.7*r*r-(j%3?.021:0)*r/.6+off,Math.sin(j*tau/24)*r]
-    for(let j=0;j<24;j++){
-      let lo=0
-      for(const r of [.23,.44,.55,.565,.603]){
-        quad(p(j,lo),p(j+1,lo),p(j+1,r),p(j,r),r===.565?0xd9c5ae:cloth[dye])
-        if(j%3===0)quad(p(j,lo),p(j,r),p(j,r,-.009),p(j,lo,-.009),ink)
-        lo=r
+    // Eight bowed ribs. Share the vertex normals across each gore, with a
+    // shallow dip in the fabric between ribs and a scalloped, piped edge.
+    const rows=[0,.126,.253,.369,.468,.535,.57,.584,.603]
+    const p=(j,r,off=0)=>{
+      const t=r/.603,sag=Math.abs(Math.sin(j*Math.PI/6)),a=j*tau/48
+      const d=r*(1-.056*sag*t*t)
+      return [Math.cos(a)*d,.786-.256*t*t-.032*sag*t+off,Math.sin(a)*d]
+    }
+    const base=v.length/3
+    for(const [k,r] of rows.entries())for(let j=0;j<48;j++){
+      const seam=j%6===0,hem=k===6||k===7
+      vertex(p(j,r),hem?0xd9c5ae:color.setHex(cloth[dye]).multiplyScalar(seam?.57:1).getHex())
+      const a=base+48*k+j,b=base+48*k+(j+1)%48
+      if(k)i.push(a-48,b-48,b,a-48,b,a)
+    }
+    for(let j=0;j<48;j+=6){
+      for(let k=1;k<rows.length;k++){
+        const lo=rows[k-1],r=rows[k]
+        quad(p(j,lo),p(j,r),p(j,r,-.009),p(j,lo,-.009),ink)
       }
-      if(j%3===0)quad(p(j,.42),p(j,.42,-.009),[0,.48,0],[0,.49,0],ink)
+      quad(p(j,.42),p(j,.42,-.009),[0,.48,0],[0,.49,0],ink)
     }
   }else if(name==='phone'){
     box(0,0,0,.073,.148,.01,ink);box(0,0,-.0055,.068,.135,.002,0x5b8196)
@@ -135,7 +147,7 @@ export function accessories(scene,uniforms,small){
   const g=new T.BufferGeometry(),pos=attribute(),normal=attribute(),color=attribute()
   const uv=new T.BufferAttribute(new Float32Array(cap*2),2).setUsage(T.DynamicDrawUsage)
   g.setAttribute('uv',uv);g.setAttribute('position',pos);g.setAttribute('normal',normal);g.setAttribute('color',color)
-  g.setIndex(new T.BufferAttribute(new Uint16Array(cap*2),1).setUsage(T.DynamicDrawUsage))
+  g.setIndex(new T.BufferAttribute(new Uint16Array(cap*4),1).setUsage(T.DynamicDrawUsage))
   // Create the mesh and its final material before warmSubtree runs so
   // accessories never compile a program or upload a texture mid-play.
   const material=receiveCityShadows(new T.MeshLambertMaterial({map:print,side:T.DoubleSide,vertexColors:true}),uniforms)
@@ -147,7 +159,7 @@ export function accessories(scene,uniforms,small){
   function add(w,[type,x,y,z,a=0,b=0,d=0]){
     const dye=type==='umbrella'?w.id%cloth.length:0
     const q=cache[type+dye]??=shape(type,dye),n=q.v.length/3
-    if(size+n>cap)return
+    if(size+n>cap||count+q.i.length>g.index.count)return
     mat.makeRotationFromEuler(rot.set(a,b,d)).setPosition(x,y,z).premultiply(w.root.matrix)
     // Transform the compact templates directly into the upload buffers.
     // The upper 3x3 is a rotation with only slight actor scale variation.

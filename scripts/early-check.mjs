@@ -10,7 +10,7 @@ try{
   await Promise.all([['desktop',1,false],['slow',4,true]].flatMap(([name,rate,phone])=>['look','mash'].map(async mode=>{
     const errors=[],c=await b.newContext({viewport:phone?{width:390,height:844}:{width:1200,height:750},hasTouch:phone,isMobile:phone}),p=await c.newPage()
     p.on('pageerror',e=>errors.push(e.message+' '+(e.stack||'').split('\n')[1]))
-    p.on('console',m=>{if(['error','warning'].includes(m.type()))errors.push(m.text().slice(0,300))})
+    p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/KHR_parallel_shader_compile extension not/.test(m.text()))errors.push(m.text().slice(0,300))})
     if(rate>1)await(await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate',{rate})
     await p.goto(url,{waitUntil:'commit'})
     await p.waitForFunction(()=>document.getElementById('welcome')?.open)

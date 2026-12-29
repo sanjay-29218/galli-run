@@ -1,8 +1,10 @@
+import {bank} from './flight.js'
 import {atShop,shopFile} from './shop-signs.js'
 import {initShopData} from './shop-data.js'
-import { strFromU8 } from 'fflate'
 import { createWorld } from './world.js'
-import {frameBudget} from './frame-budget.js'
+import {bench} from './bench.js'
+import {graphicsMenu} from './graphics-menu.js'
+import {Q,recipe,advice,firstLevel,pilot,stopwatch,gpuName,device} from './quality.js'
 import { newSession,PACE,WALK,SPRINT } from './session.js'
 import { cityIndex } from './spatial.js'
 import {openValley} from './valley.js'
@@ -13,11 +15,13 @@ import {label as vehicleLabel,typeOf} from './vehicles.js'
 import {metres} from './atlas-places.js'
 import {flying,flyMode} from './fly.js'
 import {studio} from './atlas-photo.js'
+import {wheel,local as currentGesture,advance as advanceGesture} from './emotes.js'
 import {mouseLook} from './mouse-look.js'
 import {preferences} from './atlas-settings.js'
-import {jobHUD,finish} from './atlas-jobs.js'
+import {jobHUD,finish,speak} from './atlas-jobs.js'
 import {rise,initTerrain} from './terrain.js'
 import { sound } from './sound.js'
+import {takeovers,takePrompt,refusal} from './takeover.js'
 import {streetFights} from './fight-game.js'
 import { quests } from './quests.js'
 import { senses } from './senses.js'
@@ -25,6 +29,7 @@ import { atlas } from './atlas.js'
 import { presets,timeLabel } from './weather.js'
 import {loadAssets,breathe} from './assets.js'
 import {WebGLRenderer} from 'three'
+import {lobby} from './lobby.js'
 import {NET_SERVER} from './net/config.js'
 import {startTextureUploads} from './open-gpu.js'
 async function boot(opening){
@@ -39,10 +44,15 @@ if(opening.context)audio.start()
 let savedHero='hero'
 try{const s=JSON.parse(localStorage.getItem('galli-settings')??'null');if(s?.character)savedHero=s.character}catch{}
 const canvasEl=$('world')
+// Parts of the picture set by hand count from the first picture on; replaced below once there is a city.
+const graphics={late:false,changed(){this.late=true},redraw(){}}
+const graphicsPage=graphicsMenu({changed:()=>graphics.changed(),redraw:()=>graphics.redraw()})
 let earlyRenderer=null,earlyUpload=null
 try{
   if(canvasEl.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})){
     earlyRenderer=new WebGLRenderer({canvas:canvasEl,alpha:false,antialias:false,powerPreference:'high-performance'})
+    firstLevel(earlyRenderer.getContext(),$('quality').value,bench)
+    earlyRenderer.resetState()
     earlyRenderer.info.autoReset=false;earlyRenderer.debug.checkShaderErrors=false
   }
 }catch{}
@@ -61,19 +71,23 @@ const result=await opening.map
 delete opening.map
 const {valley,tables,fields,links}=result instanceof ArrayBuffer?prepareMap(new Uint8Array(result)):result
 await breathe()
-const data=openValley(valley),profiles=JSON.parse(strFromU8(pack.ridges))
+const data=openValley(valley),profiles=pack.relief
 data.add(extras)
 const index=cityIndex(data,places,true,tables)
 performance.mark('open:index')
 await breathe()
 const graph=openNetwork(data,links),session=newSession(data,index,graph,fields)
+// Before the city is built, so that a remembered starting place is what gets built.
+const title=opening.welcome?lobby(session,opening):null
+opening.progress(.82)
 performance.mark('open:session')
 await breathe()
 const overlay=$('overlay'),stage=$('stage'),canvas=$('world'),guide=$('guide')
-const map=atlas(overlay,$('mini'),data,index,session,{invalidate:()=>needsDraw=true,notify,travel})
+const map=atlas(overlay,$('mini'),data,index,session,{invalidate:()=>needsDraw=true,notify,travel,tap:()=>audio.play('tap',{gain:.28})})
 let mouse,friends,fly,welcoming=opening.welcome,travelling=false,tapTimer,tapAt
+
 const flightEye=[-333,16,268],reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
-function travel(stop,heading,name){
+function travel(stop,heading,name,roofY){
   if(travelling)return
   const ride=session.state().ride
   if(ride){
@@ -83,14 +97,15 @@ function travel(stop,heading,name){
   map.way.clear()
   travelling=true;release();stage.classList.add('travelling')
   setTimeout(()=>{
-    session.visit(stop,heading);world?.recenter(heading)
+    session.visit(stop,heading,roofY);world?.recenter(heading)
     setMap(false);overlay.focus();notify(name,1800)
     requestAnimationFrame(()=>requestAnimationFrame(()=>{stage.classList.remove('travelling');travelling=false}))
   },reduceMotion?0:170)
 }
 let world,fight,topView=false,needsDraw=true,toastTimer,hint=true
 let width,height,ratio=1,maxRatio=1
-const budget=frameBudget()
+const phone=device().small
+let driver,clockGpu,arrived=false,began=0
 let runningMeter=false,times=[],meterTime=0,fps=0,slow=0
 let nightNow=0,touch=false,sprinting=false,sliding=false,weatherMode='sun',wet=0
 const keys=new Set(), step=1/60
@@ -101,6 +116,8 @@ function notify(text,ms=2900){
   clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false
   toastTimer=setTimeout(()=>$('toast').hidden=true,ms)
 }
+addEventListener('galli-outdated',()=>notify('A new version is ready. Reload the page to get it.',9000))
+if(opening.outdated)notify('A new version is ready. Reload the page to get it.',9000)
 let tasks
 function showHint(){
   if(topView)tasks?.mapped()
@@ -119,7 +136,8 @@ function setMap(on){
   $('mapBtn').querySelector('span').textContent=!topView?'Map':lost?'3D':'Close'
   $('mapBtn').title=topView&&world?'Close the map (M or Esc)':'Toggle map (M)'
   $('mapBtn').setAttribute('aria-label',topView&&world?'Close the map':'Toggle map')
-  if(topView)mouse?.free();else mouse?.capture()
+  if(topView)mouse?.free()
+  else{release();overlay.focus({preventScroll:true});mouse?.capture()}
   if(topView&&width){release();map.reset();$('toast').hidden=true;$('jobFinish').hidden=true}
   else if(!topView)map.resizeMini()
   times.length=0;showHint();needsDraw=true
@@ -139,9 +157,12 @@ try {
   art.preupload=earlyUpload
   await breathe()
   performance.mark('open:scene')
-  world=await createWorld(canvas,data,index,graph,profiles,art,{state:session.state(),menu:()=>welcoming&&!opening.requested,heroId:savedHero})
+  opening.progress(.84)
+  world=await createWorld(canvas,data,index,graph,profiles,art,{state:session.state(),walkingPosition:()=>session.walkingPosition,menu:()=>welcoming&&!opening.requested,heroId:savedHero})
   performance.mark('open:world')
+  opening.progress(.87)
   session.obstacles=world.obstacles
+  session.contact=(ride,pos,h,result)=>world?.contact(ride,pos,h,result)
 }catch(error){console.warn('Using map mode',error.stack);fallback()}
 // The graphics chip can drop the picture, mostly on phones after a long break. Loading the
 // page again is the sure way back, so the player's place is kept for it.
@@ -160,10 +181,14 @@ try{
 }catch{}
 function resize(){
   width=stage.clientWidth;height=stage.clientHeight
-  maxRatio=Math.max(.65,Math.min(devicePixelRatio,1.65,Math.sqrt(1850000/(width*height))))
-  ratio=$('quality').value==='low'?Math.min(.7,maxRatio):maxRatio
-  budget.reset();world?.quality(0);times.length=0
+  maxRatio=Math.max(.65,Math.min(devicePixelRatio,phone?Math.max(1.5,Q.dpr):Q.dpr,Math.sqrt(Q.pixels/(width*height))))
+  ratio=maxRatio;times.length=0
   map.resize(width,height);world?.resize(width,height,ratio)
+  // Resizing clears both canvases, even when paused between frames.
+  if(guide.open&&!topView&&world){
+    const s=session.state()
+    map.way.guide(s);map.draw(s,world)
+  }
   needsDraw=true
 }
 let prefs
@@ -173,23 +198,77 @@ $('options').onchange=null
 window.addEventListener('resize',resize)
 resize()
 if(topView)map.reset()
-$('quality').onchange=resize
+// The level chosen by hand, or found by measuring (src/quality.js).
+let changing=Promise.resolve()
+const setLevel=(name,again=false)=>changing=changing.catch(()=>{}).then(async()=>{
+  if(!world||name===Q.name&&!again)return
+  await world.setLevel(name);resize()
+})
+if(world){
+  const gl=canvas.getContext('webgl2')
+  driver=pilot({gpu:gpuName(gl),beat:()=>opening.beat??0,set:setLevel,resize:scale=>{world.inner(scale);needsDraw=true}})
+  clockGpu=stopwatch(gl,driver.chip)
+}
+$('quality').onchange=()=>{
+  const automatic=$('quality').value==='auto'
+  const name=automatic?advice():$('quality').value
+  // Forget the ceiling only after restoring the measured recommendation.
+  driver?.reset(name)
+  if(automatic)driver?.forget()
+  world?.inner(recipe(name).start);setLevel(name)
+}
+graphics.redraw=()=>needsDraw=true
+graphics.changed=()=>{
+  const name=$('quality').value==='auto'?(driver?.level??Q.name):$('quality').value
+  driver?.reset(name);world?.inner(recipe(name).start);setLevel(name,true)
+}
+// Changed on the title while the city was being built.
+if($('quality').value!=='auto')setLevel($('quality').value)
+if(graphics.late)graphics.changed()
+graphicsPage.show()
 $('soundOn').onchange=()=>{if(audio.muted===$('soundOn').checked)setMute()}
+for(const key of ['music','cityVolume','voices']){
+  const slider=$(key)
+  try{slider.value=localStorage.getItem('galli.'+key)??100}catch{}
+  audio.volume(key,slider.value/100)
+  slider.oninput=()=>{
+    audio.volume(key,slider.value/100)
+    try{localStorage.setItem('galli.'+key,slider.value)}catch{}
+  }
+}
+document.addEventListener('click',e=>{if(e.target.closest('button,summary'))audio.play('tap',{gain:.28})},true)
+opening.blob('field-credits').then(bytes=>{if(bytes)$('soundCredits').textContent=new TextDecoder().decode(bytes)})
 $('buildingCount').textContent=data.count.toLocaleString('en')
 $('welcome').oncancel=e=>e.preventDefault()
 // Some browsers let a second Escape close the dialog whatever the page says.
-$('welcome').onclose=()=>{if(welcoming)$('play').click()}
+$('welcome').onclose=()=>{
+  if(welcoming)$('play').click()
+  // Still building the chosen place: the title stays.
+  if(welcoming&&!$('welcome').open)$('welcome').showModal()
+}
 $('play').onclick=()=>{
+  if(title&&!title.go())return
   welcoming=false;$('welcome').close();stage.classList.remove('welcoming');tasks.firstTime()
   world?.inspect(null);world?.happened();overlay.focus();lastFrame=0;needsDraw=true;mouse?.capture()
   if(location.hash==='#fly')fly?.start()
 }
 $('jumpBtn').onclick=()=>{if(!fight?.incapacitated()&&session.jump()){hint=false;showHint();needsDraw=true}}
-function view(){
+let heldView=0
+$('camera').addEventListener('pointerdown',e=>{heldView=e.pointerType==='touch'?performance.now():0})
+stage.classList.toggle('driverView',world?.mode===3)
+$('calmView').checked=!!world?.calm
+$('calmView').onchange=()=>{if(world)$('calmView').checked=world.toggleCalm();needsDraw=true}
+function view(e){
   if(!world)return
   if(topView){setMap(false);return}
-  const i=(world.mode+1)%3;world.view(i)
-  notify(['Follow camera','Street camera','Rooftop camera'][i],1300);needsDraw=true
+  const hold=e?.detail&&heldView&&performance.now()-heldView>490
+  heldView=0
+  if(sprinting||hold){
+    $('calmView').checked=world.toggleCalm()
+    notify(world.calm?'Calm camera on':'Calm camera off',1300);needsDraw=true;return
+  }
+  const i=(world.mode+1)%4;world.view(i);stage.classList.toggle('driverView',i===3)
+  notify(['Follow camera','Street camera','Rooftop camera',touch?'First person · Drag to look':'First person · Shift+C for calm camera'][i],1600);needsDraw=true
 }
 // Aircraft left in the air go back to their pads.
 function goHome({kind,pos}){
@@ -206,18 +285,17 @@ function rescue(){
   session.visit([x,z],turn);session.mount(left.kind,[x,z],turn,y);world.recenter(turn)
   notify('The plane is back at the airport, ready for another go.',3600);needsDraw=true
 }
+function leaveBehind(){
+  const left=session.abandon()
+  if(!left||!world)return
+  if(left.type==='air')goHome(left)
+  else world.park(left.kind,...left.pos,Math.PI-left.heading,left.y,0,left.fleet)
+}
 function restart(){
   fight?.reset()
   jobs.quit()
-  const left=session.leavable()?null:session.abandon()
-  if(left&&world){
-    if(left.type==='air')goHome(left)
-    else world.park(left.kind,left.pos[0],left.pos[1],Math.PI-left.heading,left.y)
-  }
-  getOff()
-  // Down on a pond too wide to step off.
-  const wet=session.abandon()
-  if(wet&&world)goHome(wet)
+  if(session.leavable())getOff()
+  leaveBehind()
   session.reset();world?.reset();map.way.clear();map.reset();release();hint=true;showHint()
   $('toast').hidden=true;needsDraw=true
 }
@@ -225,6 +303,7 @@ function run(){
   if(fight?.incapacitated())return
   hint=false;showHint()
   if(session.state().ride){getOff();return}
+  if(session.state().onRoof){notify('Board the aircraft to leave the roof.');return}
   if(map.way.active&&!session.state().auto){
     if(map.way.goal==null){notify('Finding a route…');return}
     if(!session.go(map.way.goal))notify('Walk back to a street first.',1800)
@@ -238,6 +317,7 @@ function run(){
 function perf(){
   runningMeter=!runningMeter
   $('meter').setAttribute('aria-pressed',String(runningMeter))
+  $('showFps').checked=runningMeter;try{localStorage.setItem('galli-fps',runningMeter?'1':'')}catch{}
   $('perf').hidden=!runningMeter;meterTime=0;needsDraw=true
 }
 function updateMeter(now,state){
@@ -247,20 +327,12 @@ function updateMeter(now,state){
     const sorted=times.slice().sort((a,b)=>a-b)
     fps=Math.round(1000*count/times.reduce((a,b)=>a+b,0))
     slow=sorted[Math.ceil(count*.95)-1]
-    if(world&&!topView&&count>=10&&$('quality').value==='auto'){
-      const next=budget.sample(sorted,maxRatio)
-      if(next){
-        world.quality(next.level)
-        if(next.ratio!==ratio){ratio=next.ratio;world.resize(width,height,ratio)}
-        needsDraw=true
-      }
-    }
   }
   times.length=0;meterTime=now
   if(!runningMeter)return
   const stats=world?.stats()
   const text=[state.moving?(fps?fps+' FPS · p95 '+slow.toFixed(1)+' ms':'Measuring…'):'Idle · redraw on demand']
-  if(stats&&!topView)text.push(stats.calls+' draws · '+Math.round(stats.tris/1000)+'k tris',stats.visible+' visible · '+stats.active+' cached',canvas.width+' × '+canvas.height+' px')
+  if(stats&&!topView)text.push(stats.calls+' draws · '+Math.round(stats.tris/1000)+'k tris',stats.visible+' visible · '+stats.active+' cached',Math.round(canvas.width*(driver?.scale??1))+' × '+Math.round(canvas.height*(driver?.scale??1))+' px · '+Q.name)
   else text.push('2D map · '+data.counts.closed.toLocaleString('en')+' outlines')
   $('perf').textContent=text.join('\n')
 }
@@ -289,7 +361,7 @@ const last={}
 function text(id,str){if(last[id]!==str){$(id).textContent=str;last[id]=str}}
 function hud(s){
   text('step',s.waypoint?'WAYPOINT':s.phase===2?'COMPLETED':s.detour?'DETOUR':s.phase===0?'PICKUP · 1 / 2':'DELIVERY · 2 / 2')
-  text('distance',s.routing?'Routing…':s.waypoint?metres(s.distance):s.phase===2?Math.round(s.time)+' sec · '+(3-s.stamps.size)+'/3 ★':Math.ceil(s.distance)+' m')
+  text('distance',s.routing?'Routing…':!s.waypoint&&s.phase===2?Math.round(s.time)+' sec · '+(3-s.stamps.size)+'/3 ★':metres(s.distance))
   text('target',s.label)
   const street=map.location(s)
   text('streetName',(!s.ride&&atShop(s.pos))||street)
@@ -308,47 +380,82 @@ function hud(s){
   if(last.progress!==prog){$('progress').style.width=prog+'%';last.progress=prog}
 }
 $('where').querySelector('span').id='streetName'
-// Bikes: get on the nearest one, get off and leave it standing there.
+let takeover
 function getOn(){
-  if(!beside||!world||session.state().ride||fight?.incapacitated())return
-  const item=beside;beside=null
+  const s=session.state()
+  if(!world||topView||s.ride||s.auto||s.airborne||fight?.incapacitated()||takeover?.active)return
+  const item=world.bike(...s.pos,s.onRoof?s.y:undefined)
+  if(!item)return
+  if(item.k)takeover.take(item)
+  else board(item)
+}
+function board(item){
+  beside=null
   if(typeOf(item.name)==='air')map.depart(item)
-  world.take(item);session.mount(item.name,[item.x,item.z],Math.PI-item.turn,item.y)
-  world.recenter(session.state().heading)
+  const taken=world.take(item)
+  if(item.k&&!taken)return false
+  const body=item.k?{colour:item.colour,plate:item.plate,load:item.load===3?3:0,fabric:item.fabric}:null
+  session.mount(item.name,[item.x,item.z],Math.PI-item.turn,item.y,body)
+  // A close-up bike keeps the paint it was parked in.
+  if(item.finish!=null)session.state().ride.fleet={colour:item.finish}
+  if(!body)world.recenter(session.state().heading)
   hint=false;showHint();needsDraw=true
   const type=typeOf(item.name)
-  if(type==='bike'){audio.play('mount');if(item.name!=='cycle')audio.play('kick')}
+  if(body&&!item.parked){
+    audio.play(type==='bike'?'mount':'doorClose')
+    return true
+  }
+  if(type==='bike'){audio.play('mount');if(item.name!=='cycle'&&item.name!=='rickshaw'&&session.state().ride?.family!=='cycle')audio.play('kick')}
   else{audio.play(type==='air'?'heliDoor':'doorOpen');setTimeout(()=>{audio.play('doorClose');if(type==='car')audio.play(/bus|private|tipper/.test(item.name)?'startTruck':'startCar')},420)}
   if(type==='air'){
-    notify(touch?'Steer with the stick · Hold ↑ to climb or ↓ to descend':'W S for speed · A D to turn · Space to climb · Shift to descend',4200)
+    if(item.name==='plane')notify(touch?'Push forward and hold ↑ until you lift off · ↓ to descend':'Hold W and Space until you lift off · A D to turn · Shift to descend',6000)
+    else notify(touch?'Steer with the stick · Hold ↑ to climb or ↓ to descend':'W S for speed · A D to turn · Space to climb · Shift to descend',4200)
     return
   }
   notify(touch?'Push up to go, pull down to brake. Push past the ring to boost.':'W to go · A D to steer · Shift to boost · Space to slide · H for the horn',4200)
+  return true
 }
 function getOff(){
-  if(!session.state().ride)return
+  const ride=session.state().ride
+  if(!ride)return
+  if(ride.type==='air'){
+    if(!ride.landed){
+      if(!ride.ditched)notify(ride.kind==='heli'&&ride.agl<3?'For rotor clearance, land on a wider, flat area.':'Land on open ground to get out.')
+      return
+    }
+    if(ride.v>6){notify('Slow down before getting out.');return}
+  }
   const parked=session.dismount()
-  if(!parked){notify('Slow down or land first.');return}
+  if(!parked){notify(ride.type==='air'?'Land on a wider, flat area to get out.':'Slow down or land first.');return}
+  const pilot=session.state()
+  if(pilot.onRoof)notify(touch?'On the roof · Tap Fly beside the aircraft to leave.':'On the roof · Press E beside the aircraft to leave.',4200)
   const {kind,pos,heading,y}=parked
-  if(typeOf(kind)==='air')map.park(kind,...pos)
-  world?.park(kind,pos[0],pos[1],Math.PI-heading,y);audio.play(typeOf(kind)==='bike'?'dismount':typeOf(kind)==='air'?'heliDoor':'doorClose');needsDraw=true
+  if(typeOf(kind)==='air')map.park(kind,...pos,pilot.onRoof?pilot.pos.slice():null,pilot.onRoof?pilot.y:null)
+  world?.park(kind,pos[0],pos[1],Math.PI-heading,y,0,parked.fleet,pilot.pos);audio.play(typeOf(kind)==='bike'?'dismount':typeOf(kind)==='air'?'heliDoor':'doorClose');needsDraw=true
 }
 function honk(){
   const r=session.state().ride
-  if(r&&r.type!=='air'){audio.play(r.kind==='cycle'?'bell':'horn',{kind:r.kind});world?.shoo?.(...session.state().pos,session.state().heading);world?.honk()}
+  // The ambulance (paints.van[1] in traffic.js) answers with two tones and six seconds of its roof lights.
+  const medic=r?.kind==='van'&&r.fleet?.colour===0xaeb5b5
+  if(medic)r.beacon=performance.now()+6000
+  if(r&&r.type!=='air'){audio.play(medic?'siren':(r.family??r.kind)==='cycle'?'bell':'horn',{kind:r.kind});world?.shoo?.(...session.state().pos,session.state().heading);world?.honk()}
 }
 function vehicles(s){
-  beside=world&&!topView&&!s.ride&&!s.auto&&!fight?.incapacitated()?world.bike(...s.pos):null
+  beside=world&&!topView&&!s.ride&&!s.airborne&&!s.auto&&!fight?.incapacitated()&&!takeover?.active?world.bike(...s.pos,s.onRoof?s.y:undefined):null
+  jobs.taxi=beside?.kind==='taxi'&&!refusal(beside)&&!jobs.state()?()=>takeover.take(beside,true):null
   const name=beside?.name??''
-  if(last.beside!==name||last.fallen!==beside?.fallen){
+  const prompt=beside?.k?takePrompt(beside):''
+  if(last.beside!==name||last.prompt!==prompt||last.fallen!==beside?.fallen){
+    last.prompt=prompt
     $('ride').hidden=!name
-    if(name)$('ride').querySelector('span').textContent=(beside.fallen?'Pick up ':({bike:'Ride ',car:'Drive ',air:'Fly '}[typeOf(name)]??'Enter '))+vehicleLabel(name)
+    if(name)$('ride').querySelector('span').textContent=prompt||(beside.fallen?'Pick up ':({bike:'Ride ',car:'Drive ',air:'Fly '}[typeOf(name)]??'Enter '))+vehicleLabel(name)
     last.beside=name;last.fallen=beside?.fallen
   }
   const riding=!!s.ride
-  if(last.riding!==riding){$('speed').hidden=!riding;$('horn').hidden=!riding;stage.classList.toggle('riding',riding);last.riding=riding}
+  if(last.riding!==riding){$('speed').hidden=!riding;stage.classList.toggle('riding',riding);last.riding=riding}
   if(last.vehicleType!==s.ride?.type){
     last.vehicleType=s.ride?.type
+    $('horn').hidden=!riding||last.vehicleType==='air'
     $('radioBtn').hidden=last.vehicleType!=='car'
     stage.classList.toggle('flying',last.vehicleType==='air')
     $('altimeter').hidden=last.vehicleType!=='air'
@@ -365,18 +472,20 @@ function vehicles(s){
 function text2(id,value){if(last[id]!==value){$(id).firstElementChild.textContent=value;last[id]=value}}
 let skidding=false
 const surroundings=senses(index)
-const jobs=quests({data,index,graph,places,session,world,audio,notify,way:map.way,release,finish,festival,parkAir:map.park})
+const jobs=quests({data,index,graph,places,session,world,audio,notify,way:map.way,release,finish,speak,festival,parkAir:map.park,refresh:()=>map.setJobs(jobs)})
 tasks=jobHUD(jobs,text)
 map.setJobs(jobs)
 let wasOnJob=false
 if(world){
   world.jobs=jobs
-  fight=streetFights({session,world,index,jobs,audio,notify,places,release,way:map.way})
+  fight=streetFights({session,world,index,jobs,audio,notify,places,release,way:map.way,goHome})
+  takeover=takeovers({world,session,index,audio,notify,getOff,board,jobs})
+  world.combat.takeover=takeover
 }
 function listen(s,dt){
   const r=s.ride,smashed=world?.smashes()??0
   if(smashed)audio.play('bump',{gain:.7})
-  if(r&&r.skid>.35&&!skidding)audio.play('skid',{gain:Math.min(1,.4+s.speed*.04)})
+  if(r&&r.skid>.35&&!skidding)audio.play(r.loose?'skidGravel':'skid',{gain:Math.min(1,.4+s.speed*.04)})
   skidding=!!r&&r.skid>.2
   const near=world?.around(s.pos)??{}
   for(const [what,x,z,kind] of world?.happened()??[]){
@@ -392,7 +501,7 @@ function listen(s,dt){
   }
   const [x,z]=s.pos,dx=2.5*Math.sin(s.heading),dz=-2.5*Math.cos(s.heading)
   const grade=r&&r.type!=='air'?(rise(x+dx,z+dz)-rise(x-dx,z-dz))/5:0
-  audio.update({dt,grade,stepPhase:world?.stepPhase,airborne:s.airborne,pos:s.pos,y:s.y,yaw:world?.yaw??0,speed:s.speed,ride:r?r.kind==='cargo'?'scooter':r.kind:null,throttle:r?.throttle??0,braking:!!r?.braking,rotor:r?.rotor,airspeed:r?.v,altitude:r?.agl??0,stall:r?.stall??0,
+  audio.update({dt,grade,stepPhase:world?.stepPhase,airborne:s.airborne,pos:s.pos,y:s.y,yaw:world?.yaw??0,speed:s.speed,ride:r?.kind,throttle:r?.throttle??0,braking:!!r?.braking,rotor:r?.rotor,airspeed:r?.v,altitude:r?.agl??0,stall:r?.stall??0,
     wet,rain:wet,night:nightNow,hour:world?.clock().hour,crowd:world?.busy(...s.pos)??0,temples:sites,...near,...surroundings(s.pos),menu:welcoming,radio:!topView})
 }
 function setMute(){
@@ -434,7 +543,7 @@ $('download').onclick=()=>{
 $('info').onclick=$('credits').onclick=openGuide
 $('dismiss').onclick=()=>guide.close()
 guide.addEventListener('close',()=>{needsDraw=true})
-$('action').onclick=run;$('resetBtn').onclick=restart
+$('action').onclick=()=>!session.state().ride&&jobs.book?.auto()||run();$('resetBtn').onclick=restart
 $('ride').onclick=getOn;$('horn').onclick=honk;$('mute').onclick=setMute
 function tuneRadio(){
   if(topView||session.state().ride?.type!=='car')return
@@ -449,8 +558,9 @@ for(const [id,key] of [['ascend','climb'],['descend','descend'],['brake','brake'
   btn.onpointerdown=e=>{btn.setPointerCapture(e.pointerId);keys.add(key)}
   btn.onlostpointercapture=()=>keys.delete(key)
 }
-$('fistBtn').onpointerdown=()=>fight?.input('punch')
-$('camera').onclick=view;$('meter').onclick=perf
+for(const [id,move] of [['fistBtn','punch'],['kickBtn','kick'],['dodgeBtn','dodge']])$(id).onpointerdown=()=>fight?.input(move)
+$('camera').onclick=view;$('meter').onclick=$('showFps').onchange=perf
+try{if(localStorage.getItem('galli-fps'))perf()}catch{}
 $('mapBtn').onclick=$('minibtn').onclick=()=>lost?location.reload():setMap(!topView)
 document.querySelectorAll('[data-weather],[data-preset]').forEach(e=>e.onclick=()=>selectWeather(e.dataset.weather??e.dataset.preset))
 document.querySelectorAll('[data-clock]').forEach(e=>e.onclick=()=>{if(world)world.setTime(world.clock().hour,e.dataset.clock);needsDraw=true})
@@ -479,11 +589,12 @@ window.addEventListener('keydown',e=>{
 const dirs={KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1],KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]}
 window.addEventListener('keydown',e=>{
   if(welcoming||travelling||friends?.open||fight?.down||e.ctrlKey||e.metaKey||e.altKey)return
-  if(e.code==='KeyO'&&world){
+  if(e.code==='KeyO'&&world&&!$('jobBook')?.open){
     if(!e.repeat)photo.active?photo.close():photo.open()
     e.preventDefault();return
   }
   if(guide.open||photo?.active)return
+  if(e.code==='KeyY'){if(!e.repeat)gestures.down();e.preventDefault();return}
   if(e.code==='Enter'&&!topView&&friends?.online&&!(e.target instanceof HTMLButtonElement)){
     if(!e.repeat)friends.chat()
     e.preventDefault();return
@@ -493,7 +604,9 @@ window.addEventListener('keydown',e=>{
     const [x,y]=dirs[e.code];map.pan(-x*48,-y*48);e.preventDefault();return
   }
   if(topView&&['Equal','Minus'].includes(e.code)){map.zoom(e.code==='Equal'?1.5:1/1.5);return}
-  if(dirs[e.code]){keys.add(e.code);hint=false;showHint();e.preventDefault();return}
+  // Street shortcuts must not abandon a ride or reset a trip behind the map.
+  if(topView&&world&&!['KeyM','KeyC','KeyN','Escape'].includes(e.code))return
+  if(dirs[e.code]||e.code==='KeyZ'){keys.add(e.code);hint=false;showHint();e.preventDefault();return}
   if(e.key==='Shift'){sprinting=true;return}
   if(e.repeat)return
   if(!topView&&['KeyJ','KeyK','KeyL','KeyQ'].includes(e.code)){
@@ -502,17 +615,17 @@ window.addEventListener('keydown',e=>{
   }
   if(fight?.incapacitated()&&['KeyE','KeyF','KeyT','Space'].includes(e.code))return
   if(e.code==='Space'&&session.state().ride){sliding=true;e.preventDefault();return}
-  const action={KeyE:()=>session.state().ride?getOff():getOn(),KeyF:()=>{if(!topView)jobs.begin()},KeyH:honk,KeyG:tuneRadio,KeyN:setMute,KeyP:perf,KeyX:()=>{if(!fight?.incapacitated())fly?.start()},KeyM:()=>setMap(!topView),KeyV:()=>mouse?.toggle(),KeyC:view,KeyR:restart,KeyT:run,Space:()=>{if(!topView&&session.jump()){hint=false;showHint();needsDraw=true}},Escape:()=>{if(topView&&map.panel){map.close();overlay.focus()}else if(topView&&world)setMap(false);else openGuide();needsDraw=true}}[e.code]
+  const action={KeyE:()=>session.state().ride?getOff():getOn(),KeyF:()=>{if(!topView)jobs.begin()},KeyH:honk,KeyG:tuneRadio,KeyN:setMute,KeyP:perf,KeyX:()=>{if(!fight?.incapacitated())fly?.start()},KeyM:()=>setMap(!topView),KeyV:()=>mouse?.toggle(),KeyC:view,KeyR:restart,KeyT:()=>jobs.book?.auto()||run(),Space:()=>{if(!topView&&session.jump()){hint=false;showHint();needsDraw=true}},Escape:()=>{if(topView&&map.panel){map.close();overlay.focus()}else if(topView&&world)setMap(false);else openGuide();needsDraw=true}}[e.code]
   if(action){action();e.preventDefault()}
 })
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.key==='Shift')sprinting=false;if(e.code==='Space')sliding=false;needsDraw=true})
 // Wanted heading in map space and pace, from the keys or the thumb stick.
 function direction(){
-  let x=0,z=0,pace=sprinting?SPRINT:PACE
+  let x=0,z=0,pace=sprinting?SPRINT:keys.has('KeyZ')?WALK:PACE
   for(const key of keys)if(dirs[key]){x+=dirs[key][0];z+=dirs[key][1]}
   if(stick){
     const pull=Math.hypot(stick.dx,stick.dy)/RING
-    if(pull>.16){x=stick.dx;z=stick.dy;pace=pull<.55?WALK:pull<1.45?PACE:SPRINT}
+    if(pull>.16){x=stick.dx;z=stick.dy;pace=pull<1?WALK+(PACE-WALK)*Math.max(0,(pull-.42)/.58):Math.min(SPRINT,PACE+(pull-1)*6)}
   }
   const norm=Math.hypot(x,z)
   if(norm<.01)return
@@ -538,7 +651,7 @@ const RING=52
 let stick=null
 function useTouch(){
   if(touch)return
-  touch=true;stage.classList.add('touch');$('stick').hidden=false;map.resize(width,height);showHint();needsDraw=true
+  touch=true;mouse?.chosen();stage.classList.add('touch');$('stick').hidden=false;map.resize(width,height);showHint();needsDraw=true
 }
 function drawStick(){
   const el=$('stick')
@@ -548,7 +661,7 @@ function drawStick(){
   el.firstElementChild.style.transform=`translate(${stick.dx*k}px,${stick.dy*k}px)`
   el.classList.add('on');el.classList.toggle('fast',pull>RING*1.45)
 }
-function release(){keys.clear();sprinting=sliding=false;stick=null;drawStick()}
+function release(){pointers.clear();keys.clear();sprinting=sliding=false;stick=null;drawStick()}
 // Browsers only allow sound after a key press or a tap.
 for(const type of ['keydown','pointerup','touchend'])window.addEventListener(type,()=>audio.start(),{capture:true})
 const pointers=new Map()
@@ -631,7 +744,7 @@ overlay.addEventListener('wheel',e=>{
   needsDraw=true
 },{passive:false})
 const photo=world&&studio({world,session,index,prefs,weather:()=>weatherMode,place:map.location,
-  release(){release();mouse?.free();pointers.clear();clearTimeout(tapTimer);tapAt=null;canvas.hidden=false},
+  release(){release();mouse?.free();clearTimeout(tapTimer);tapAt=null;canvas.hidden=false;map.clear()},
   resume(){
     canvas.hidden=topView
     // What honked and barked meanwhile is over.
@@ -642,18 +755,23 @@ const photo=world&&studio({world,session,index,prefs,weather:()=>weatherMode,pla
 if(world&&fight){
   mouse=mouseLook({overlay,stage,world,fight,keys,notify,pause:openGuide,riding:()=>!!session.state().ride,
     // The title, the map, menus and photos need the cursor.
-    busy:()=>welcoming||topView||guide.open||friends?.open||fly?.active||!!photo?.active||!!document.querySelector('#skyControls:popover-open'),
-    changed(){needsDraw=true},enabled:()=>$('mouseLook').checked,speed:()=>+$('mouseSpeed').value/100})
+    busy:()=>welcoming||topView||!!document.querySelector('dialog[open]')||friends?.open||fly?.active||!!photo?.active||!!document.querySelector('#skyControls:popover-open'),
+    changed(){needsDraw=true},enabled:()=>!touch&&$('mouseLook').checked,speed:()=>+$('mouseSpeed').value/100})
   guide.addEventListener('close',()=>mouse.capture())
   $('mouseLook').addEventListener('change',mouse.chosen);mouse.chosen()
 }
+const gestures=wheel({mouse,world,release,notify,canUse:()=>world&&!welcoming&&!travelling&&!topView&&!guide.open&&!photo?.active&&!fly?.active&&!friends?.open&&!world.combat.hero&&!session.state().ride&&!session.state().airborne})
 $('photoBtn').disabled=!world
 $('photoBtn').onclick=()=>photo?.open()
 if(world&&flying){
   fly=flyMode({stage,world,index,bounds:data.bounds,session,weather:selectWeather,stats:()=>world.stats(),
-    opened(){if(guide.open)guide.close();if(topView)setMap(false);release();mouse?.free()},
-    closed(){lastFrame=0;lastPaint=0;needsDraw=true;overlay.focus();mouse?.capture()},
-    walk(at,heading){session.visit(at,heading);world.recenter(heading)}})
+    opened(){if(guide.open)guide.close();if(topView)setMap(false);release();mouse?.free();map.clear()},
+    closed(){
+      // The scout camera and the aircraft HUD share the flying class.
+      stage.classList.toggle('flying',session.state().ride?.type==='air')
+      lastFrame=0;lastPaint=0;needsDraw=true;overlay.focus();mouse?.capture()
+    },
+    walk(at,heading){leaveBehind();session.visit(at,heading);world.recenter(heading)}})
   $('flyBtn').hidden=false;$('flyBtn').onclick=()=>fly.start()
 }
 const coarse=matchMedia('(pointer:coarse)').matches
@@ -674,29 +792,54 @@ function frame(now,skipDraw=false){
   }
   const silent=quiet||covered||!!photo?.active||!!fly?.active
   if(silent!==last.quiet){audio.pause(silent);last.quiet=silent}
-  if(quiet||covered&&!needsDraw){if(!friends?.online)lastPaint=0;lastDraw=now;return}
+  if(quiet||covered&&!needsDraw){
+    // Paused: the street stands still, but shows what a setting does to it.
+    if(guide.open&&needsDraw&&world&&!topView&&!document.hidden&&!friends?.online){needsDraw=false;world.draw(session.state(),0)}
+    if(!friends?.online)lastPaint=0;lastDraw=now;return
+  }
   const dt=Math.min(delta,.18)
   if(photo?.active){photo.draw(dt);return}
   if(fly?.active){fly.tick(dt);return}
   if(welcoming&&world){
     audio.update({dt:0,menu:true})
-    const t=reduceMotion?0:(now-startTime)/1000*.11
-    flightEye[0]=-321+Math.sin(t)*14;flightEye[1]=18+Math.sin(t*.7)*3;flightEye[2]=269+Math.cos(t)*8
+    title.drift(flightEye,reduceMotion?0:(now-startTime)/1000*.11)
     if(needsDraw||now-lastDraw>33){world.draw(session.state(),dt);lastDraw=now;needsDraw=false}
     return
   }
   mouse?.tick(dt)
   let dir=direction()
   const before=session.state(),bars=before.ride?handlebars(before):undefined
+  jobs.book?.drive(before,bars,dt,dir)
+  if(bars&&before.ride.type!=='air'){
+    bars.auto=jobs.state()?.auto
+    bars.ground=surroundings(before.pos).ground
+    bars.wet=world?.wet??wet
+  }
   // The simulation covers exactly the time this picture stands for, in steps of at most a
   // sixtieth of a second. A fixed step would drift against the screen and stutter.
   if((!topView||!world)&&dt>1e-4){
     if(world)dir=fight.tick(dt,before,dir,keys.has('KeyL')||keys.has('guard')||keys.has('mouseGuard'),touch)
+    if(world)dir=takeover.tick(dt,before,dir)
     const n=Math.max(1,Math.ceil(dt/step-.1))
     for(let i=0;i<n;i++)session.step(dt/n,dir,bars)
   }
+  const sinking=before.ride
+  if(sinking?.ditched){
+    if(!sinking.splashed){
+      sinking.splashed=true;release();audio.play('splash');notify('Water landing! Getting to shore…')
+    }
+    if(sinking.ditched>=1.6){
+      const shore=bank(index,session,sinking.pos),left=session.abandon()
+      jobs.quit();goHome(left);map.way.clear()
+      if(shore)session.visit(shore)
+      else session.reset()
+      world.recenter(session.state().heading)
+      notify('Back on dry land. Look for another aircraft on the map.',5000)
+    }
+  }
   events()
   const s=session.state();s.map=topView
+  advanceGesture(dt,s,world?.combat.hero||world?.combat.shoulder)
   vehicles(s);if((!topView||!world)&&!fight?.down)jobs.update(dt,s);if(!covered)listen(s,dt)
   // What a job unlocks shows on the small map as soon as it ends.
   const onJob=!!jobs.state();if(!onJob&&wasOnJob)map.setJobs(jobs)
@@ -709,10 +852,16 @@ function frame(now,skipDraw=false){
   const painting=needsDraw||(!topView||!world)&&(s.moving||wasMoving||world?.pending&&(now-lastDraw>30||!coarse))
   if(painting){
     needsDraw=false
-    if(!topView){world.draw(s,Math.min(.18,(now-lastDraw)/1000||step));fight.bars()}
+    if(!topView){clockGpu?.begin();try{world.draw(s,Math.min(.18,(now-lastDraw)/1000||step))}finally{clockGpu?.end()}fight.bars();gestures.draw()}
     lastDraw=now
     map.draw(s,world);hud(s)
-    if(lastPaint&&now>lastPaint&&!idle)times.push(now-lastPaint)
+    if(!topView&&s.ride&&world?.mode===3)world.panel?.(overlay.getContext('2d'),width,height,s.ride)
+    if(lastPaint&&now>lastPaint&&!idle){
+      times.push(now-lastPaint)
+      // A level chosen by hand stays; from High on the size of its picture still follows the chip.
+      const free=$('quality').value==='auto'
+      if(!topView&&(free||Q.start<1))driver?.frame(now-lastPaint,performance.now()-began,free&&arrived)
+    }
     lastPaint=now;wasMoving=s.moving
   }else lastPaint=0
   updateMeter(now,s)
@@ -723,6 +872,7 @@ let faults=0,manualFrames=false
 function tick(now){
   requestAnimationFrame(tick)
   if(manualFrames)return
+  began=performance.now()
   try{frame(now)}catch(error){if(faults++<5)console.error(error)}
 }
 window.addEventListener('blur',()=>{release();needsDraw=true})
@@ -731,47 +881,56 @@ document.fonts.ready.then(()=>needsDraw=true)
 if(matchMedia('(pointer:coarse)').matches)useTouch()
 showHint()
 if(opening.welcome)for(const key of opening.takeKeys())if(dirs[key])keys.add(key)
+title?.open(world,{eye:flightEye,dirty:()=>needsDraw=true,play:()=>$('play').click(),selectWeather,presets})
 if(opening.requested)$('play').click()
-if(welcoming){
-  world?.inspect(flightEye,[-298,8,204])
-}
 await breathe()
 performance.mark('open:draw')
-frame(performance.now());$('loading').hidden=true
+frame(performance.now());if(!welcoming)$('loading').hidden=true
 performance.mark('open:drawn')
 if(!opening.context)setTimeout(()=>opening.requested?audio.start():audio.open(),250)
 const fastQa=!opening.welcome&&location.hash==='#qa'
 const hydrated=world?.hydrate?.(fastQa)??Promise.resolve()
+if(!world)globalThis.galliPacks?.open()
+if(welcoming)title.ready(world?.settled??hydrated)
 if(NET_SERVER){
   const open=async()=>{
     const {friendsMenu}=await import('./net/ui.js')
     friends??=friendsMenu({server:NET_SERVER,world,map,notify,weather:()=>weatherMode,selectWeather,
-      pause(){release();mouse?.free();pointers.clear();clearTimeout(tapTimer);tapAt=null},
+      pause(){release();mouse?.free();clearTimeout(tapTimer);tapAt=null},
       resume(){needsDraw=true;lastPaint=0;mouse?.capture()}})
     friends.show()
   }
   for(const id of ['playFriends','pauseFriends']){$(id).hidden=false;$(id).onclick=open}
   if(location.hash.startsWith('#room='))open()
 }
-hydrated.then(()=>{if(world)map.warm();if(welcoming)requestAnimationFrame(prefs.portraits)})
+// Phones paint the portraits when Settings are opened: that takes every outfit's model.
+// Whatever is missing, the picture is measured from here on.
+hydrated.catch(()=>{}).then(()=>arrived=true)
+hydrated.then(()=>{if(world)map.warm();if(welcoming&&!matchMedia('(pointer:coarse)').matches)requestAnimationFrame(prefs.portraits)})
 const ready=performance.now()
 requestAnimationFrame(tick)
 if(fastQa){
   await hydrated
   if(world)world.draw(session.state(),step)
 }
+// For a report from a player: where, when and how the picture was made.
+globalThis.galliWhere=()=>{
+  const s=session.state(),{hour}=world?.clock()??{}
+  return {pos:s.pos.map(v=>+v.toFixed(1)),height:s.y,heading:+s.heading.toFixed(2),yaw:world?.yaw,view:world?.mode,ride:s.ride?.kind??null,hour,weather:weatherMode,level:Q.name,scale:driver?.scale,canvas:[canvas.width,canvas.height],fps,map:topView}
+}
 if(location.hash==='#qa')window.__probe={
   fly:()=>fly,friends:()=>friends,fighter:()=>world?.combat.hero,
-  walkers:()=>world.people(),clearAt:(x,z,r)=>!index.inside(x,z,r)&&!index.wet(x,z),
+  gesture:()=>currentGesture,walkers:()=>world.people(),clearAt:(x,z,r)=>!index.inside(x,z,r)&&!index.wet(x,z),
+  traffic:()=>world.cars(),entry:()=>world.combat.entry,
   manualFrames:on=>{manualFrames=on;lastFrame=lastDraw=performance.now()},
   combat:fight?.inspect,opponent:(d=1.08)=>!!fight.spawn(session.state().pos,session.state().heading,d),
-  velocity:v=>{session.state().ride.v=v},parkCar:(x,z,h)=>world.park('hatch',x,z,Math.PI-h),
+  velocity:v=>{session.state().ride.v=v},parkCar:(x,z,h,kind='hatch',body)=>world.park(kind,x,z,Math.PI-h,0,0,body),
   combatStep:(ticks=1)=>{
     const until=lastFrame+ticks*1000/60
     while(lastFrame<until-.001)frame(Math.min(until,lastFrame+1000/60),until-lastFrame>16.67)
     return fight.inspect()
   },
-  atlas:map.stats,photo:photo?.lens,character:()=>world?.character,jobs,showMission:tasks.showMission,ready,init:ready-startTime,info:()=>({stats:world?.stats(),state:session.state().phase,travel:session.state().travel,stamps:3-session.state().stamps.size,topView,mode:world?.mode,fps,slow,weatherMode,wet}),
+  atlas:map.stats,photo:photo?.lens,character:()=>world?.character,jobs,showMission:tasks.showMission,ready,init:ready-startTime,info:()=>({stats:world?.stats(),mountains:world?.mountains(),state:session.state().phase,travel:session.state().travel,stamps:3-session.state().stamps.size,topView,mode:world?.mode,fps,slow,weatherMode,wet}),
   sample:(at)=>{
     let s=session.state(),i=0
     // Accelerate only the simulation for deterministic camera sampling.
@@ -808,7 +967,7 @@ if(location.hash==='#qa')window.__probe={
   way:(pos,name)=>map.way.mark(pos,name),
   around:(x,z)=>world.obstacles(x,z,true),
   cars:()=>world.cars().map(({id,kind,x,z,fx,fz,l,w,speed,parked})=>({id,kind,x,z,fx,fz,l,w,speed,parked:!!parked})),
-  scene:()=>world.scene,
+  scene:()=>world.scene,water:()=>world.water,
   people:()=>world.people().filter(w=>w.live&&w.at&&w.root.visible).map(w=>({id:w.id,kind:w.kind,at:[...w.at],still:!!w.still,job:w.job?.type??null,seat:!!w.job?.seat,shove:w.shove?.map(v=>+v.toFixed(2)),held:+(w.held??0).toFixed(2),from:[...w.pos],wall:index.inside(...w.at,.1),clutter:world.clutter(...w.at),speed:w.speed})),
   ahead(metres){
     const s=session.state();map.way.guide(s);if(!s.field)return null
@@ -821,7 +980,7 @@ if(location.hash==='#qa')window.__probe={
     return {at:s.waypoint,distance:s.distance}
   },
   // Put the player on a given bike here, or at a map position.
-  mount:(kind,pos,heading,height)=>{session.mount(kind,pos??session.state().pos,heading??session.state().heading,height);world.recenter(session.state().heading);needsDraw=true},
+  mount:(kind,pos,heading,height,body)=>{session.mount(kind,pos??session.state().pos,heading??session.state().heading,height,body);world.recenter(session.state().heading);needsDraw=true},
   // Put the player anywhere: [x, z] and heading.
   goto:(at,heading)=>{session.visit(at,heading);world.recenter(session.state().heading);needsDraw=true},
   step:(n,dir,input)=>{for(let i=0;i<n;i++)session.step(step,dir,input);const s=session.state();return {pos:s.pos,y:s.y,speed:s.speed}},

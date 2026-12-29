@@ -1,3 +1,5 @@
+import {body as waterBody} from '../water-body.js'
+import {courtLife} from './court-life.js'
 import {statue as carve,withStatues} from '../statues.js'
 // Balaju Water Garden. The Baisdhara node is east of the mapped tank (951466517).
 import {precinct} from './golden-temple.js'
@@ -17,6 +19,7 @@ for(let i=0;i<13;i++){
 for(let i=0;i<9;i++)trees.push([-767-i*5.74,-3144+i*.97,i%3?'pine':'pipal',.92+.16*Math.sin(i),0])
 function* draw(b,d){
   const {masonry,box,crown,lamp}=site.tools(b,d)
+  b.body=waterBody('tank',{depth:1.6})
   b.flat(tank,.138,0x82aaa0,44,[0,1,2,0,2,3,0,3,4,0,4,5])
   tank.forEach((a,i)=>b.beam(a,tank[(i+1)%6],.36,.36,.36,stone,54))
   masonry(0,-.41,29,.8,.1,2.04,stone,53)
@@ -42,7 +45,7 @@ function* draw(b,d){
     }
   }
   for(let i=0;i<22;i++){
-    if(d&&i===11)yield
+    if(d&&i%4===0)yield
     const x=(i-10.5)*1.25,k=i===10||i===11?1.23:1
     box(p,x,.07,.52*k,.23,.28,1.66,stone,53)
     carve(b,'makara',p(x,.05),1.04,p.a,k,0xb1a193,53,d?(k>1?0:1):2)
@@ -59,9 +62,17 @@ function* draw(b,d){
     pool(s*3.29,0,.22,8,.4,.23,stone,54)
     pool(0,s*3.9,6.4,.2,.4,.23,stone,54)
   }
+  if(d)yield
   carve(b,'vishnu',p(-22,10.5),.4,p.a,1,0x9c9994,53,d?0:2)
   if(!d)return
   for(const s of [-1,1])for(const t of [-1,1])lamp(-22+3.21*s,10.5+t*3.81,.63)
 }
 export const balaju={name:'Balaju Baisdhara',ne:'बालाजु बाइसधारा',at:p(0,0),radius:86,ids:[],trees,solids,floor,draw:withStatues(draw),
   stops:[[...p(10,6),'Twenty-two spouts'],[...p(-17,11),'Vishnu pool']]}
+// Daily life in the court. See court-life.js for the fields.
+courtLife(balaju,[-734,-3144,-.166],[
+  ['wash',-9.9,2.5,3.142],['wash',-3.4,2.6,3.142],['wash',4.4,2.5,3.142],['wash',11.2,2.6,3.142],['line',9.6,12.9,0,5.4],['line',2.6,13.1,0,4.6],['bench',-3.6,12.9,3.142],['bench',-7.4,12.9,3.142],
+  ['stall',-14.6,8.2,1.571,'flower',2,'umbrella'],['lamps',-15.4,11.6,1.571,2],['litter',-17.4,9.6,0,1.4,6,26],['row',-17.9,12.6,1.571,7,2],['shoes',13.8,8.6,1.571],['plant',13.9,5,0,2,1.3],['pots',13.6,11.6,0],['chaitya',-12.6,12.7,3.142,.8,1]
+],[
+  [-8.9,2.4,3.142,'offer'],[-2.5,2.5,3.142,'offer'],[3.4,2.4,3.142,'offer'],[9.8,2.5,3.142,'offer'],[6.8,3.6,3.142,'talk'],[-16.9,10.2,1.571,'offer'],[8,11.8,0,'sort']
+])

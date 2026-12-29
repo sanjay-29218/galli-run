@@ -47,7 +47,7 @@ function eyes(b,f){
 }
 
 function* draw(b,d){
-  const {box,masonry,roof}=site.tools(b,d),n=d?56:20
+  const {box,masonry,roof}=site.tools(b,d),n=d?48:20
   const ring=(a,c,t=56)=>b.lathe(...p(0,0),a,c,t,n)
   // Shadow lines at the weathered stone string courses.
   for(const [w,y,h] of [[19.94,.081,1.36],[18.84,1.36,base]]){

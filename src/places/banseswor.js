@@ -1,7 +1,9 @@
 // The white dome over the textile sellers at Indra Chowk. Anonymous way
 // 1027363308 has the position, bearing and 10 m height of the larger shrine.
 import {precinct} from './golden-temple.js'
-import {statue,withStatues} from '../statues.js'
+import {withStatues} from '../statues.js'
+import {statue,lean,rafter} from './lean.js'
+import {life,layers,someone} from './bhaktapur-life.js'
 const site=precinct(64.905,-15.75,.25),{p,frame,block,steps,floor,solids}=site
 const pi=Math.PI,wood=0x926c53,red=0xbc4536,stone=0xb7aea3,lime=0xf3ede2,brick=0xe6a791
 for(let i=0;i<4;i++){
@@ -100,4 +102,15 @@ function* draw(b,d){
   }
 }
 export const banseswor={name:'Banseswor Mahadev',ne:'वंशेश्वर महादेव',at:p(0,0),radius:7,ids:[1027363308],solids,floor,
-  stops:[[...p(1.61,6.26),'Dome steps']],draw:withStatues(draw,15000)}
+  stops:[[...p(1.61,6.26),'Dome steps']],draw:withStatues(lean(draw),15000)}
+
+// ---- Close work on the plinth: offerings, masks, weeds, mould, pigeons.
+function* close(b){
+  for(let j=0;j<4;j++){
+    const l=life(b,frame(0,0,j*pi/2));l.altar(0,2.75,1.98,1,j+2);l.garland(0,2.45,3.7,.55,j);l.chimes(0,4,7.8,4.62,16,.34);
+    for(let i=0;i<4;i++){l.tuft(-3+i*2,3.7,4.85,.9,i+j);l.wear(0,3.81-.345*i,6.8-.6*i,.05+.49*i,.35,9)}for(let i=0;i<3;i++)l.perch(-1.2+i*1.1,1.98,7.08,i+j);yield
+  }
+  const l=life(b,frame(0,0));l.cable(-3.6,3.9,4.5,3.6,3.9,4.5,.3,14,1)
+}
+layers(banseswor,[[p(0,0),5,20,close]])
+banseswor.visitors=[...[-2.8,-1.7].map((u,i)=>someone(frame(0,3.82),u,0,i?'talk':'tea',{seat:.44,level:.04}))]

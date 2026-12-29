@@ -7,6 +7,7 @@ import {prayerWheel} from '../life-wheels.js'
 // of the enclosure (56688296). Reference photos in research/landmarks/boudhanath.
 import {shopDoor} from '../life-shops.js'
 import {ShapeUtils,Vector2} from 'three'
+import {ringSections,ringSolids,visitors} from './boudhanath-ring.js'
 
 const X=5224.5,Z=-1715.4,angle=.16,cos=Math.cos(angle),sin=Math.sin(angle),tau=2*Math.PI
 const P=(u,v)=>[X+cos*u-sin*v,Z+sin*u+cos*v]
@@ -93,7 +94,7 @@ export const houses=streets.map(([id,n,points])=>{
   return {id,n,poly,ground,roof:faces(poly)}
 })
 const gateAngle=.315,gate=frame([5205.77,-1632.75],gateAngle)
-const solids=[...houses.map(h=>h.ground),circle([X,Z],18.65,56),rect(P,0,-47.64,6.5,3.22)]
+const solids=[...houses.map(h=>h.ground),...ringSolids,circle([X,Z],18.65,56),rect(P,0,-47.64,6.5,3.22)]
 for(const s of [-1,1])solids.push(rect(gate,3.18*s,0,1.14,1.78))
 // The guardian pair faces visitors approaching through either side of Harati.
 const seats=[[-24,39],[24,39],[-39,-24],[39,24],[-25,-39],[25,-39]]
@@ -885,3 +886,6 @@ export const boudhanath={
     yield* street(b,d)
   },90000)
 }
+boudhanath.visitors=visitors
+boudhanath.sections=[{name:'Boudhanath',at:boudhanath.at,radius:102,far:900,draw:boudhanath.draw},
+  ...ringSections({houses,shopfront})]

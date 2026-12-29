@@ -1,4 +1,4 @@
-import {VERSION,encode,decode,validRoom,validName,validLook,validSay,validSky} from './wire.js'
+import {VERSION,encode,decode,legacyFrame,validRoom,validName,validLook,validSay,validSky} from './wire.js'
 
 const delay=150,lead=250,beat=10000
 const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
@@ -53,7 +53,7 @@ function track(info){
 export function createNet({server,name,look,now=()=>performance.now()}){
   const players=new Map(),listeners=new Map()
   let status='off',socket,room,retry,deadline,attempt=0,finish,disposed=false
-  let lastSent=-Infinity,previous,seq=0
+  let lastSent=-Infinity,previous,seq=0,fleet=false
 
   function on(event,fn){
     if(!listeners.has(event))listeners.set(event,new Set())
@@ -98,6 +98,7 @@ export function createNet({server,name,look,now=()=>performance.now()}){
     try{e=JSON.parse(data)}catch{return}
     if(e?.t==='you'&&status!=='on'&&Array.isArray(e.players)){
       clearTimeout(deadline)
+      fleet=e.fleet===1
       attempt=0
       for(const p of e.players)add(p)
       if(e.sky)emit('sky',e.sky)
@@ -111,7 +112,7 @@ export function createNet({server,name,look,now=()=>performance.now()}){
   }
   function connect(){
     let ws
-    try{ws=new WebSocket(server.replace(/\/$/,'')+'/room/'+room)}
+    try{ws=new WebSocket(server.replace(/\/$/,'')+'/room/'+room+'?fleet=1')}
     catch{settle(false);state('failed');return}
     socket=ws
     ws.binaryType='arraybuffer'
@@ -167,7 +168,7 @@ export function createNet({server,name,look,now=()=>performance.now()}){
     if(!frame)return false
     const bytes=new Uint8Array(frame)
     if(elapsed<beat&&previous&&bytes.every((v,i)=>i<2||v===previous[i]))return false
-    socket.send(frame)
+    socket.send(fleet?frame:legacyFrame(frame))
     previous=bytes
     seq=(seq+1)&65535
     lastSent=time

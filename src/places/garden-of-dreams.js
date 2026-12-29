@@ -1,3 +1,6 @@
+import {body as waterBody} from '../water-body.js'
+import {withStatues} from '../statues.js'
+import {rich,visitor} from './civic.js'
 import {ShapeUtils,Vector2} from 'three'
 const pi=Math.PI,white=0xf3eee1,cream=0xe8dbc0,stone=0xe2d9c9,glass=0xb9d1d0,water=0xcde2dc
 const edge=[[560.6,-871.17],[512.88,-878.77],[516,-916.83],[517.16,-937.59],[531.87,-936.72],[636.5,-936.74],[628.28,-883.14],[616.28,-858.73],[583.68,-862.96],[565.82,-869.76]]
@@ -50,7 +53,7 @@ function floor(x,z){
   if(x>542.5&&x<546&&Math.abs(z+898.9)<1.31)return .26
   return null
 }
-function draw(b,detail){
+function* draw(b,detail){
   function box(x,z,w,d,y,h,col=white,id=50,a=0,top=id){
     const q=rect(x,z,w,d,a)
     for(let i=0;i<4;i++)b.wall(q[i],q[(i+1)%4],y,y+h,col,id,(i%2?d:w)/3,h/3)
@@ -59,7 +62,7 @@ function draw(b,detail){
   function path(x,z,u,v,w,h=.086,id=60){
     b.flat(rect((x+u)/2,(z+v)/2,Math.hypot(x-u,z-v),w,Math.atan2(v-z,u-x)),h,stone,id,undefined,2)
   }
-  b.flat(edge,.054,0xe0efd7,45,ShapeUtils.triangulateShape(edge.map(q=>new Vector2(...q)),[]).flat(),2.5)
+  b.flat(edge,.054,0xbfe3ab,45,ShapeUtils.triangulateShape(edge.map(q=>new Vector2(...q)),[]).flat(),2.5)
   for(const [x,z,l,a] of walls){
     box(x,z,l,.54,0,2.8,cream,51,a)
     if(detail){
@@ -69,6 +72,7 @@ function draw(b,detail){
     }
   }
   for(const [x,z,w,d,h,a] of halls){
+    if(detail)yield
     box(x,z,w,d,0,h,cream,51,a,48)
     box(x,z,w+.9,d+.9,h,.32,white,51,a)
     if(!detail)continue
@@ -87,6 +91,7 @@ function draw(b,detail){
     }
   }
   for(const [x,z,r,h] of gazebos){
+    if(detail)yield
     b.lathe(x,z,[[r,0],[r,h],[0,h]],stone,52,detail?40:12)
     b.lathe(x,z,[[0,4.45],[r,4.45],[r,4.45],[r,5.03],[r+.25,5.14],[r+.25,5.35],[r,5.35],[0,5.52]],white,50,detail?48:12)
     if(detail){
@@ -98,6 +103,7 @@ function draw(b,detail){
     }
   }
   for(const [x,z,h] of pillars){
+    if(detail)yield
     b.lathe(x,z,detail?[[.34,0],[.34,.54],[.28,.59],[.31,.69],[.24,.74],[.19,h-.51],[.23,h-.47],[.22,h-.31],[.34,h-.17],[.35,h]]:[[.25,0],[.2,h]],white,50,detail?12:6)
     if(detail)for(const y of [.12,h-.15])box(x,z,.74,.74,y,.16,cream,52)
   }
@@ -131,6 +137,7 @@ function draw(b,detail){
   for(let j=0;j<48;j++)b.wall(arc(20,j),arc(20,j+1),.05,1.47,cream,53,1,.71)
   for(const side of [-1,1])for(let j=0;j<6;j++)b.wall([549.3,-898.85+side*(8+j*2)],[549.3,-898.85+side*(10+j*2)],.05,terrace(8+j*2),cream,53)
   for(let i=0;i<7;i++)box(526.525+i*.45,-898.85,.45,2.72,0,.21*(i+1),stone,54)
+  b.body=waterBody('tank',{depth:.9})
   band(4.45,6.72,.127,44,water)
   for(const r of [4.23,6.72])band(r,r+.22,.19,54,stone,.05)
   box(544.25,-898.9,3.5,2.62,.12,.14,stone,54)
@@ -139,6 +146,33 @@ function draw(b,detail){
     b.drum(x,z,2.35,.19,.4,0xf4deab,89,.24,10)
     b.lathe(x,z,[[.32,2.75],[.16,2.91],[0,3.04]],0x635950,56,12)
   }
+  yield
+  if(rich){
+    // Concentric stucco mouldings around the open gateway.
+    const q=(x,z)=>[563.21+x*.965-z*.261,-870.46+x*.261+z*.965]
+    for(let i=0;i<32;i++){
+      const pt=(i,r,d)=>[q(r*Math.cos(pi*i/32),d),1.67+r*Math.sin(pi*i/32)]
+      for(const [a,c,d,col] of [[2.02,2.19,.52,white],[2.19,2.36,.49,cream],[2.36,2.48,.55,white]]){
+        b.quad([pt(i,a,d),pt(i+1,a,d),pt(i+1,c,d),pt(i,c,d)],col,52)
+        b.quad([pt(i,a,d),pt(i+1,a,d),pt(i+1,a,-.46),pt(i,a,-.46)],cream,51)
+      }
+    }
+    yield
+    for(const k of [-1,1]){
+      box(...q(k*2.28,0),.52,1.04,0,1.75,white,52,.264)
+      for(const y of [.15,1.55])box(...q(k*2.28,0),.74,1.2,y,.19,cream,52,.264)
+      box(...q(k*2.63,.61),.31,.42,2.33,.54,0xffe4a8,89,.264)
+      for(const y of [2.26,2.87])box(...q(k*2.63,.61),.42,.56,y,.09,0x55453c,56,.264)
+    }
+    yield
+    for(let i=0;i<32;i++){
+      const x=576.9+1.95*Math.cos(i*5.37),z=-904+i*.41
+      b.lathe(x,z,[[.26,.164],[0,.164]],i%2?0x68974d:0x438465,45,10)
+      if(i%3)continue
+      for(let j=0;j<6;j++)b.blob(x+.086*Math.sin(j*pi/3),z+.086*Math.cos(j*pi/3),.21,.055,.07,.058,0xffdadd,51,6)
+    }
+  }
+  yield
   // Long lily basin with projecting round ends.
   for(const side of [-1,1]){
     box(576.9+side*2.81,-897.62,.32,12.1,.06,.26,cream,52)
@@ -173,4 +207,4 @@ function draw(b,detail){
   }
 }
 export const gardenOfDreams={name:'Garden of Dreams',ne:'स्वप्न बगैंचा',at:[572,-894],radius:92,ids:[194871302,1017803422],
-  solids,trees,floor,draw,stops:[[562.9,-867.9,'Tridevi gate'],[563.9,-898.9,'Crescent walk'],[581,-913,'Lily pond']]}
+  solids,trees,floor,draw:withStatues(draw,35000),visitors:[visitor([565,-888],1.7,'photo'),visitor([581,-896],-1.4,'phone')],stops:[[562.9,-867.9,'Tridevi gate'],[563.9,-898.9,'Crescent walk'],[581,-913,'Lily pond']]}

@@ -1,0 +1,8 @@
+- https://commons.wikimedia.org/wiki/File%3A2020_Duke_200.jpg
+- https://commons.wikimedia.org/wiki/File%3A2020_KTM_DUKE_USA_WITH_RACK_AND_CASE.jpg
+- https://commons.wikimedia.org/wiki/File%3ABS3_Duke_200.jpg
+- https://commons.wikimedia.org/wiki/File%3AKTM_DUKE_200.jpg
+- https://commons.wikimedia.org/wiki/File%3AKTM_DUKE_200_front.JPG
+- https://commons.wikimedia.org/wiki/File%3AMoscow%2C_KTM_Duke_200%2C_July_2026_01.jpg
+- https://commons.wikimedia.org/wiki/File%3AMoscow%2C_KTM_Duke_200%2C_July_2026_02.jpg
+- Dimensions [2020 road test](https://www.motorbeam.com/2020-ktm-duke-200-review-test-ride/)

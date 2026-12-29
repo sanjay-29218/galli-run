@@ -9,3 +9,21 @@
 - [34.jpg](https://commons.wikimedia.org/wiki/File:In_Patan_19.jpg)
 
 [Dimensions of the four Patan stupas](https://nepalnow.org/stories/ashoka-stupas/). Radius fitted to the local OSM plan and footpaths. Northern height inferred from photographs.
+
+## Seen in the photographs, missing here, now built (ashok-life.js)
+
+Kept tight against the mound so that the ring footway stays free.
+
+- red wheel wall with small ochre stupas on top
+- yellow spear railing
+- scalloped awning
+- eight-sided stone pedestal with a thunderbolt and red powder
+- painted white, green and orange lion
+- black lamp racks
+- marble donor lists in pink frames
+- folding yellow gates
+- bells, lamps, garlands
+- stains on lime wash
+- boards on the other three chapels
+- potted plants
+- pigeons and worshippers

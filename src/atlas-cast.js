@@ -34,7 +34,7 @@ export function cast(people,models,lit,renderer,initialId){
   setHero(initialId??heroes[0].id)
   // Print each portrait once in the game's GL context, independently of
   // the street's hour, weather and the placement of its shadow maps.
-  function portrait(id){
+  async function portrait(id){
     const n=192,scene=new T.Scene(),camera=new T.PerspectiveCamera(28,1,.05,6)
     const sun=new T.Vector3(-.56,.64,.8).normalize()
     const actor=make(id,{...lit,night:{value:0},sunDir:{value:sun},solarDir:{value:sun},
@@ -49,14 +49,17 @@ export function cast(people,models,lit,renderer,initialId){
       actor.pose([0,0],0,angle,0,.14,null,angle)
       const head=actor.root.getObjectByName('Bip01_Head').getWorldPosition(new T.Vector3())
       camera.position.set(0,head.y+.035,1.37);camera.lookAt(0,head.y-.11,0)
-      renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(old)
+      renderer.setRenderTarget(target)
+      try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(old)}
       const pixels=new Uint8Array(n*n*4)
-      renderer.readRenderTargetPixels(target,0,0,n,n,pixels)
+      // Do not stall the pause menu on the entire street draw queued before
+      // this thumbnail. Release the target only once the read has completed.
+      await renderer.readRenderTargetPixelsAsync(target,0,0,n,n,pixels)
       const pic=new ImageData(n,n)
       for(let y=0;y<n;y++)pic.data.set(pixels.subarray(y*n*4,(y+1)*n*4),(n-1-y)*n*4)
       return pic
     }finally{
-      renderer.setRenderTarget(old);target.dispose();actor.release(actor.id===player.id)
+      target.dispose();actor.release(actor.id===player.id)
     }
   }
   return {setHero,portrait,warmBikes:()=>player.pose.warmBikes?.(),get id(){return player.id},get pose(){return player.pose},get root(){return player.root}}

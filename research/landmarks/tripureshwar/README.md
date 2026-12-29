@@ -16,3 +16,5 @@ Study images only, no textures.
 The [university restoration account](https://www.kumusic.edu.np/kumusic/tripura-sundari-2/) identifies Queen Lalita Tripura Sundari as patron. [The British Council walk](https://www.britishcouncil.org.np/sites/default/files/tour_manual_english.pdf#page=15) describes her column and seven-headed canopy.
 
 The place is OSM node 4713210990. Way 113693615 measures 19.60 × 19.84 m at 0.0435 rad. Interpreted as the outside of the plinth, with the four corner shrines on the second platform. Neither OSM feature gives a height. The 20.96 m tip is an estimate from the façade, twelve stair rises and props in images 00, 14 and 18. The seated bronze uses the game's existing royal carving as a stand-in. The main plinth and court are modelled, not the complete historic garden or reconstructed music school.
+
+Second pass (December 2026): all three roofs in dark clay tile. OSM ways 905359976, 905359977 and 905359978 are drawn as two-storey sattals. The brick court wall, its four openings and the white niche shrines follow the photographs in kind, but their positions are estimates because none is mapped.

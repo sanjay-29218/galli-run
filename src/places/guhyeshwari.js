@@ -1,3 +1,4 @@
+import {courtLife} from './court-life.js'
 import {inscription} from './pashupatinath-signs.js'
 import {statue,withStatues} from '../statues.js'
 import {torana,bell,festoon} from './pashupatinath-craft.js'
@@ -303,3 +304,11 @@ export const guhyeshwari={
   ids:[112664308,341994425,913200310,913200311,913200312,913200313,913200314,913200315],
   trees,solids,floor,stops:[[...P(4.2,-37.72),'Bagmati entrance']],draw:withStatues(draw,44500)
 }
+// Daily life in the court. See court-life.js for the fields.
+courtLife(guhyeshwari,[4369.1,-577.69,.614],[
+  ['stall',-4.25,-35.75,3.142,'flower',0,'umbrella'],['stall',-6.75,-35.75,3.142,'puja',2,'sheet'],['stall',-9.4,-35.75,3.142,'cloth',1,'umbrella'],['stall',11.2,-35.75,3.142,'powder',3,'sheet'],
+  ['chaitya',-14.2,-36.5,3.142,1.25,1],['litter',4,-37.9,0,9,2,34],['shoes',-1.7,-29.4,-1.571],['shoes',9.6,-30.6,1.571],['lamps',-7.6,-8.6,3.142,2.2],['lamps',7.4,-8.6,3.142,2.2],['bowl',-1.3,-12.2,0],['bowl',1.3,-12.2,0],
+  ['row',0,-11.1,0,13,2],['bench',-1.8,-32.6,-1.571],['litter',0,-13.6,0,9,3,40],['plant',12.4,-14.8,0,3,1.2],['banner',-5.9,-13.2,0,6.4,0xc9402c],['banner',8.6,-13.2,0,6.4,0xe9ac2c]
+],[
+  [-4.2,-37,0,'offer'],[-9.2,-37,0,'photo'],[11.4,-37,0,'offer'],[-7.4,-9.9,0,'offer'],[2.9,-12.9,0,'offer'],[-2.7,-13.1,0,'listen'],[7.6,-32.9,-1.571,'offer']
+])

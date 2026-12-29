@@ -9,3 +9,24 @@
 - [17.jpg](https://commons.wikimedia.org/wiki/File:Ashwok_Stupa_Patan-IMG_5022.jpg)
 
 [Dimensions of the four Patan stupas](https://nepalnow.org/stories/ashoka-stupas/). Radius fitted to the local OSM plan and footpaths. Northern height inferred from photographs.
+
+## Seen in the photographs, missing here, now built (ashok-life.js)
+
+Positions in the square are chosen to keep lanes and houses clear.
+
+- ochre spear railing on the gallery
+- fenced platform with four white chaityas
+- niches along the platform
+- pennants on its rail
+- caged chaitya
+- white shrine with a sooty mouth
+- old stone chaitya with closed eyes
+- folding ochre gates at the chapels
+- bells, lamps and garlands there
+- rain stains on lime wash
+- grass on the ledges
+- stone benches with neighbours
+- row of motorbikes
+- washing and drying grain
+- pigeons
+- notice and orange seller

@@ -9,3 +9,27 @@
 - [28.jpg](https://commons.wikimedia.org/wiki/File:Mahabuddha_temple,_Patan_IMG_2872_%2818391327399%29.jpg)
 
 [Reported 18 m height](https://himalaya.socanth.cam.ac.uk/collections/journals/newsfront/pdf/Newsfront_040.pdf#page=11). The court envelope and tower proportions are inferred from site photography, the approach and adjacent buildings.
+
+Photos studied in the realism round (looking only, never used as textures):
+
+
+## Seen in the photographs, missing here, now built (mahabauddha.js, second round)
+
+The listed photographs were studied for this round. Counts of niches are close, not exact. The low brick platform with pigeons is left out: the court in the game has no room for it. The painted gate at the lane is not built.
+
+- dark red terracotta instead of pale brick, sooty near the ground
+- two rows of arched niches with seated Buddhas on the lower storey, in threes, parted by scalloped string courses
+- deep stepped cornice with hanging dentils and a pale mossy ledge
+- frieze of small arches under the terrace
+- pillared three-bay porch with the gold Buddha
+- stone-framed doors on the other three sides
+- pairs of niches beside a stone-framed window on the second storey
+- band of standing figures under the tower
+- sixteen receding rows of small Buddhas up the tower
+- whitewashed ribs running up between the niches
+- stacked arches in the projecting middle bay
+- four corner turrets with their own Buddha rows, white dome and gilt finial
+- ribbed crown stone and gilt pinnacle
+- thunderbolt on a lotus pedestal before the porch
+- rail of small brass lamps round the plinth
+- shelves of gilt statues, boards, pennants, bulbs, plants

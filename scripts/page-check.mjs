@@ -1,32 +1,39 @@
 // Rules of the real page that the plain checks cannot see: the welcome dialog, even
 // motion, restarting in the air, a hung plane, and losing the graphics chip.
 //   node scripts/page-check.mjs outDir
+import {checkedBrowser} from './webgl-check.mjs'
 process.env.GALLI_GPU??='metal'
 const {openBrowser,capturePage,gameURL}=await import('./headless.mjs')
 const {mkdirSync}=await import('node:fs')
 const out=process.argv[2]??'checks/page';mkdirSync(out,{recursive:true})
-const b=await openBrowser(),bad=[],errors=[]
+const b=checkedBrowser(await openBrowser()),bad=[],errors=[]
 const say=(name,ok,more='')=>{console.log(ok?'ok  ':'FAIL',name,more);if(!ok)bad.push(name)}
 const pose=p=>p.evaluate(()=>{const q=window.__probe.pose();return {pos:[...q.pos],y:q.y,speed:q.speed,ride:q.ride?.kind??null,heading:q.heading}})
 // Compile the street, gallery, festival and weather variants in one context.
 // The gallery used to bind a seventeenth texture for the prayer wheels.
 async function shaderTour(){
   const page=await b.newPage({viewport:{width:960,height:600}})
-  const faults=new Set()
   page.on('pageerror',e=>errors.push(e.message))
-  page.on('console',msg=>{
-    if(['warning','error'].includes(msg.type())&&/texture[ _-]*units?|too many .*sampler|shader error|compile_status|validate_status|link_status|linkProgram|program (?:not )?link|failed to link|shader link/i.test(msg.text()))
-      faults.add(msg.text().slice(0,5000))
-  })
   // Only instrument this test page. Force link status before Three releases
   // the shader objects, so even a driver with an empty log names the variant.
   await page.addInitScript(()=>{
     const gl=WebGL2RenderingContext.prototype,link=gl.linkProgram
+    const seen=window.shaderFamilies=new Set()
     gl.linkProgram=function(program){
       link.call(this,program)
-      if(this.getProgramParameter(program,this.LINK_STATUS))return
-      const sources=this.getAttachedShaders(program).map(s=>this.getShaderSource(s))
-      const src=sources.join('\n'),defines=[...new Set(src.match(/^\s*#define .+$/gm))]
+      const src=this.getAttachedShaders(program).map(s=>this.getShaderSource(s)).join('\n')
+      if(this.getProgramParameter(program,this.LINK_STATUS)){
+        // Match the actual linked variants, including the instanced Lambert
+        // prop material. Visiting an area alone doesn't prove it rendered.
+        if(/crowdTex|portraitMix|clothDye/.test(src))seen.add('people')
+        if(/sampler2D fibre;/.test(src))seen.add('animals')
+        else if(src.includes('cityIrradiance')&&src.includes('#define USE_INSTANCING')&&src.includes('MeshLambertMaterial'))seen.add('props')
+        if(/controls,outfit|lensData/.test(src))seen.add('vehicles')
+        if(src.includes('sampler2D leaves,bark'))seen.add('trees')
+        if(src.includes('drumPose'))seen.add('places')
+        return
+      }
+      const defines=[...new Set(src.match(/^\s*#define .+$/gm))]
       const name=src.match(/#define SHADER_NAME[ \t]+(\S+)/)?.[1]||src.match(/#define SHADER_TYPE (\S+)/)?.[1]||'unnamed'
       const gallery=src.match(/uniform [^;]+ drumPose[^;]*;/)?.[0]||''
       console.error('Shader link failed '+name+' '+gallery+' '+this.getProgramInfoLog(program)+'\n'+defines.join('\n'))
@@ -56,7 +63,9 @@ async function shaderTour(){
       if(g.pose().ride?.kind!=='heli'||button.getAttribute('aria-pressed')!=='true')throw Error('Incomplete shader tour')
     })
     await page.waitForTimeout(200)
-    say('street, prayer wheels, Tihar, rain and helicopter shaders link within the texture budget',!faults.size,[...faults].join('\n'))
+    b.assertClean()
+    const seen=await page.evaluate(()=>[...window.shaderFamilies])
+    say('street, prayer wheels, Tihar, rain and helicopter shaders link within the texture budget',seen.length===6,seen.join(', '))
   }finally{await page.close()}
 }
 try{
@@ -100,6 +109,7 @@ try{
   const back=await pose(p);say('the 3D view comes back where one was',button&&Math.hypot(back.pos[0]-680,back.pos[1]-600)<6,back.pos.map(Math.round).join())
   await p.screenshot({path:out+'/back.png'})
 }finally{await b.close()}
+b.assertClean()
 if(errors.length)console.log('ERRORS',errors.join('\n'))
 if(bad.length||errors.length)process.exit(1)
 console.log('page rules OK')

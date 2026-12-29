@@ -1,11 +1,13 @@
-import {statue} from '../statues.js'
-import {court,place,tower,column,stone,ash,wood,lightWood,gold,goldBright,brick,signs,tile,pinnacle} from './bhaktapur-craft.js'
+import {statue} from './lean.js'
+import {life,layers,someone,timber,umber,vermilion,oldGold,deepGold} from './bhaktapur-life.js'
+import {court,place,tower,column,guardian,stone,ash,wood,lightWood,gold,goldBright,brick,signs,tile,pinnacle} from './bhaktapur-craft.js'
 // West-facing portico at the end of Tachapal. Bhimsen stands on the
 // north edge across the diagonal road. The museum's court opens south.
 const d=court(12463.05,3603.64,1.596),bh=court(12410,3594.65,.023),m=court(12479.86,3613.56,-.028)
 d.block(0,-1.6,7.2,9.8)
 for(const u of signs)d.block(2.34*u,7.24,1.24,1.2)
 d.block(0,16,1.53,1.53)
+for(const u of signs)d.block(3.62*u,9.5,.5,.5)
 bh.block(0,0,3.7,5.92)
 m.block(0,0,18.3,7.1)
 for(const a of signs)m.block(a*6.4,8.19,5.42,9.36)
@@ -20,8 +22,8 @@ function* draw(b,near){
   for(const a of signs){
     t.masonry(a*2.34,7.24,1.32,1.34,1.35,.44,stone,53)
     if(near){
-      // Carved stone lions guard the stair like the Malla temple guardians.
-      statue(b,a<0?'singha':'singhini',d.p(a*2.34,7.24),1.79,d.p.a,.86,ash,53,1)
+      // The two wrestlers Jaya and Phatta kneel by the stair with their clubs.
+      guardian(b,d.frame(a*2.34,7.24),1.79,1.02,a)
       for(const v of [4.74,7.37]){
         t.box(d.p,a*3.21,v,.3,.32,1.37,3.89,wood,27)
         t.box(d.p,a*3.21,v,.54,.51,4.62,.42,wood,30)
@@ -34,6 +36,94 @@ function* draw(b,near){
   yield* tower(b,near,bh,bh.tools(b,near),.3,[[3.7,7.6,4.3,1.53,1.46],[2.87,5.6,7.54,1.42,.15]])
 }
 export const dattatreya=place('Dattatreya Square','दत्तात्रय चोक',d.p(0,14),48,[1154516433,1156603542],[d,bh],[[...d.p(0,22),'Garuda column'],[12413,3601,'Bhimsen Temple']],draw)
+// Porch: red valance, columns of the gods' emblems, offerings and bells.
+function* porch(b){
+  const f=d.frame(0,0),l=life(b,f)
+  l.fringe(0,8.86,7.8,5.3,.4,.2,36);l.chimes(0,8.8,7.7,5.05,14,.2)
+  // Between the porch posts, pointed brackets make a row of arches.
+  for(const z of [7.37])for(const s of signs)for(let i=0;i<5;i++){
+    const u=s*(1.05+.42*i)
+    l.box(u,z,.36,.1,4.36-(i===0||i===4?.3:.12*Math.abs(i-2)),.3+(i===0||i===4?.3:.12*Math.abs(i-2)),timber,27)
+  }
+  l.box(0,7.37,6.7,.16,4.62,.12,umber,28);yield
+  for(const s of signs){
+    // Stone post, lotus capital, then the gilt disc and the gilt conch.
+    const x=s*3.62,z=9.5
+    l.turned(x,z,.08,1,[[.23,0],[.23,.3],[.17,.36],[.15,3],[.24,3.08],[.3,3.2],[.27,3.3],[.33,3.42],[.2,3.5],[0,3.5]],0xb3ab9f,53,12)
+    if(s<0){
+      for(let i=0;i<18;i++){const a=i*Math.PI/9,A=a+Math.PI/9,q=(t,r,o)=>[f(x+r*Math.cos(t),z+o),4.05+r*1.15*Math.sin(t)+(r>.4&&Math.abs(t-Math.PI/2)<.2?.16:0)]
+        for(const o of [.05,-.05])b.quad([q(a,.44,o),q(A,.44,o),q(A,.27,o),q(a,.27,o)],i%2?oldGold:0xdcae58,32)
+        b.quad([q(a,.44,-.05),q(A,.44,-.05),q(A,.44,.05),q(a,.44,.05)],deepGold,56);if(i%3===0)l.line(x,z,4.05,x+.28*Math.cos(a),z,4.05+.32*Math.sin(a),.04,oldGold)}
+      l.ball(x,z,4.05,.12,.12,.09,oldGold,56,8)
+    }else{l.turned(x,z,3.5,1,[[.08,0],[.12,.08],[.24,.3],[.27,.46],[.19,.58],[.14,.62],[.17,.68],[.06,.84],[0,1.02]],0xc9a566,56,12)}
+    l.altar(x,z+.42,.1,.7,s+4);l.tika(x,z+.18,1.5,.05)
+    l.garland(s*2.34,7.62,2.72,.21,s+2);l.altar(s*2.34,8.0,1.36,.8,s+8)
+    l.planter(s*2.9,8.9,.1,1.3,1);l.tuft(s*2.9,8.9,.6,2.4,3);yield
+  }
+  // Trident with its drum, taller than a man.
+  const x=2.9,z=9.2;l.line(x,z,.1,x,z,3.5,.05,oldGold);for(const s of [-1,0,1]){l.line(x,z,3.42,x+s*.2,z,3.6,.045,oldGold);l.line(x+s*.2,z,3.6,x+s*.17,z,4.05+(s?0:.12),.04,0xdcae58)}l.box(x,z,.3,.08,3.05,.1,vermilion,50)
+  yield
+  l.crest(0,3.78,4.25,2);l.garland(0,3.85,3.95,.8);l.altar(0,4.2,1.39,1.4,3);l.lamps(-1.5,4.1,1.39,4);l.bell(1.25,8.2,4.7,.8);l.bell(-1.25,8.2,4.7,.6)
+  for(let i=0;i<6;i++)l.wear(.4*Math.sin(i*4),8.85+.53*(5-i)-.0,8,.12+i*.2,.17,7)
+  for(const s of signs)for(let i=0;i<3;i++)l.box(s*(4.5+i*.55),7.5,.06,.06,1.37,.75,umber,30)
+  l.notice(-5.6,11.9,.08);l.sign(5.7,11.8,.9,'TEMPLE',{k:.04,back:0xe8e2d2,ink:0xa02c1c,legs:.82});l.birds(1,14,.09,10,3,4)
+}
+function* eaves(b){
+  for(let j=0;j<4;j++){
+    const f=d.frame(0,0,j*Math.PI/2),l=life(b,f)
+    for(const [n,x,X,z,Z,y,Y] of [[5,2.35,3.6,2.62,4.5,8.35,10.1],[4,1.7,2.6,1.98,3.2,12.5,14.05]])for(let i=0;i<n;i++){const u=i/(n-1)*2-1;l.strut(u*x,z,y,u*X,Z,Y,.17,0xb98f74,i+j)}
+    if(j)l.fringe(0,6.75,13.2,5.76,.3,.36,34);l.fringe(0,5.1,9.9,10.03,.26,.36,28);l.chimes(0,3.72,7.2,13.95,14,.34)
+    // Upper gallery rail, dark lattice above.
+    l.box(0,2.95,6.2,.08,8.05,.09,umber,30);for(let i=0;i<17;i++)l.box(-3+i*.375,2.95,.07,.07,7.5,.56,timber,27)
+    for(let i=0;i<4;i++)l.tuft(-5+i*3.2,6.2,6.02,1,i+j);yield
+  }
+}
+// Shops, carvers' benches and tea along both rows of houses.
+const n1=court(12456.2,3587.7,-.02).p,n2=court(12435.2,3590.7,-.025).p,s1=court(12444.4,3614.7,-3.096).p,s2=court(12424.1,3613.4,-3.075).p
+// Carver's bench: a half-cut window, mallets, chips and finished panels.
+function carver(l,x,z){
+  l.box(x,z,1.5,.6,.55,.07,0x96694a,30);for(const s of signs)for(const t of signs)l.box(x+s*.68,z+t*.24,.07,.07,.02,.55,umber,30)
+  l.box(x-.1,z,.8,.5,.62,.07,0xc49a72,27);l.line(x+.5,z-.1,.64,x+.62,z+.12,.64,.05,umber,30);l.ball(x+.5,z+.14,.67,.05,.05,.09,0x8a6248,30,6)
+  for(let i=0;i<26;i++){const a=i*2.4,r=.18*Math.sqrt(i);l.flat([[x+r*Math.cos(a),z+.2+r*Math.sin(a)*.7],[x+r*Math.cos(a)+.05,z+.2+r*Math.sin(a)*.7],[x+r*Math.cos(a)+.03,z+.25+r*Math.sin(a)*.7]],.03+.004*(i%3),i%2?0xd8b284:0xc0956a)}
+}
+function* northShops(b){
+  let l=life(b,n1);const f=n1
+  carver(l,-4.6,.42);l.pane(-6.1,.06,.95,.8,1);l.pane(-4.6,.06,.95,.8,1);l.crest(-3.1,.1,1.15,1.05,{gilt:false});yield
+  l.rack(1,.6,.03,2.3,1);l.rack(4.4,.6,.03,2.2,0);l.bicycle(-1.2,.4,.03,1);yield
+  l=life(b,n2);l.curd(-2,.7,.03,1.6);l.doko(1.2,.8,.03,1,0x5d8b3c);l.sack(2,.6,.03);l.sack(2.45,.65,.03,.9,1);l.kharpan(4,.6,.03)
+}
+function* southShops(b){
+  let l=life(b,s1);l.rack(-7,.6,.03,2.2,2);l.sign(-7,.14,2.75,'PASHMINA',{back:0x40304f});l.spread(-4,1.1,.03,1.8,.9,2);yield
+  carver(l,.6,.6);l.pane(-.2,.06,.95,.8,1);l.pane(1.5,.06,.95,.8,1);l.sign(.6,.14,2.75,'WINDOW HOUSE',{back:0x4a2f22});l.rack(5.6,.6,.03,2.3,0);l.bicycle(8.6,.8,.03,0,3);yield
+  l=life(b,s2);l.ledge(-3,0,6,.03);l.box(3.6,.8,1.7,.6,.03,.75,0x7d5b48,30);l.gagri(3.1,.8,.8,.8);l.gagri(3.9,.8,.8,.7,0xb9bcbf);for(let i=0;i<4;i++)l.pot(3.35+i*.12,1,.78,.035,.08,0xe8e4da,50,6)
+  l.washing(-6.5,.3,4.6,6.5,.3,4.7,9,2)
+}
+function* openFloor(b){
+  const l=life(b,d.frame(0,0))
+  l.drying(-8.6,20.5,.09,2.8,2,0,4);l.drying(-8.8,23,.09,2.2,1.6,1,7);l.straw(-10.8,21.5,.09,.8,.25,3);l.birds(-3,24,.09,14,2.6,9);yield
+  l.kharpan(5.2,24,.09,0xf0a02a);l.spread(8.6,20.5,.09,1.7,.95,2);l.doko(9.9,20.4,.09,.9,0x5d8b3c)
+}
+function* bhimsen(b){
+  const f=bh.frame(0,0),l=life(b,f)
+  l.fringe(0,3.83,7.4,4.22,.34,.25,30);l.chimes(0,3.8,7.5,4.05,13,.25)
+  l.crest(0,2.05,3.06,1.7);l.garland(0,2.15,2.9,.7);l.altar(0,2.6,.33,1.3,7);l.belfry(-2.9,3.55,.09,1.8,.95);l.lamps(1.2,2.5,.33,4)
+  for(const s of signs){statue(b,s<0?'singha':'singhini',f(s*1.3,3.2),.32,f.a,.42,ash,53,2);l.tika(s*1.3,3.5,.75,.05)}
+  yield
+  for(let j=0;j<4;j++){const m=life(b,bh.frame(0,0,j*Math.PI/2));for(let i=0;i<4;i++){const u=i/3*2-1;m.strut(u*1.7,1.93,2.85,u*2.5,3.35,4.25,.15,0xb98f74,i)}for(let i=0;i<3;i++)m.tuft(-2.6+i*2.4,3.2,4.65,.8,i+j)}
+}
+// Lane under the peacock window: worn sill stones, smaller windows, trade.
+function* windowLane(b){
+  const f=m.frame(0,0,Math.PI),l=life(b,f)
+  for(const u of [-6.6,6.6])l.crest(u,3.75,5.75,1.3,{gilt:false});l.ledge(-6.2,3.55,5.4,.07);l.ledge(6.4,3.55,5,.07)
+  l.wear(0,3.6,17,.12,.8,24);l.sign(3.4,3.98,2.5,'PEACOCK WINDOW',{k:.03,back:0x5a3a2a});yield
+  l.rack(-4.4,4.25,.08,1.9,0,1.9);l.planter(4.2,4,.08,1.1,2);l.tuft(4.2,4,.52,2,1);l.birds(1.4,6,.09,5,1.4,8);l.cable(-9,3.6,7.8,9,3.6,7.6,.5,12)
+}
+layers(dattatreya,[[d.p(0,21),9,18,openFloor],[d.p(0,8),9,28,porch],[d.p(0,0),9,30,eaves],[n1(-6,1),17,24,northShops],[s1(5,1),19,24,southShops],[bh.p(0,2),5,28,bhimsen]])
+const hall=d.frame(0,8.7),plinthEdge=d.frame(0,12.4)
+dattatreya.visitors=[...[-4.6,-3.9,3.2,4.4].map((u,i)=>someone(plinthEdge,u,0,['tea','talk','read','phone'][i],{seat:.43,level:.08,kind:i<1?'M08':undefined})),
+  someone(s1,.6,1.4,'sort',{turn:Math.PI}),someone(n1,2.6,.35,'call'),someone(n2,-.9,1.2,'call'),someone(s1,-5.5,1.4,'talk'),
+  ...[-4.6,-3.6,-1.6].map((u,i)=>someone(s2,u,.42,['tea','talk','read'][i],{seat:.44,level:.03,kind:i?undefined:'M02'})),someone(d.p,-1.4,19,'photo',{turn:Math.PI}),
+  ...['C01','C03','C02'].map((kind,i)=>someone(d.p,4+i*.8,20+i%2,'talk',{kind,turn:i*2}))]
 function* museum(b,near){
   const {box,masonry,roof}=m.tools(b,near)
   for(const [x,z,w,h] of [[0,0,18.3,7.1],[-6.4,8.19,5.42,9.36],[6.4,8.19,5.42,9.36]]){
@@ -142,3 +232,6 @@ function* museum(b,near){
   for(const q of [-1,0,1])b.blob(...f(q*1.06,4.05),3.58,.12,.12,.04,0xe6bd84,27,5,f.a)
 }
 export const pujariMath=place('Pujari Math','पुजारी मठ',m.p(0,0),23,[1154516435],[m],[[12480,3603,'Peacock Window']],museum)
+layers(pujariMath,[[m.p(0,-5),9,24,windowLane]])
+const lane=m.frame(0,0,Math.PI)
+pujariMath.visitors=[someone(lane,.8,7.1,'photo',{turn:Math.PI}),someone(lane,-.5,7.4,'photo',{turn:Math.PI}),someone(lane,-6.2,3.97,'tea',{seat:.44,level:.07}),someone(lane,-3.2,4.6,'call')]

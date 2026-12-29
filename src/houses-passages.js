@@ -40,7 +40,7 @@ export function crossings(poly,l){
 // A terminating lane gets a turning pocket behind its last mapped node.
 export function corridor(l,s=0,t=1){
   const d=Math.sqrt(l.d2),x=l.dx/d,z=l.dz/d
-  const r=Math.max(1.16,l.w*.5+(l.k?.32:.14)),e=l.k?Math.max(r,3.18):r
+  const r=Math.max(1.16,l.w*.5+(l.k?.32:.14)),e=Math.max(r,l.k?3.18:l.approach??0)
   const at=(s,t)=>[l.a[0]+x*s-z*t,l.a[1]+z*s+x*t]
   return [at(d*s-e,-r),at(d*t+e,-r),at(d*t+e,r),at(d*s-e,r)]
 }

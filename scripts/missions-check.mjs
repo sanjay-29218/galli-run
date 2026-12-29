@@ -191,6 +191,10 @@ function gates([stops],mode,spacing){
   return [out,ds]
 }
 const runs=loops.map(a=>trace(a,'momo',true))
+// What the arrows show ignores one-way streets, as everybody does: medals go by that length.
+const shown=(a,b)=>Math.round(field(graph,from(b)).cost[to(a)]+(metres(a)+metres(b))/2)
+const legs=([path,ds])=>ds.map((d,i)=>Math.min(d,shown(path[i],path[i+1])))
+const ways=runs.map(legs)
 const gullies=dashes.map(a=>gates(trace(a,'gully'),'gully',64))
 const circuit=gates(trace([[-2695,1424],[-1200,-2050],[2210,-3840],[3660,-1620],[4490,1010],[3960,2420],[1400,5270],[-860,2370]],'ring',true),'ring',350)
 const taxis=ranks.map(p=>{
@@ -240,7 +244,22 @@ const outings={
   night:story('cab',[[2790,1985],[1110,1300],[785,753],[650,-870]]),
   bus:story('ring',[[-1155,-2070],[2760,-3750],[3702,-1250],[4000,3015],[1540,5250],[-1430,2310],[-2685,1460]])
 }
-const baked={runs,gullies,circuit,taxis,fares,outings}
+const hillWay=legs(outings.kopan)
+const chapters={
+  steam:story('local',[[321,-127],[230,-240],[135,-355],[83,-454]]),
+  parcel:story('cab',[[560,595],[595,422],[580,225],[560,-39],[567,-241]]),
+  brass:story('cab',[[865,-746],[905,-522],[916,-313],[936,-80]]),
+  spark:gates(outings.descent,'local',95).map((a,i)=>a.slice(12,15-i)),
+  shower:story('cab',[[2340,1720],[1850,1580],[1270,1330]]),
+  lamps:story('cab',[[4000,-1550],[4215,-1610],[4760,-1570],[5175,-1620]])
+}
+const stops=chapters.parcel[0]
+chapters.bus=stops.slice(1).map((b,i)=>route(stops[i],b,'cab').path.slice(1,-1))
+const storySource=new URL('../src/jobs-story.js',import.meta.url)
+const storyStamp='const chapters='+JSON.stringify(chapters)
+if(bake)writeFileSync(storySource,readFileSync(storySource,'utf8').replace(/\/\/ Map bake\n[^]*?\/\/ End bake/,'// Map bake\n'+storyStamp+'\n// End bake'))
+else assert(readFileSync(storySource,'utf8').includes(storyStamp),'chapter routes changed, re-bake')
+const baked={runs,ways,gullies,circuit,taxis,fares,outings,hillWay}
 const source=new URL('../src/missions.js',import.meta.url)
 const stamp=Object.entries(baked).map(([k,v])=>'const '+k+'='+JSON.stringify(v)).join('\n')
 if(bake){
@@ -256,6 +275,7 @@ for(const p of places){
   index.shapeOf(batch.data,10)
 }
 import {createMissions} from '../src/missions.js'
+import {pilot} from '../src/jobs-pilot.js'
 import {boardUp,flyStep} from '../src/flight.js'
 import {pathTo} from '../src/navigation.js'
 import {gzipSync} from 'node:zlib'
@@ -355,20 +375,39 @@ function fly(g,m,average){
   }
   assert(!g.state(),m.id+' stuck '+JSON.stringify(g.state())+' at '+r.pos+' y '+r.y)
 }
+// Exercise the real Auto controller at frame cadence, independently of the benchmark bot.
+for(const m of list.filter(m=>m.kind==='flight')){
+  const g=ready(m)
+  assert(g.start(m.id))
+  const {give,at,heading}=g.request,r=boardUp(give,at,0,heading)
+  const p=player(m,r.pos)
+  const dt=1/30
+  for(let n=0;g.state()&&n<36000;n++){
+    const input=pilot(g.state(),r,{})
+    for(let i=0;i<2;i++)assert(!flyStep(r,dt/2,input,sky).crash,'Auto crashed '+m.id)
+    g.update(dt,Object.assign(p,{heading:r.heading,y:r.y,speed:r.v,airborne:!r.landed}))
+  }
+  assert(find(g,m.id).done,'Auto stuck '+m.id+' step '+g.state()?.step+' at '+r.pos+' y '+r.y)
+  console.log('Auto finished',m.id)
+}
 // A speed-limited bot. Move along the graph, not as the crow flies.
 // Slow for tight bends, brake at hand-offs, accelerate from rest.
 function streets(g,m,average,crash=false){
   const p=player(m),v=BIKES[m.vehicle]??CARS[m.vehicle],kind=mode(m)
   const cruise=v?v.top*(average?(m.kind==='ring'?.56:m.vehicle==='cycle'?.51:.45):m.kind==='ring'?.96:.91):average?3.15:4.2
   let a=m.lane
-  for(let steps=0;g.state()&&steps<100;steps++){
+  // Every public approach can add a flag. The complete walk now has
+  // more than 100 targets, each of which still has to advance below.
+  const maxSteps=Math.max(100,m.steps.length)
+  for(let steps=0;g.state()&&steps<maxSteps;steps++){
     const s=g.state(),t=m.steps.find(t=>t.at===s.target)
     let points
     if(!a)points=sidewalk(p.pos,t.at)
     else if(a===t.lane)points=[t.at]
     else{
-      const {path}=route(a,t.lane,kind)
-      points=path.slice(1).map(n=>nodes[from(n)])
+      // Along the shown route where the medals go by it, else in traffic order.
+      if(m.kind==='momo'||/bhaktapur|juju|pottery/.test(m.id))points=pathTo(field(graph,from(t.lane)),to(a)).map(n=>nodes[n])
+      else points=route(a,t.lane,kind).path.slice(1).map(n=>nodes[from(n)])
       points.push(t.at);a=t.lane
     }
     const limit=points.map(()=>cruise)
@@ -409,6 +448,7 @@ function streets(g,m,average,crash=false){
       p.heading=t.heading
     }
     g.update(t.hold??.04,p)
+    if(m.chapter)for(let i=0;i<60&&g.state()?.target===t.at;i++)g.update(.1,p)
     assert(!g.state()||g.state().target!==t.at,'stuck '+m.id+' '+s.step+' '+s.instruction)
   }
 }
@@ -470,20 +510,74 @@ assert.equal(play('night').reward-play('night',false,true).reward,35)
 assert(play('taxi').reward>play('taxi',false,true).reward)
 for(const m of list){
   for(let k=0;k<m.steps.length;k++){
-    const g=ready(m),p=player(m)
+    const progress={},g=ready(m,progress),p=player(m)
     const active=find(g,m.id)
     assert(g.start(m.id))
     for(let j=0;j<k&&g.state();j++){
       const s=g.state(),t=active.steps.find(t=>t.at===s.target)
       p.pos=t.at;p.y=t.at[2]??0;p.airborne=p.y>0;p.heading=t.heading??0
       g.update(t.hold??.05,p)
+      if(m.chapter)for(let i=0;i<60&&g.state()?.target===t.at;i++)g.update(.1,p)
     }
     assert.equal(g.state()?.step,k+1,m.id+' before quit')
+    if(m.chapter){
+      const resumed=game(progress)
+      assert(resumed.start(m.id))
+      assert.equal(resumed.state().step,k+1,m.id+' reload')
+      assert.equal(resumed.state().time,k?g.state().since:0)
+    }
     g.quit();assert(!g.state()&&!g.request)
   }
 }
 // Partial collections survive a reload, and replaying a completed journal
 // starts at page one. A saved token must never pay twice.
+const family=list.filter(m=>m.chapter),diary={money:200}
+assert.equal(family.length,8)
+for(const m of family){
+  const run=game(diary)
+  assert(run.start(m.id))
+  if(m.vehicle==='heli')fly(run,find(run,m.id),true)
+  else streets(run,find(run,m.id),true)
+  assert(!run.state()&&find(game(diary),m.id).done,m.id+' lost on reload')
+}
+const shop=game(diary),balance=shop.money
+assert(shop.extra.buy('teal')&&shop.extra.buy('shell')&&shop.extra.buy('sun')&&shop.extra.buy('gorkha'))
+assert.equal(shop.money,balance-1085)
+assert(shop.extra.buy('gorkha')&&!shop.extra.buy('missing'))
+assert.deepEqual(game(diary).extra.wardrobe,shop.extra.wardrobe)
+assert.equal(game(diary).money,balance-1085)
+assert(!game().extra.buy('gorkha'))
+const late=game()
+late.start('momo-0');late.update(9999,player(find(late,'momo-0')))
+assert(late.state()?.late)
+streets(late,find(late,'momo-0'),true)
+assert(find(late,'momo-0').done)
+// Score a vehicle once, only after passing it, and lose the chain on contact.
+const passing=game(),ride=find(passing,'momo-0'),rider=player(ride)
+assert(passing.start(ride.id))
+rider.speed=8
+function overtake(car){
+  rider.cars=[car]
+  for(const offset of [-4,4]){
+    Object.assign(car,{x:rider.pos[0]+2,z:rider.pos[1]+offset,fx:0,fz:-1,speed:5})
+    passing.update(.5,rider)
+  }
+}
+const car={}
+overtake(car);overtake(car);overtake({})
+assert.equal(passing.state().passPay,15)
+// A car glimpsed ahead may leave the traffic pool without ever being overtaken.
+// The job must not retain it or its route for the rest of the shift.
+for(let n=0;n<1000;n++){
+  rider.cars=[{x:rider.pos[0]+2,z:rider.pos[1]-4,fx:0,fz:-1,speed:5}]
+  passing.update(.01,rider)
+}
+assert(passing.state().near instanceof WeakMap||passing.state().near.size<500,'retained '+passing.state().near.size+' cars')
+rider.crash=1;passing.update(.1,rider)
+assert.equal(passing.state().passPay,0)
+rider.crash=rider.speed=0
+passing.update(36,rider)
+assert.equal(passing.state().extra,30)
 const journal={},first=game(journal),flag=find(first,'flags').tokens[1],onFoot=player(find(first,'flags'),flag.at)
 first.update(.1,onFoot)
 const reloaded=game(journal)
@@ -499,7 +593,11 @@ const resumed=game(journal)
 resumed.start('wonders')
 assert.equal(resumed.state().step,previous+2)
 const old=game({flags:Array(38).fill(true),stamps:Array(10).fill(true)})
-assert.equal(find(old,'flags').score,38)
+const oldFlags=find(old,'flags')
+assert.equal(oldFlags.score,oldFlags.tokens.filter(t=>t.slot<24||t.site==null).length)
+assert(oldFlags.tokens.every(t=>t.site==null||![3,4,6,7,8,9,10,11,12,16,22,32,41,43,44,49,50,52,57,61,64,65,68,69,70,71,72].includes(t.site)))
+assert(oldFlags.tokens.some(t=>t.site===67))
+console.log(places.length,'album pages,',oldFlags.tokens.length,'prayer flag stops')
 assert.equal(find(old,'wonders').score,10)
 assert(!find(old,'wonders').done&&old.start('wonders')&&old.state().step===11)
 // A collected detour in a pre-expansion journal stays a detour.
@@ -508,7 +606,13 @@ const savedFlags=Array(prior+14).fill(false)
 savedFlags[prior]=true
 const migrated=find(game({flags:savedFlags}),'flags')
 assert.equal(migrated.score,1)
-assert(migrated.tokens.at(-14).done)
+assert(migrated.tokens.at(-6).done)
+const retired=Array(find(game(),'flags').slots).fill(false)
+const mosqueSlot=places.slice(0,43).flatMap(p=>p.stops).filter(s=>!['Apron','Grand staircase','Singha Durbar'].includes(s[2])).length
+retired[mosqueSlot]=retired[mosqueSlot+1]=true
+const kept=game({flags:retired,money:50})
+assert.equal(find(kept,'flags').score,0)
+assert.equal(kept.money,50)
 const invalid=[null,'bad',{money:-10,flags:{},records:{steps:{best:-1}}},{seed:NaN,money:Infinity,stamps:'xxx'}]
 for(const input of invalid)assert.equal(createMissions({...options,save:{get:()=>input}}).money,0)
 const broken=createMissions({...options,save:{get(){throw Error()},set(){throw Error()}}})
@@ -520,7 +624,7 @@ g.update(.1,p)
 assert.equal(g.near(p.pos).id,'taxi')
 g.start('taxi');assert(!g.request)
 g.quit()
-g.start('lap');p.vehicle='moto'
+g.start('lap');p.vehicle='baagh'
 const mark=performance.now()
 for(let i=0;i<60000;i++)g.update(.01,p)
 const ms=(performance.now()-mark)/60000

@@ -1,3 +1,5 @@
+import {withStatues} from '../statues.js'
+import {rich,visitor} from './civic.js'
 // Monument 120106732. The square mosaic is offset SW within park 938729525.
 const X=1119.12,Z=1274.04,pi=Math.PI,turn=2*pi
 const p=(r,t)=>[X+r*Math.cos(t),Z+r*Math.sin(t)]
@@ -14,11 +16,11 @@ for(let i=0;i<4;i++){
 }
 for(let i=0;i<18;i++)trees.push([1136+i*.65,1256-i*.74,'hedge',.95,.075,-.85])
 const island=[[1099,1277],[1101,1269],[1108,1261],[1138,1240],[1146,1238],[1150,1242],[1144,1279],[1137,1291],[1127,1297],[1117,1297],[1107,1292],[1102,1286]]
-function draw(b,detail){
+function* draw(b,detail){
   const tile=(points,y,c)=>b.flat(points,y,c,50,undefined,2)
   for(let i=0;i<island.length;i++){
     const q=island[i],r=island[(i+1)%island.length]
-    b.flat([[X,Z],q,r],.064,0xd5dfb4,45,[0,1,2],2.5)
+    b.flat([[X,Z],q,r],.064,0xbfe3a4,45,[0,1,2],2.5)
     b.beam(q,r,.2,.2,.19,0xddd4bd,54)
   }
   const box=(x,z,w,d,y,h,c,id=52,a=0)=>b.box(x,z,w,d,y,h,c,a,id,id)
@@ -43,6 +45,7 @@ function draw(b,detail){
     b.flat([q(10.99,10.99),q(10.99,4.24),q(4.24,10.99)],.31,i%2?red:blue,50,[0,1,2],2)
   }
   if(!detail)return
+  yield
   // Outline each lotus lobe in ivory and draw the small inner teardrop.
   function lobe(angle,r0,r1,width,c,y,skew=0){
     const edge=(i,s)=>{
@@ -61,6 +64,7 @@ function draw(b,detail){
     lobe(a,.14,1.74,.225,j%2?red:ivory,.331)
   }
   for(let j=0;j<32;j++){
+    if(j%8===0)yield
     const a=j*pi/16
     lobe(a,7.68,9.62,.094,red,.325,.034)
     lobe(a,7.79,9.39,.078,ivory,.35,.034)
@@ -83,8 +87,25 @@ function draw(b,detail){
       box(...p(Math.hypot(13.15,u),t+sign*Math.atan2(u,13.15)),.29,.91,.07,.15,0xcac4b8,54,t)
     }
   }
+  yield
+  if(rich)for(let i=0;i<4;i++){
+    const t=i*pi/2,q=(u,v)=>[X+u*Math.cos(t)-v*Math.sin(t),Z+u*Math.sin(t)+v*Math.cos(t)]
+    for(const sign of [-1,1])for(let j=0;j<10;j++){
+      box(...q(11.29,sign*(1.81+j)),.32,.98,.24,.18,ivory,52,t)
+      box(...q(11.29,sign*(1.81+j)),.16,.78,.42,.048,j%2?ochre:red,52,t)
+    }
+    for(let j=0;j<5;j++){
+      const w=2.38-j*.31
+      box(...q(10.68,10.68),w,w,.34+j*.093,.094,j%2?red:ivory,52,t)
+    }
+    for(let j=0;j<50;j++){
+      const pt=(j,r)=>q(8.14+(r+j*.017)*Math.cos(j*.25),8.14+(r+j*.017)*Math.sin(j*.25))
+      tile([pt(j,.21),pt(j,.36),pt(j+1,.36),pt(j+1,.21)],.49,ochre)
+    }
+  }
   // National flag on the pointed end of the island.
   const x=1142,z=1247
+  if(rich)for(let i=0;i<5;i++)box(x,z,3.8-.55*i,3.8-.55*i,.07+.16*i,.16,i%2?ivory:red,52,-.68)
   b.lathe(x,z,[[1,0],[1,.44],[.45,.65],[.24,1],[.15,1],[.09,21],[0,21.15]],0xc8c7bf,56,14)
   for(const [y,w] of [[20.8,5.8],[18.3,5.2]]){
     for(const [k,c,sign] of [[0,0x293f80,0],[.18,0xd02746,-1],[.18,0xd02746,1]]){
@@ -111,6 +132,6 @@ function draw(b,detail){
     }
   }
 }
-export const maitighar={name:'Maitighar Mandala',ne:'माइतिघर मण्डला',at:[X,Z],radius:48,ids:[],solids:[],trees,draw,
-  floor(x,z){const d=Math.max(Math.abs(x-X),Math.abs(z-Z));return d<=11.41?.31:null},
+export const maitighar={name:'Maitighar Mandala',ne:'माइतिघर मण्डला',at:[X,Z],radius:48,ids:[],solids:[],trees,draw:withStatues(draw,35000),
+  visitors:[visitor([1129,1288],-1.4,'photo')],floor(x,z){const d=Math.max(Math.abs(x-X),Math.abs(z-Z));return d<=11.41?.31:null},
   stops:[[1119,1293,'South garden'],[1136,1260,'Flag lawn']]}

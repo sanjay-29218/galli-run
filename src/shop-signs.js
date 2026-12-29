@@ -1,3 +1,4 @@
+import {Q} from './quality.js'
 import * as T from 'three'
 import {base,shops,title} from './shop-data.js'
 import {frontage,stupaInfo,stupaShops} from './shop-bays.js'
@@ -37,7 +38,7 @@ export function atShop([x,z]){
 // One layer per sign. Three uploads only the dirty layers, so a new storefront
 // never forces a full atlas transfer. Slot numbers stay fixed until eviction.
 export function shopSigns(scene,data,lit,small){
-  const limit=small?32:64,range=small?32:48
+  const limit=small?32:64,reach=small?32:48
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H
   const c=canvas.getContext('2d',{willReadFrequently:true})
   const tex=new T.DataArrayTexture(new Uint8Array(W*H*4*limit),W,H,limit)
@@ -53,7 +54,14 @@ export function shopSigns(scene,data,lit,small){
       .replace('#include <map_fragment>','diffuseColor.rgb=texture(flex,signUv.xyz).rgb;')
       .replace('#include <emissivemap_fragment>',`
         float openNow=signUv.w>=24.||shopHour>=6.&&shopHour<signUv.w?1.:.09;
-        totalEmissiveRadiance=night*diffuseColor.rgb*openNow*1.25;`)
+        totalEmissiveRadiance=evening.x*diffuseColor.rgb*openNow*1.5;
+        // Tubes in the lettering of some boards in Thamel.
+        float tube=fract(signUv.z*.618);
+        if(tube<.34&&openNow>.5&&length(actualWorld.xz-vec2(215.,-860.))<330.){
+          float lum=dot(diffuseColor.rgb,vec3(.3,.6,.1));
+          vec3 gas=tube<.1?vec3(1.,.12,.42):tube<.19?vec3(.15,.75,1.):tube<.27?vec3(1.,.3,.08):vec3(.35,1.,.45);
+          totalEmissiveRadiance=evening.x*gas*(.05+3.4*smoothstep(.55,.85,lum));
+        }`)
   }
   const geo=new T.BufferGeometry(),indices=[]
   function attribute(key,n){
@@ -112,7 +120,7 @@ export function shopSigns(scene,data,lit,small){
     if(!ready)return
     if((x-lastX)**2+(z-lastZ)**2>16){
       lastX=x;lastZ=z
-      const keep=new Map(),list=[]
+      const keep=new Map(),list=[],range=reach*Q.signs
       function add(n){
         if(!shops.has(n))return
         const set=cache.get(n)??boards(data,n)

@@ -99,7 +99,10 @@ function move(r,t,w,bounds){
   // the edge. Landing on open ground remains possible after clearing it.
   if(y<r.y&&w.hit(u,v,y,rad)!=null)y=r.y
   if(r.landed&&r.vy<=0&&y-floor<.35&&w.hit(u,v,floor,rad)==null)y=floor
-  r.landed=y===floor
+  if(y===floor&&y<.3&&w.water?.(u,v)){
+    r.ditched=.001;r.vx=r.vz=r.vy=0
+  }
+  r.landed=y===floor&&!r.ditched
   if(r.landed||y>=ceiling||y===r.y&&r.vy<0)r.vy=0
   r.pos[0]=u;r.pos[1]=v;r.y=y;r.agl=y-floor
   r.v=Math.hypot(r.vx,r.vz)
@@ -107,6 +110,10 @@ function move(r,t,w,bounds){
 }
 
 export function flyStep(r,dt,{throttle=0,steer=0,climb=0,boost=false},world){
+  if(r.ditched){
+    r.ditched+=dt;r.rotor=Math.max(0,r.rotor-dt);r.y=Math.max(-2.8,r.y-dt*1.75)
+    return {moved:0,crash:0}
+  }
   const [x,z]=r.pos
   // Flight worlds use [west,north,east,south]. The walking session
   // also passes its pair of min/max intervals, [west,east,north,south].
@@ -117,11 +124,46 @@ export function flyStep(r,dt,{throttle=0,steer=0,climb=0,boost=false},world){
   r.agl=Math.max(0,r.y-surface(world,x,z))
   if(r.agl>.35)r.landed=false
   let crash=0
-  while(dt>1e-9){
+  while(dt>1e-9&&!r.ditched){
     const t=Math.min(dt,1/60,.5/(r.v+1))
     controls(r,t,throttle,steering(r,steer,bounds,world.wing),climb,boost)
     crash=Math.max(crash,move(r,t,world,bounds))
     dt-=t
   }
   return {moved:Math.hypot(r.pos[0]-x,r.pos[1]-z),crash}
+}
+
+// A skid may touch a roof whose edge runs under the cabin door. Leave room
+// for both feet, keeping a walking pilot on this roof until they board again.
+export function roofStep(index,x,z,y){
+  const flat=(u,v)=>Math.abs((index.roof(u,v)??-Infinity)-y)<.2
+  return flat(x,z)&&flat(x+.42,z)&&flat(x-.42,z)&&flat(x,z+.42)&&flat(x,z-.42)
+}
+
+// Pull the boom up, never into the rotor. The street camera's wall probe
+// operates at pavement level and would see the supporting roof as a wall.
+export function airView(index,ride,at,y,dx,dz,dist,up){
+  const span=Math.max(ride?10:3.6,dist),aim=ride?1.45:1.25
+  let back=span,lift=Math.max(ride?2.6:1.3,up)
+  const [x,z]=at
+  for(let i=1,n=Math.ceil(span/.65);i<=n;i++){
+    const d=span*i/n,u=x-dx*d,v=z-dz*d
+    const height=y+aim+(lift-aim)*i/n
+    if((index.roof(u,v)??0)+.65>height||index.airspace?.obstructed(u,v,height,.45)){
+      back=span*(i-1)/n
+      lift=Math.hypot(lift,Math.sqrt(span*span-back*back))
+      break
+    }
+  }
+  return [x-dx*back,y+lift,z-dz*back,aim]
+}
+
+// Prefer the nearby bank, then a mapped road outside the water.
+export function bank(index,session,[x,z]){
+  for(let r=2;r<120;r*=1.32)for(let j=0;j<24;j++){
+    const u=x+Math.cos(j*Math.PI/12)*r,v=z+Math.sin(j*Math.PI/12)*r
+    if(!index.wet(u,v)&&session.free(u,v))return [u,v]
+  }
+  const q=index.closest(x,z,l=>!index.wet(...l.a)&&!index.wet(...l.b))
+  return q&&(q.t<.5?q.lane.a:q.lane.b)
 }

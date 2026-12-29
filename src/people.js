@@ -1,24 +1,37 @@
+import {Q} from './quality.js'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {receiveCityShadows} from './sunlight.js'
-import {rise} from './terrain.js'
+import {upload2DTexture} from './assets.js'
+import {rise,terrainUniforms,terrainVertex} from './terrain.js'
 import {elbow,TOUCH} from './elbow.js'
 import {impact} from './bump.js'
-import {vulnerable} from './fight.js'
+import {avoid} from './footwork.js'
 import {streetLife} from './life.js'
-import {gestures,strapGesture,pilgrim,actions} from './life-pose.js'
+import {local,respondToGesture,expression as gestureFace} from './emotes.js'
+import {expressivePose,gestures,strapGesture,pilgrim,actions} from './life-pose.js'
 import {advanceWheels} from './life-wheels.js'
 import {fightingPose} from './fight-pose.js'
 import {rider,transfer} from './rider.js'
 import {streetObstacles,streetObstacleHit} from './streets-edge.js'
-import {dress,wardrobe,school} from './skin.js'
+import {helmet} from './runner-seats.js'
+import {dress,wardrobe,packCloth} from './skin.js'
 
 const TAU=Math.PI*2,PELVIS='Bip01_Pelvis'
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp
 const facing=a=>Math.PI-a
 const angleTo=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
-const DYES=[0xffd9c9,0xcb8178,0x97b5ff,0xffdf9a,0x8bc3a8,0xdcafe8,0xb5afa0]
+const DYES=[0xa13b43,0x467990,0x2c796f,0xb97937,0x885886,0x67734a,0x8d5052,0xcd927e]
 export const STRIDE=2.3573
+// Accept a walker, runner, network actor, or the pose function itself.
+// Timers advance with the simulation, including skipped crowd pose frames.
+const cues=new WeakMap()
+export function face(person,emotion,strength=1,seconds=1.5){
+  const pose=person?.pose??person
+  if(typeof pose!=='function')return
+  if(seconds<=0||strength<=0||emotion==='neutral')cues.delete(pose)
+  else cues.set(pose,{emotion,strength:clamp(strength,0,1),seconds,t:0})
+}
 export const heroes=[
   {id:'hero',name:'Crimson track jacket',animation:'male'},
   {id:'heroHood',name:'Black hoodie',animation:'female'},
@@ -37,14 +50,81 @@ function inPlace(clip){
 }
 
 const vec=()=>new T.Vector3(),quat=()=>new T.Quaternion()
+// All displacements below are in bind-space metres. A single rotation
+// converts these into Head's local axes, including on the child rigs.
+function expression(head,shapes,identity=0){
+  const inverse=head.getWorldQuaternion(quat()).invert()
+  const rot=quat(),axis=vec(),offset=vec()
+  const joint=name=>{
+    const b=head.getObjectByName('Bip01_'+name)
+    if(!b)return ()=>{}
+    const base=b.position.clone(),q=b.quaternion.clone()
+    return (x,y,z,yaw=0,pitch=0)=>{
+      b.position.copy(base).add(offset.set(x,y,z).applyQuaternion(inverse))
+      b.quaternion.copy(q)
+      if(yaw)b.quaternion.premultiply(rot.setFromAxisAngle(axis.set(0,1,0).applyQuaternion(inverse),yaw))
+      if(pitch)b.quaternion.premultiply(rot.setFromAxisAngle(axis.set(1,0,0).applyQuaternion(inverse),pitch))
+    }
+  }
+  // Small anatomical differences between wearers of the same outfit.
+  const width=Math.sin(identity*1.79),height=Math.sin(identity*2.63),bridge=Math.sin(identity*4.71)
+  const nose=joint('MNose')
+  const jaw=joint('MJaw'),middle=joint('MMiddleEyebrow'),lip=joint('MUpperLip')
+  const eyes=['L','R'].map((s,i)=>({
+    sign:i?-1:1,eye:joint(s+'Eye'),brow:joint(s+'InnerEyebrow'),outer:joint(s+'OuterEyebrow'),
+    cheekbone:joint(s+'Masseter'),canine:joint(s+'Caninus'),corner:joint(s+'MouthCorner'),cheek:joint(s+'Cheek'),lid:joint(s+'EyeBlinkTop'),lower:joint(s+'EyeBlinkBottom')
+  }))
+  let glance=0
+  return (pose,dt,t,direction,auto,blink=0,run=0,blend=0)=>{
+    const cue=cues.get(pose)
+    if(cue&&(cue.t+=dt)>=cue.seconds)cues.delete(pose)
+    const name=cue?.emotion??auto
+    const weight=cue?cue.strength*T.MathUtils.smoothstep(Math.min(cue.t,cue.seconds-cue.t),0,Math.min(.14,cue.seconds*.4)):.67
+    const val=s=>name===s?weight:0
+    const surprise=val('surprise'),anger=val('anger'),fear=val('fear'),pain=val('pain')
+    const happy=val('smile'),speech=val('talk')*(.55+.29*Math.sin(t*24)+.16*Math.sin(t*37))
+    const wide=surprise+.76*fear,knit=anger+.42*pain
+    const open=.46*surprise+.24*fear+.21*pain+.38*speech+.065*run+(shapes?.176:.132)*happy
+    const smile=.105-.08*run+.031*Math.sin(t*.83)+.85*happy
+    const shut=clamp(Math.max(blink,val('blink'))+.33*pain-.14*wide,0,1)
+    const squint=.093+.11*blend+.44*happy+.5*knit+.41*pain
+    if(shapes){
+      const mood=[shut,squint,smile,open,.06+.04*Math.sin(t*1.9)+wide*.61]
+      for(const e of shapes)e.values[e.index]=mood[e.mode]
+    }else jaw(0,0,0,0,open*.36)
+    nose(0,.0016*height,.0036*bridge)
+    middle(0,.006*wide-.004*knit+.003*pain,0)
+    lip(0,.003*anger+.002*speech+(shapes?.006:.004)*happy+.002*wide,.0008*happy)
+    // Short fixations separated by saccades, with the eyes leading a turn.
+    glance+=(clamp(direction,-.32,.32)+.052*Math.sin(Math.floor(t*1.39)*5.9)-glance)*(1-Math.exp(-dt*22))
+    for(const e of eyes){
+      const s=e.sign
+      e.eye(0,0,0,glance-s*.017,.025*Math.sin(Math.floor(t*.91)*3.3))
+      e.brow(-s*.004*knit,.008*wide-.006*knit+.004*pain,0)
+      e.outer(0,.006*surprise-.004*fear-.002*anger,0)
+      e.cheekbone(s*.004*width,.002*height,0)
+      e.cheek(s*.003*height,.008*happy+.002*knit+.003*height,.002*happy+.002*width)
+      e.canine(s*.002*happy,.005*happy+.002*anger,0)
+      const grin=shapes?.54*happy:smile+.135*happy
+      e.corner(s*(.006*grin+.003*fear+.002*speech),.009*grin-.006*(fear+pain)-.002*anger-.003*speech,-.004*grin)
+      if(!shapes){
+        e.lid(0,-.011*shut-.002*squint+.003*wide,.002*shut)
+        e.lower(0,.003*shut+.004*squint-.001*wide,.001*shut)
+      }else e.lid(0,.002*wide,0)
+    }
+  }
+}
+
 // Plant the supporting sole in world space. Keep the captured heel roll as
 // the toe pushes off. Match the ankle's pitch to short slopes, not risers.
-function feet(model,bone){
+function feet(model,bone,world){
+  const local=world&&new T.Matrix4(),point=world&&vec()
   model.updateMatrixWorld(true)
   const legs=['L','R'].map(s=>{
     const [upper,lower,foot,toe]=['Thigh','Calf','Foot','Toe0'].map(n=>bone(s+'_'+n))
     const heel=foot.worldToLocal(foot.getWorldPosition(vec()).add(new T.Vector3(0,-.096,-.048)))
-    return {upper,lower,foot,toe,heel,anchor:vec(),target:vec(),rot:quat(),locked:false}
+    return {upper,lower,foot,toe,heel,anchor:vec(),target:vec(),rot:quat(),locked:false,
+      planted:world&&vec(),swing:0}
   })
   const a=vec(),b=vec(),c=vec(),d=vec(),pole=vec(),mid=vec(),temp=vec(),front=vec(),back=vec()
   const turn=quat(),parent=quat(),inverse=quat(),pitch=quat(),axis=vec()
@@ -57,7 +137,8 @@ function feet(model,bone){
   const pelvis=bone('Pelvis')
   let release=0
   return (ground,y,dt,yaw,ride,pivot)=>{
-    if(ride){release=0;for(const l of legs)l.locked=false;return}
+    if(ride){release=0;for(const l of legs){l.locked=l.down=false;l.swing=0}return}
+    if(world)local.copy(world).invert()
     axis.set(-Math.cos(yaw),0,-Math.sin(yaw))
     let sink=0,stairs=false
     for(const l of legs){
@@ -65,6 +146,7 @@ function feet(model,bone){
       const lift=pivot&&(pivot>0)===(l===legs[0])?Math.abs(pivot):0
       const {foot,toe,heel,target,anchor}=l
       foot.getWorldPosition(target);foot.getWorldQuaternion(l.rot)
+      if(world)temp.copy(target)
       toe.getWorldPosition(front);foot.localToWorld(back.copy(heel))
       const h0=ground?ground(back.x,back.z):y,h1=ground?ground(front.x,front.z):y
       if(Math.max(Math.abs(h0-y),Math.abs(h1-y))>.065)stairs=true
@@ -84,10 +166,32 @@ function feet(model,bone){
       target.y+=lift
       const heelFirst=front.y-y>=.036&&back.y-y<.022
       const contact=heelFirst?back:front,plant=lift<.004&&contact.y-y<.036&&dt<.09
-      if(plant&&l.locked&&l.heelFirst===heelFirst&&anchor.distanceToSquared(contact)<.068){
-        target.x+=anchor.x-contact.x;target.z+=anchor.z-contact.z
-      }else anchor.copy(contact)
+      // A crowd rig is posed in actor space. Remember the shoe on the
+      // street, then transform its planted point back into the current rig.
+      const at=world?point.copy(contact).applyMatrix4(world):contact
+      if(plant&&l.locked&&l.heelFirst===heelFirst&&anchor.distanceToSquared(at)<.068){
+        const goal=world?point.copy(anchor).applyMatrix4(local):anchor
+        target.x+=goal.x-contact.x;target.z+=goal.z-contact.z
+      }else anchor.copy(at)
       l.locked=plant;l.heelFirst=heelFirst
+      if(world){
+        // A change of clip can move the low toe beyond the leg's reach
+        // in one frame. Lift it through a short step to the next contact.
+        const end=front.add(target).sub(temp)
+        point.copy(end).applyMatrix4(world)
+        if(!l.swing&&l.down&&end.y<.03&&dt<.06&&l.planted.distanceToSquared(point)>.0016)
+          l.swing=.105
+        l.swing=Math.max(0,l.swing-dt)
+        if(l.swing){
+          const t=l.swing/.105
+          point.lerp(l.planted,t*t*(3-2*t)).applyMatrix4(local)
+          point.y+=.072*Math.sin(Math.PI*t)
+          target.add(point.sub(end))
+        }else{
+          l.down=end.y<.03
+          l.planted.copy(point)
+        }
+      }
       const reach=l.lower.position.length()+foot.position.length()
       sink=Math.min(sink,reach-l.upper.getWorldPosition(a).distanceTo(target))
     }
@@ -117,9 +221,83 @@ function feet(model,bone){
   }
 }
 
+// Soft undersides are independent of the sun map, including at night.
+// One dynamic strip for the whole close crowd. Coordinates are taken from
+// the final animated ankles and toes, before the terrain displacement.
+function contacts(scene,capacity){
+  const geometry=new T.BufferGeometry(),material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:terrainUniforms,
+    vertexShader:terrainVertex+`
+      attribute float strength;
+      varying vec3 shadowUV;
+      void main(){
+        shadowUV=vec3(uv*2.-1.,strength);
+        gl_Position=projectionMatrix*viewMatrix*vec4(drape(position),1.);
+        if(isOrthographic)gl_Position=vec4(2.,2.,2.,1.);
+      }`,
+    fragmentShader:`varying vec3 shadowUV;
+      void main(){
+        float d=dot(shadowUV.xy,shadowUV.xy);
+        gl_FragColor=vec4(.009,.005,.005,shadowUV.z*(1.-smoothstep(.04,1.,d)));
+      }`
+  })
+  material.allowOverride=false
+  const pos=new T.BufferAttribute(new Float32Array(capacity*24),3).setUsage(T.DynamicDrawUsage)
+  const alpha=new T.BufferAttribute(new Float32Array(capacity*8),1).setUsage(T.DynamicDrawUsage)
+  const uv=[],index=[]
+  for(let i=0;i<capacity*8;i+=4){
+    uv.push(0,0,0,1,1,1,1,0)
+    index.push(i,i+1,i+2,i+2,i+3,i)
+  }
+  geometry.setAttribute('position',pos).setAttribute('strength',alpha)
+    .setAttribute('uv',new T.Float32BufferAttribute(uv,2)).setIndex(index)
+  // Portraits and departing friends release their per-actor materials.
+  material.addEventListener('dispose',()=>geometry.dispose())
+  geometry.setDrawRange(0,0)
+  const mesh=new T.Mesh(geometry,material),a=vec(),b=vec()
+  mesh.frustumCulled=mesh.matrixAutoUpdate=false
+  scene.add(mesh)
+  return (pairs,y,matrix,start=0)=>{
+    for(const [ankle,toe] of pairs){
+      a.setFromMatrixPosition(ankle.matrixWorld)
+      b.setFromMatrixPosition(toe.matrixWorld)
+      if(matrix){a.applyMatrix4(matrix);b.applyMatrix4(matrix)}
+      const strength=.48*(1-T.MathUtils.smoothstep(Math.min(a.y-.095,b.y)-y,.01,.19))
+      const x=.54*a.x+.46*b.x,z=.54*a.z+.46*b.z
+      const len=Math.max(.05,Math.hypot(b.x-a.x,b.z-a.z))
+      const u=(b.x-a.x)/len,v=(b.z-a.z)/len
+      for(let k=0;k<4;k++){
+        const across=k<2?-.151:.151,along=k===1||k===2?.233:-.233
+        pos.setXYZ(start,x+u*along+v*across,y+.012,z+v*along-u*across)
+        alpha.setX(start++,strength)
+      }
+    }
+    pos.needsUpdate=alpha.needsUpdate=true
+    geometry.setDrawRange(0,start*1.5)
+    return start
+  }
+}
+const soles=bone=>['L','R'].map(s=>[bone(s+'_Foot'),bone(s+'_Toe0')])
+
+export async function warmCourier(art,renderer,nextFrame){
+  await nextFrame()
+  const model=await art.loadModel('heroHD')
+  let map,coat
+  model.scene.traverse(o=>{
+    if(!o.isSkinnedMesh)return
+    if(o.material.map)map=o.material.map
+    else coat=o.geometry
+  })
+  map.anisotropy=8
+  await upload2DTexture(renderer,map,nextFrame)
+  art.models.courierDetail={map,coat}
+}
+
 export function hero(scene,models,uniforms,animations='male',choice=animations==='female'?'heroHood':'hero'){
   const model=clone(models[choice].scene)
-  const meshes=dress(model,uniforms),eyes=meshes.filter(o=>o.morphTargetInfluences)
+  const jacketDye=new T.Color(),meshes=dress(model,uniforms,true,jacketDye),eyes=meshes.filter(o=>o.morphTargetInfluences)
+  const jacket=choice==='hero'&&meshes.find(m=>/body/.test(m.material.name))
+  const portrait=jacket&&eyes[0]?.material.userData.portrait
   const expressions=eyes.flatMap(o=>Object.entries(o.morphTargetDictionary).map(([name,index])=>({
     values:o.morphTargetInfluences,index,
     mode:/EyeBlink/.test(name)?0:/Squint/.test(name)?1:/Smile/.test(name)?2:/Jaw/.test(name)?3:4
@@ -130,14 +308,36 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
   const clips=models[female?'female':animations].animations
   const bone=n=>model.getObjectByName('Bip01_'+n)
   const pelvis=bone('Pelvis'),spine=bone('Spine2'),neck=bone('Neck'),head=bone('Head')
+  const emote=expression(head,expressions)
   const solve=feet(model,bone),strap=strapGesture(model,bone),touch=pilgrim(model,bone)
   const pack=models.bag.scene.clone()
-  pack.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.material=receiveCityShadows(o.material.clone(),uniforms)}})
+  pack.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.material=receiveCityShadows(o.material.clone(),uniforms);if(Q.rich)packCloth(o.material)}})
   const holder=new T.Group()
   holder.position.set(0,female?.98:1.02,female?-.214:-.183);holder.rotation.y=Math.PI;holder.scale.setScalar(female?.56:.62)
   holder.add(pack);model.add(holder);model.updateMatrixWorld(true);spine.attach(holder)
+  // Attach in bind space. One vertex-coloured shell including the lining,
+  // brow, chin strap and hardware follows the animated head.
+  let shell
+  if(Q.rich){
+    const pos=[],normal=[],color=[],idx=[]
+    helmet(new T.Matrix4().makeScale(1.04,1.04,1.06).setPosition(0,female?1.622:1.69,female?-.039:.015),(g,tag,tint)=>{
+      const a=g.attributes,base=pos.length/3,c=new T.Color(tint)
+      for(const i of g.index.array)idx.push(base+i)
+      pos.push(...a.position.array);normal.push(...a.normal.array)
+      for(let i=0;i<a.position.count;i++){
+        if(tag===4)c.fromBufferAttribute(a.color,i)
+        if(c.g>.95)c.set(0x27455a)
+        color.push(c.r,c.g,c.b)
+      }
+    },female)
+    const geo=new T.BufferGeometry().setIndex(idx)
+    for(const [k,a] of Object.entries({position:pos,normal,color}))geo.setAttribute(k,new T.Float32BufferAttribute(a,3))
+    shell=new T.Mesh(geo,receiveCityShadows(new T.MeshStandardMaterial({vertexColors:true,roughness:.29,side:T.DoubleSide}),uniforms))
+    shell.frustumCulled=false;head.attach(shell);shell.visible=false
+  }
   const root=new T.Group();scene.add(root)
   const mount=rider(root,model,models,uniforms)
+  const shadows=contacts(root,1),shoes=soles(bone)
   const boarding=transfer(),body=actions(model,bone)
   const mixer=new T.AnimationMixer(model)
   const play=name=>mixer.clipAction(inPlace(clips.find(c=>c.name===name))).play()
@@ -147,10 +347,19 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
   model.traverse(n=>{if(n.isBone)saved.push([n,n.quaternion.clone()])})
   let blend=0,fast=0,rush=0,phase=0,yaw=null,look=0,prev=0,lean=0,clock=0,blink=2.4
   let idle=0,lastX,lastZ,turnStep=0,pivotTime=1,lead=1,strapWeight=0,stairY
+  const perform=expressivePose(model,bone,female,undefined,choice)
   let combat
-  const update=(p,level,heading,speed,dt,ride,cameraYaw=heading,ground,airborne,fight,shoulder)=>{
+  const update=(p,level,heading,speed,dt,ride,cameraYaw=heading,ground,airborne,fight,shoulder,gesture=local)=>{
     if(typeof level==='function'){ground=level;level=ground(...p)}
+    if(portrait&&models.courierDetail){
+      const {map,coat}=models.courierDetail
+      jacket.geometry=coat
+      portrait.map.value=map
+      portrait.mix.value=Math.min(1,portrait.mix.value+dt*2.8)
+    }
     if(fight?.dead?.frozen===model)return
+    shadows([],0)
+    perform(null)
     const transferPose=boarding(p,level,heading,ride,dt),move=fight?null:transferPose,taxi=(ride??move?.r)?.kind==='taxi'
     if(taxi&&!move){root.visible=false;lastX=p[0];lastZ=p[1];return}
     if(ride){speed=0;blend=fast=rush=turnStep=strapWeight=0;yaw=heading}
@@ -211,12 +420,12 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
     for(const [n,q] of saved)q.copy(n.quaternion)
     clock+=dt;blink-=dt
     if(blink<-.17)blink=2.8+Math.sin(clock*3.7)*1.5
-    const mood=[Math.max(.173,1-Math.abs(blink+.065)/.082),
-      .123+.12*blend,.115-.08*fast+.045*Math.sin(clock*.83),.065*fast,.06+.04*Math.sin(clock*1.9)]
-    for(const e of expressions)e.values[e.index]=mood[e.mode]
     const bearing=angleTo(cameraYaw,yaw)
     const gaze=clamp(bearing,-1.2,1.2)*(1-T.MathUtils.smoothstep(Math.abs(bearing),1.84,Math.PI))
     look+=(gaze-look)*(1-Math.exp(-dt*6))
+    if(fight||ride||move||shoulder||airborne)gesture=null
+    gestureFace(update,gesture,face)
+    emote(update,dt,clock,-look*.24,fight?.dead?'pain':fight?'anger':null,Math.max(.065,1-Math.abs(blink+.055)/.073),fast,blend)
     neck.rotateX(-look*.23);head.rotateX(-look*.48)
     idle=ride||speed>.18||pivot>.15?0:idle+dt
     const breath=Math.sin(clock*1.65)
@@ -233,7 +442,7 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
       const cycle=idle%16
       const adjust=T.MathUtils.smoothstep(cycle,4.2,5.03)*(1-T.MathUtils.smoothstep(cycle,5.72,6.38))
       strapWeight+=(adjust-strapWeight)*k
-      if(strapWeight>.001){
+      if(!gesture&&strapWeight>.001){
         spine.rotateZ(.055*strapWeight);head.rotateZ(.18*strapWeight)
         strap(strapWeight)
       }
@@ -242,6 +451,7 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
       head.rotateZ(-lean*.55)
     }
     const bike=!taxi&&(ride||move?.r)
+    if(shell)shell.visible=!!bike&&Q.rich&&!mount.inside&&(bike.family??bike.kind)!=='cycle'&&!head.children.some(o=>o!==shell&&o.isMesh&&o.visible)
     mount(bike,dt,move)
     if(fight&&!ride){
       root.rotation.y=facing(yaw=heading)
@@ -261,9 +471,22 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
       combat.shoulder(shoulder)
     }
     solve(ground,level,dt,yaw,bike||(airborne??(ground&&level-ground(...p)>.13)),lift)
-    if(!bike&&!taxi)touch(p,level,yaw,dt,!airborne&&speed>.12&&speed<4.3&&travel>0)
+    if(gesture){
+      perform(gesture)
+    }else if(!bike&&!taxi)touch(p,level,yaw,dt,!airborne&&speed>.12&&speed<4.3&&travel>0)
+    if(!bike&&!taxi&&!airborne){
+      for(const [,toe] of shoes)toe.updateWorldMatrix(true,false)
+      shadows(shoes,level)
+    }
   }
-  update.show=on=>{root.visible=on}
+  update.show=(on,ride)=>{
+    const own=!on&&mount.close?.(ride)
+    mount.inside=!!own
+    root.visible=on||!!own;head.scale.setScalar(own?.001:1);holder.visible=!own
+    return !!own
+  }
+  update.kit={jacketDye,head,neck,rack:model.parent}
+  update.eye=mount.eye;update.close=mount.close
   update.warmBikes=mount.warmBikes
   return update
 }
@@ -418,6 +641,10 @@ function createClipPlayer(rig,compiledClips){
   }
   let curr=null,currT=0,currScale=1,prev=null,prevT=0,prevScale=1,fadeT=0,fadeDur=0,switched=false
   return {
+    stride(name,rate){
+      if(curr!==bound[name])this.crossFade(name,.105,rate)
+      else currScale=rate
+    },
     get time(){return currT},
     set time(v){if(curr)currT=((v%curr.duration)+curr.duration)%curr.duration},
     play(name,scale=1,randomTime=true){
@@ -464,10 +691,14 @@ function placeRoot(root,x,y,z,rotY){
 export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
   const child=childOf[kind]
   const body=clone(models[kind].scene),root=new T.Group()
-  const dye=new T.Color(!child&&variant?DYES[(variant*3+kinds.indexOf(kind))%DYES.length]:0xffffff)
-  const meshes=dress(body,uniforms,false,dye,true)
-  if(child)school(body,meshes,kind,uniforms,variant)
-  else wardrobe(body,meshes,kind,uniforms,variant)
+  const dye=new T.Color(child?0xffffff:kind==='M03'||kind==='M17'?[0x363c46,0x5b4a40,0x283b51,0x52575a][variant%4]:DYES[(variant*3+kinds.indexOf(kind))%DYES.length])
+  const hd=models[kind+'HD']
+  if(hd&&!hd.parts){
+    hd.parts=new Map()
+    hd.scene.traverse(o=>{if(o.isSkinnedMesh)hd.parts.set(o.material.name,o)})
+  }
+  const meshes=dress(body,uniforms,false,dye,true,hd?.parts)
+  wardrobe(body,meshes,kind,uniforms,variant)
   const rig=body.getObjectByName('Bip01')
   rig.removeFromParent()
   root.matrixAutoUpdate=root.matrixWorldAutoUpdate=false
@@ -495,12 +726,34 @@ export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
     const arm=rig.getObjectByName('Bip01_'+side+'_UpperArm')
     return {arm,rest:arm.quaternion.clone(),tilt:quat().setFromAxisAngle(axis,i?-gap:gap)}
   }):[]
-  if(variant&&!child)root.scale.set(1+.017*variant,1-.018*variant,1+.015*variant)
+  if(hd){
+    const build=Math.sin(variant*4.2+kinds.indexOf(kind)*1.6)
+    root.scale.set(1+.093*build,1+.055*Math.cos(variant*2.3+kind.charCodeAt(2)),1+.078*build)
+    const tone=.935+.13*Math.sin(variant*1.7+kind.charCodeAt(2))
+    for(const o of meshes){
+      const info=o.userData.batchInfo
+      if(info?.pigment){
+        info.pigment=info.pigment.map(v=>v*tone)
+        if(!child&&info.part!=='BODY')info.style=variant%3===2?.26:variant*.026
+      }
+    }
+  }
+  const head=rig.getObjectByName('Bip01_Head'),spine=rig.getObjectByName('Bip01_Spine2')
+  const headBase=quat(),chestBase=quat()
+  let emote=hd?expression(head,null,variant*3+kinds.indexOf(kind)+1):null
+  let looking=false,look=0,clock=0
+  const high=meshes.filter(o=>o.userData.levels?.[3])
+  function detail(on){
+    if(on===detail.active)return
+    detail.active=on
+    for(const o of high)o.geometry=o.userData.levels[on?3:Math.max(0,last)]
+  }
   const fringe=meshes.find(o=>o.userData.fringe)
-  let last=-1,actor,combat
+  let last=-1,actor,combat,previousX,previousZ,plant
   function pose(dt,lod,distance=0,w,task,time){
     combat?.restore()
     actor?.restore()
+    if(looking){head.quaternion.copy(headBase);spine.quaternion.copy(chestBase);looking=false}
     // The shader drapes all vertices onto the terrain. Three still tests
     // the unprojected local sphere before it submits a skinned draw.
     const y=.93+rise(root.position.x,root.position.z)/root.scale.y
@@ -512,38 +765,71 @@ export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
     }
     if(lod!==last){
       for(const o of meshes){
-        if(o.userData.levels)o.geometry=o.userData.levels[lod]
+        if(o.userData.levels)o.geometry=detail.active&&o.userData.levels[3]||o.userData.levels[lod]
         o.castShadow=lod===0
       }
       last=lod
     }
     if(porter)porter.quaternion.copy(shoulder)
     for(const {arm,rest} of sleeves)arm.quaternion.copy(rest)
-    if(player)player.update(dt)
-    else mixer.update(dt)
+    if(player){
+      // The simulation shortens a walk when blocked, turning or sidestepping.
+      // Match the clip to the distance the root actually covered. Preserve
+      // authored timing on reactions, crossings and all special poses.
+      const walking=hd&&!lod&&w&&!w.footstep&&!w.newPose&&!w.stale&&!w.still&&!w.waiting&&!w.cross&&
+        !w.job&&!w.reaction&&!w.entry&&!w.fight&&!w.dead&&!w.jump&&w.speed>0&&previousX!==undefined
+      const {x,z}=root.position
+      const elapsed=walking?Math.hypot(x-previousX,z-previousZ)/(w.speed*root.scale.z):dt
+      player.update(Math.min(dt*1.32,elapsed))
+      previousX=x;previousZ=z
+    }else mixer.update(dt)
     if(porter){shoulder.copy(porter.quaternion);porter.rotateZ(.20)}
     for(const {arm,rest,tilt} of sleeves){
       rest.copy(arm.quaternion)
       arm.parent.getWorldQuaternion(parent)
       arm.quaternion.premultiply(turn.copy(parent).invert().multiply(tilt).multiply(parent))
     }
+    clock+=dt
+    rig.userData.expressive=!!head&&(hd&&!lod||cues.has(pose))
+    if(rig.userData.expressive){
+      const t=time??clock
+      if(w&&!w.dead&&!w.entry&&!w.fight&&!w.reaction&&!task&&!porter){
+        headBase.copy(head.quaternion);chestBase.copy(spine.quaternion);looking=true
+        look+=((w.glance||0)-look)*(1-Math.exp(-dt*5))
+        head.rotateX(-look*.56+.051*Math.sin(t*1.16))
+        spine.rotateX(-look*.085)
+        spine.rotateZ(.014*Math.sin(t*1.82))
+        if(w.still||w.waiting)spine.rotateY(.036*Math.sin(t*.87))
+      }
+      const mood=w?.dead||w?.reaction?.down?'pain':w?.fight?.flee?'fear':w?.fight?'anger':
+        w?.reaction?'surprise':['talk','call','phone'].includes(task)?'talk':task==='listen'?'smile':null
+      const period=3.3+.65*Math.sin(w?.id??0)
+      emote??=expression(head)
+      emote(pose,dt,t,looking?-look*.27:0,mood,Math.max(0,1-Math.abs(t%period-1.27)/.091))
+    }
     if(w){
       if(w.items)w.items.length=0
-      if(w.dead||w.fight&&!w.fight.flee){
+      if(w.dead||w.entry?.transfer||w.entry?.grab||w.fight&&!w.fight.flee){
         combat??=fightingPose(rig,kind[0]==='F')
-        combat.apply(w.dead??w.fight)
+        combat.apply(w.dead??w.fight??w.entry)
       }else if(task){
         actor??=gestures(rig,kind[0]==='F')
         actor.apply(w,task,time,(...item)=>(w.items??=[]).push(item))
       }
-      if(w.reaction&&!w.fight){
+      if(w.reaction&&!w.fight&&task!=='photo'){
         combat??=fightingPose(rig,kind[0]==='F')
         combat.bump(w.reaction)
       }
     }
+    const stepping=w?.footstep&&!lod&&distance<8&&!w.stale&&!w.newPose&&!w.reaction&&!w.dead&&!w.fight&&!w.entry&&!w.job?.seat
+    if(stepping){
+      plant??=feet(rig,name=>rig.getObjectByName('Bip01_'+name),root.matrix)
+      plant(null,0,dt,0,false,w.pivot)
+    }else if(plant)plant(null,0,dt,0,true)
     rig.updateMatrixWorld(true)
   }
-  return {root,mixer,player,pose}
+  detail.shoes=soles(name=>rig.getObjectByName('Bip01_'+name))
+  return {root,mixer,player,pose,detail}
 }
 
 const mainRoad=(k,w)=>k>=2||k===1&&w>=6
@@ -560,15 +846,21 @@ function crowdClips(models,kind){
     return [c.name,compileClip(clip)]
   }))
 }
+// Rotate the adult pool independently of the four school uniforms.
+// Only one porter, and two monks for the stupa circuits.
+const everyday=kinds.filter(k=>k!=='M05'&&k!=='M14')
+const winter=everyday.map(k=>k==='F06'?'F08':k==='M15'?'M07':k)
 function addWalker(list,i,scene,models,uniforms,cached){
-  const child=i%5===0?CHILDREN[(i/5)%CHILDREN.length]:null
-  const kind=child?child.kind:kinds[i%kinds.length]
+  const n=i-1-Math.floor(i/5)
+  const kind=i%5===0?CHILDREN[(i/5)%4].kind:n<14?kinds[n]:n===26?'M14':(n>26?winter:everyday)[(n-(n>26?15:14))%everyday.length]
+  const child=childOf[kind]??null
   const clips=cached[child?kind:kind[0]]??=crowdClips(models,kind)
-  const {root,player,pose}=pedestrian(models,uniforms,kind,Math.floor(i/kinds.length),clips)
+  const variant=list.reduce((n,w)=>n+(w.kind===kind),0)
+  const {root,player,pose,detail}=pedestrian(models,uniforms,kind,variant,clips)
   root.visible=false;scene.add(root)
   const gender=child?child.gender:kind[0]==='F'?'female':'male'
   const natural=(gender==='female'?1.214:1.012)*(child?child.stride:1)
-  list.push({id:i,kind,gender,child,stride:child?child.stride:1,root,player,pose,natural,live:false,hidden:false,off:0,yaw:0,pos:[0,0],beat:i,skip:0,space:child?(i%2?1:-1)*.18:.11*Math.sin(4*i+1),beside:0})
+  list.push({id:i,kind,gender,child,stride:child?child.stride:1,root,player,pose,detail,natural,live:false,hidden:false,off:0,yaw:0,pos:[0,0],beat:i,skip:0,space:child?(i%2?1:-1)*.18:.11*Math.sin(4*i+1),beside:0})
 }
 export async function buildCrowdList(scene,models,uniforms,count,list,breathe){
   const cached={}
@@ -619,9 +911,19 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
       return (u-t*l.dx)**2+(v-t*l.dz)**2<(l.w*.5+.24)**2
     })
   }
+  // Two inward-facing kerbs on opposite one-ways. A mapped footpath
+  // between them must not make the divider a walking lane or a destination.
+  function median(x,z){
+    const inward=l=>l.way&&l.k>=2&&l.way*((z-l.a[1])*l.dx-(x-l.a[0])*l.dz)>0
+    const a=index.nearest(x,z,inward)
+    if(!a||a.d>a.lane.w/2+5.6)return false
+    const l=a.lane,b=index.nearest(x,z,n=>inward(n)&&n.k===l.k&&
+      (n.dx*l.dx+n.dz*l.dz)*n.way*l.way<-.965*Math.sqrt(n.d2*l.d2))
+    return b&&a.d+b.d<(l.w+b.lane.w)/2+5.6
+  }
   const openHits=[]
   function open(x,z,cross=false){
-    if(index.inside(x,z,.24)||!cross&&road(x,z))return false
+    if(index.inside(x,z,.24)||index.wet(x,z)||!cross&&(road(x,z)||median(x,z)))return false
     if(streetObstacleHit(x,z,.27))return false
     if(trees){
       if(trees.hit){if(trees.hit(x,z,.27))return false}
@@ -664,7 +966,8 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
   // Sweep across the road at a fixed station. Predict the closest approach
   // of each car for the whole crossing, including parked vehicles.
   function crossing(w,p,rider){
-    if(w.t<2||w.d-w.t<2||Math.hypot(w.pos[0]-p[0],w.pos[1]-p[1])<3)return
+    if(w.t<2||w.d-w.t<2||Math.hypot(w.pos[0]-p[0],w.pos[1]-p[1])<3||w.rest>0||
+      Math.hypot(...(w.shove??[0,0]))>.04||Math.hypot(...(w.off2??[0,0]))>.01)return
     const end=pavement({...w,bias:-w.bias},w.t)
     if(end===null)return
     const distance=Math.abs(end-w.off),steps=Math.ceil(distance/.27)
@@ -674,9 +977,10 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     }
     const speed=(w.gender==='female'?3.29:3.06)*w.stride,seconds=distance/speed
     const vx=w.dz*w.bias*speed,vz=-w.dx*w.bias*speed
-    if(crossingSignal?.(w.pos[0],w.pos[1],vx/speed,vz/speed,seconds)===false)return
+    const face=Math.atan2(vx,-vz),pivot=Math.abs(angleTo(face,w.yaw+w.twist))/9
+    if(crossingSignal?.(w.pos[0],w.pos[1],vx/speed,vz/speed,seconds+pivot)===false)return
     function conflict(x,z,dx,dz,r){
-      const u=x-w.pos[0],v=z-w.pos[1],a=dx-vx,b=dz-vz
+      const u=x+dx*pivot-w.pos[0],v=z+dz*pivot-w.pos[1],a=dx-vx,b=dz-vz
       const t=clamp(-(u*a+v*b)/(a*a+b*b||1),0,seconds)
       return (u+a*t)**2+(v+b*t)**2<r*r
     }
@@ -684,8 +988,9 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     for(const c of traffic?.()??[]){
       if(conflict(c.x,c.z,c.fx*c.speed,c.fz*c.speed,c.l+1.3))return
     }
-    w.cross={end,speed}
-    w.player.crossFade('run',.14,1)
+    w.cross={end,speed,face,pivot}
+    w.yaw+=w.twist
+    w.player.crossFade('idle',.1)
   }
   // Blocked both ways: after a few turns on one spot they stop and stand.
   function turnBack(w){
@@ -699,11 +1004,17 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
       w.until=w.cross?28+Math.random()*42:4+Math.random()*6
     }
     if(w.cross){
-      const {end,speed}=w.cross
+      const {end,speed,face}=w.cross
+      if(w.cross.pivot>0){
+        w.yaw+=clamp(angleTo(face,w.yaw),-9*dt,9*dt)
+        w.cross.pivot-=dt
+        if(w.cross.pivot>0)return
+        w.player.crossFade('run',.12,1)
+      }
+      w.yaw=face
       w.off-=w.bias*Math.min(speed*dt,Math.abs(end-w.off))
       const s=spot(w,w.off)
       w.pos[0]=s[0];w.pos[1]=s[1]
-      w.yaw+=angleTo(w.bearing-w.bias*Math.PI/2,w.yaw)*(1-Math.exp(-dt*17))
       if(Math.abs(end-w.off)<.001){
         w.cross=null;w.bias*=-1;w.lane*=-1;w.plan=0
         w.player.crossFade('walk',.18,w.speed/w.natural)
@@ -772,7 +1083,7 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
       if(near==='late'&&Math.cos(a-yaw)>.2&&r<22)continue
       const hit=index.nearest(x,z)
       if(!hit||hit.d>8||hit.lane.w<1.6||!edges[hit.lane.from].has(hit.lane.to))continue
-      w.bias=Math.random()<.5?-1:1;w.beside=0
+      w.bias=Math.random()<.5?-1:1;w.beside=0;w.companion=null
       const flip=Math.random()<.5
       edge(w,flip?hit.lane.to:hit.lane.from,flip?hit.lane.from:hit.lane.to)
       w.t=(flip?1-hit.t:hit.t)*w.d
@@ -787,9 +1098,9 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
         if(Math.abs(w.off)<.95)continue
       }
       const s=spot(w,w.off)
-      if(!open(s[0],s[1])||list.some(o=>o!==w&&o.live&&Math.hypot(o.pos[0]-s[0],o.pos[1]-s[1])<(o.kind===w.kind&&tries<10?13:1.3)))continue
+      if(!open(s[0],s[1])||list.some(o=>o!==w&&o.live&&Math.hypot(o.pos[0]-s[0],o.pos[1]-s[1])<(o.kind===w.kind?25:1.3)))continue
       if(Math.hypot(s[0]-p[0],s[1]-p[1])<3)continue
-      w.pos=[s[0],s[1]];w.off2=[0,0];w.jump=0;w.live=true;w.newPose=true;w.held=-1;w.waiting=w.stuck=false;w.turns=0
+      w.pos=[s[0],s[1]];w.off2=[0,0];w.jump=0;w.live=true;w.outfit=1+Math.floor(Math.random()*9999);w.newPose=true;w.held=-1;w.waiting=w.stuck=false;w.turns=0
       w.cross=null;w.until=4+Math.random()*40;w.twist=0
       if(w.still){w.yaw=s[2]-w.bias*Math.PI/2+(Math.random()-.5);play(w,pick(['idle','talk','idle_look_around']))}
       else{w.yaw=s[2];w.speed=w.natural*(w.child?1+Math.random()*.22:.9+Math.random()*.3);play(w,'walk',w.speed/w.natural)}
@@ -803,10 +1114,11 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     function place(doff,dt,s){
       Object.assign(partner,{a:w.a,b:w.b,d:w.d,dx:w.dx,dz:w.dz,bearing:w.bearing,plan:0,
         paved:w.paved,kerb:w.kerb,bias:w.bias,lane:w.lane,off:w.off+doff,t:w.t+dt,
-        pos:[s[0],s[1]],off2:[0,0],jump:0,live:true,newPose:true,cross:null,
+        pos:[s[0],s[1]],off2:[0,0],jump:0,live:true,outfit:1+Math.floor(Math.random()*9999),newPose:true,cross:null,
         until:4+Math.random()*40,twist:0,still:false,yaw:s[2],hidden:false})
       // Side by side, each keeps to a line of their own, in a lane or on a kerb.
       partner.speed=w.speed;partner.beside=0
+      w.companion=partner;partner.companion=w
       if(doff){
         const side=Math.sign(doff)
         partner.beside=side*.24;w.beside=-side*.24
@@ -818,7 +1130,7 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     }
     function free(s){
       if(!open(s[0],s[1])||Math.hypot(s[0]-last[0],s[1]-last[1])<3)return false
-      return !list.some(o=>o!==w&&o!==partner&&o.live&&Math.hypot(o.pos[0]-s[0],o.pos[1]-s[1])<1.05)
+      return !list.some(o=>o!==w&&o!==partner&&o.live&&Math.hypot(o.pos[0]-s[0],o.pos[1]-s[1])<(o.kind===partner.kind?25:1.05))
     }
     for(const side of [1,-1]){
       const doff=side*.44,s=spot(w,w.off+doff,w.t)
@@ -835,7 +1147,7 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     if(!w.child||w.still)return
     const r=Math.random()
     if(r<.36){
-      const mate=list.find(o=>o.child&&o!==w&&!o.hidden&&!o.live)
+      const mate=list.find(o=>o.child&&o.kind!==w.kind&&!o.hidden&&!o.live)
       if(mate)placeCompanion(w,mate)
     }else if(r<.62){
       const mate=list.find(o=>!o.child&&!o.live&&!o.sleep&&!o.job&&!o.hidden&&o.kind!=='M05'&&o.kind!=='M14')
@@ -848,56 +1160,8 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     const t=Math.min(.86,Math.max(0,((x-eye.x)*dx+(z-eye.z)*dz)/d2))
     return Math.hypot(eye.x+dx*t-x,eye.z+dz*t-z)<.62
   }
-  // Seconds until someone gets moving. There is time for a slow vehicle; a fast one
-  // leaves the time people really need, and some just freeze.
-  function reflex(w,speed){
-    const k=clamp((speed-5)/5,0,1)
-    if(!k||!vulnerable(w))return 0
-    return Math.random()<.42*k?9:k*(.36+.42*Math.random())
-  }
-  let honked=-9
-  // People leap out of the way of a bike, then drift back to their own line.
-  function dodge(w,p,dt,rider,combat){
-    w.off2??=[0,0];w.jump??=0
-    const x=w.pos[0]+w.off2[0],z=w.pos[1]+w.off2[1]
-    if(rider&&rider.speed>2.5&&!w.reaction?.vehicle){
-      const dx=x-p[0],dz=z-p[1],ux=rider.dir[0],uz=rider.dir[1]
-      const along=dx*ux+dz*uz,lat=-dx*uz+dz*ux
-      const warned=clock-honked<1.5
-      if(along>-.8&&along<1.6+rider.speed*(warned?1.05:.62)&&Math.abs(lat)<1.35){
-        if(w.sees==null){combat?.vehicle?.(w,p);w.sees=reflex(w,rider.speed);w.late=w.sees>0}
-        else w.sees-=dt
-        if(warned){w.sees=0;w.late=false}
-        if(w.sees<=0){
-          w.side2=w.jump>0?w.side2:lat<0?-1:1
-          // Leap the other way when a wall is close on this side.
-          if(w.jump<=0&&!open(x-uz*w.side2*.9,z+ux*w.side2*.9))w.side2*=-1
-          w.jump=.45;w.away=[-uz*w.side2,ux*w.side2]
-        }
-      }else if(w.jump<=0)w.sees=null
-    }else w.sees=null
-    const car=w.jump<=0&&passing(x,z)
-    if(car){
-      // Let a car through: sidle to the wall and wait there for it.
-      const lat=-(x-car.x)*car.fz+(z-car.z)*car.fx,side=lat<0?-1:1
-      for(const s of [side,-side]){
-        const u=-car.fz*s*dt*1.5,v=car.fx*s*dt*1.5
-        if(!open(x+u*4,z+v*4))continue
-        w.off2[0]+=u;w.off2[1]+=v
-        break
-      }
-    }else if(w.jump>0){
-      w.jump-=dt
-      const step=(3.4+(w.late?0:rider?.speed??0)*.16)*dt,nx=x+w.away[0]*step,nz=z+w.away[1]*step
-      if(open(nx,nz)){w.off2[0]+=w.away[0]*step;w.off2[1]+=w.away[1]*step}
-    }else{const k=Math.exp(-dt*.5);w.off2[0]*=k;w.off2[1]*=k}
-    w.hop=w.jump>0?Math.sin(Math.min(1,w.jump/.45)*Math.PI)*.22:0
-    w.twist=(w.twist??0)+((w.jump>0?w.side2*.9:0)-(w.twist??0))*(1-Math.exp(-dt*10))
-    // Their line may have led along a wall since they stepped aside.
-    if(w.jump<=0&&Math.abs(w.off2[0])+Math.abs(w.off2[1])>.02&&!open(w.pos[0]+w.off2[0],w.pos[1]+w.off2[1])){const k=Math.exp(-dt*8);w.off2[0]*=k;w.off2[1]*=k}
-    if(!w.at||w.at===w.pos)w.at=[0,0];w.at[0]=w.pos[0]+w.off2[0];w.at[1]=w.pos[1]+w.off2[1]
-  }
-  let cars=[]
+  let honked=-9,cars=[]
+  const escape=(x,z)=>free(x,z)&&!life.occupied(x,z)
   // The moving vehicle that needs this spot, a little ahead of its bonnet.
   function passing(x,z){
     for(const c of cars){
@@ -907,8 +1171,8 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     return null
   }
   const life=streetLife(scene,uniforms,index,adults,open,play)
-  const safeStep=(x,z)=>free(x,z)&&!index.wet(x,z)&&!passing(x,z)
-  const safeCross=(x,z)=>openRoad(x,z)&&!index.wet(x,z)&&!passing(x,z)
+  const safeStep=(x,z)=>free(x,z)&&!passing(x,z)
+  const safeCross=(x,z)=>openRoad(x,z)&&!passing(x,z)
   let clock=0
   function witnesses(w,p,combat){
     let count=0,voice
@@ -990,6 +1254,8 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     b.look+=(clamp(angleTo(target,b.turn),-1.36,1.36)-b.look)*(1-Math.exp(-dt*9))
   }
   let first=true
+  // The hero's fine model may come later than the walkers', or not at all.
+  const fine=Object.keys(models).some(k=>/^[CFM]\d+HD$/.test(k)),close=[],shadows=fine&&contacts(scene,6)
   const last=[0,0],was=[0,0],stride=[0,0],ahead=[0,0],near=[]
   const update=(p,yaw,dt,dynamic,eye,rider,hour=12,goods=[],state,combat)=>{
     clock+=dt
@@ -997,7 +1263,7 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     const courier=state?.pos??p
     if(dynamic==='late')first='late'
     // After a jump, fill the street at once instead of letting people trickle in.
-    if(Math.hypot(p[0]-last[0],p[1]-last[1])>15){first=true;for(const w of list)if(!w.fight&&!w.dead)w.live=false}
+    if(Math.hypot(p[0]-last[0],p[1]-last[1])>15){first=true;for(const w of list)if(!w.entry&&!w.fight&&!w.dead)w.live=false}
     last[0]=p[0];last[1]=p[1]
     const allCars=traffic?.()??[]
     cars.length=0
@@ -1034,7 +1300,7 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
         continue
       }
       // Fight participants temporarily leave the walking simulation.
-      if(w.fight){
+      if(w.fight||w.entry){
         placeRoot(w.root,w.at[0],index.level(...w.at),w.at[1],facing(w.yaw))
         w.root.visible=true
         w.pose(dt,0,0,w,null);continue
@@ -1057,17 +1323,19 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
         // One step is tried now and then; the walk starts again once it works.
         const held=w.held>0&&!w.cross,waiting=held||w.waiting&&w.held>-.2&&!w.cross
         if(waiting!==!!w.waiting){w.waiting=waiting;play(w,waiting?'idle':'walk',waiting?1:w.speed/w.natural)}
-        if(!held)walk(w,courier,rider,dt,manual)
+        if(!held&&!(w.jump>0))walk(w,courier,rider,dt,manual)
       }
       // A newly streamed lamp or tree can invalidate an idle spot.
       if(!w.job&&w.still&&!(w.stuck&&away<20)&&w.beat%30===0&&!open(...w.pos)){w.live=w.root.visible=false;continue}
-      if(w.cross||w.kerb||w.job?.seat){
+      // Walkers on a kerb can be in a vehicle’s path just like those in a
+      // lane. Let them step aside on the pavement without entering traffic.
+      if(w.cross||w.job?.seat){
         if(!w.at||w.at===w.pos)w.at=[0,0];w.at[0]=w.pos[0];w.at[1]=w.pos[1];w.hop=w.twist=0
-      }else dodge(w,courier,dt,rider,combat)
+      }else avoid(w,courier,dt,rider,combat,passing,escape,clock-honked<1.5)
       const at=w.at
       if(state&&(w.reaction||w.contact||manual&&away<5))respond(w,state,combat,dt,manual)
       if(w.fight)continue
-      const canStep=w.reaction||w.contact?w.cross?safeCross:safeStep:w.cross?openRoad:open
+      const canStep=w.reaction||w.contact?w.cross?safeCross:safeStep:w.cross?openRoad:rider?escape:open
       if(away<55)elbow(w,near,courier,rider?null:stride,dt,canStep,manual);else w.shove=null
       // Drawn sidewalk slabs have a 156 mm top. Raised sites take priority.
       let level=w.job?.level??index.level(...at)
@@ -1085,11 +1353,46 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
         if(Math.abs(v*ahead[0]-u*ahead[1])>along*2+5){w.root.visible=false;w.stale=true;continue}
       }
       w.root.visible=!eye||!blocks(at,eye,p)
-      const lod=away<10?0:away<23?1:2
-      const task=w.child||w.reaction&&!w.job?null:life.role(w)
+      const dist=eye?Math.hypot(eye.x-at[0],eye.z-at[1]):away
+      const lod=away<10*Q.figures||fine&&Q.rich&&dist<15*Q.figures?0:away<23*Q.figures?1:2
+      if(!lod){
+        const friend=w.companion
+        const company=friend?.live&&friend.companion===w&&friend.at&&Math.sin(clock*1.48+w.id)>.13&&
+          Math.hypot(friend.at[0]-at[0],friend.at[1]-at[1])<1.9
+        const target=company?friend.at:courier
+        const bearing=angleTo(Math.atan2(target[0]-at[0],at[1]-target[1]),w.yaw+w.twist)
+        w.glance=clamp(bearing,-1.16,1.16)*(1-T.MathUtils.smoothstep(Math.abs(bearing),1.2,2.15))*
+          (company||w.sees!=null||w.rest>0?1:1-T.MathUtils.smoothstep(away,2,6))
+      }
+      let task=w.reaction?.report==='photo'&&w.reaction.t>.56?'photo':w.child||w.reaction&&!w.job?null:life.role(w)
+      if(w.footstep&&w.pace>.05)task=null
+      else if(away<7||w.social||w.welcomed||w.newPose){
+        const gesture=respondToGesture(w,courier,Math.hypot(courier[0]-at[0],courier[1]-at[1]),clock,task)
+        if(gesture){gestureFace(w.pose,gesture,face);task=gesture}
+      }
       if(task!==w.task||!lod||w.newPose||w.stale||dynamic||w.beat%(lod===1?3:6)===0){
-        const eyeDist=!lod&&eye?Math.hypot(eye.x-at[0],eye.z-at[1]):away
-        w.task=task;w.pose(w.skip,lod,eyeDist,w,task,life.time(w));w.skip=0;w.newPose=w.stale=false
+        w.task=task;w.pose(w.skip,lod,dist,w,task,w.reaction?.report?w.reaction.t:life.time(w));w.skip=0;w.newPose=w.stale=false
+      }
+    }
+    if(fine){
+      close.length=0
+      for(const w of list){
+        const p=w.root.position
+        const d=Math.hypot(p.x-(eye?.x??last[0]),p.z-(eye?.z??last[1]))
+        if(w.root.visible&&d<15){
+          // Retention margin prevents alternating neighbours trading places
+          // each frame. Suppress close detail behind the camera.
+          const behind=eye&&(p.x-eye.x)*ahead[0]+(p.z-eye.z)*ahead[1]<-.8
+          w.priority=d+(behind?16:0)-(w.detail.active?.85:0)
+          close.push(w)
+        }else if(w.detail.active)w.detail(false)
+      }
+      close.sort((a,b)=>a.priority-b.priority)
+      let start=shadows([],0)
+      for(let i=0;i<close.length;i++){
+        const w=close[i]
+        w.detail(Q.rich&&i<6&&w.priority<15)
+        if(w.detail.active&&!w.dead&&!w.hop)start=shadows(w.detail.shoes,w.root.position.y,w.root.matrix,start)
       }
     }
     life.draw(adults)

@@ -1,3 +1,4 @@
+import {civic,limewash,visitor} from './civic.js'
 // Nepali Jame Masjid beside Jame Market. Three prayer floors and the
 // exposed octagonal corner minaret, with the lower gate facing Durbar Marg.
 import {ShapeUtils,Vector2} from 'three'
@@ -46,33 +47,16 @@ export function lancet(b,f,x,z,y,w,h,c,id,point=.27){
   b.wall(f(x-w/2,z),f(x+w/2,z),y,t,c,id)
   b.wall(f(x-w/2,z),f(x+w/2,z),t,y+h,c,id,1,.32,f(x,z),f(x,z))
 }
-function minaret(b,d){
-  const drum=(r,y,h,c,R=r)=>b.drum(...shaft,y,r,h,c,50,R,8)
-  drum(1.23,.02,17.61,ochre)
-  for(const y of [4.07,10.27,15.83]){
-    drum(1.22,y,.38,ivory,1.54)
-    drum(1.59,y+.38,.24,cream)
-    drum(1.53,y+.62,.79,ochre)
-    drum(1.67,y+1.41,.15,ivory)
-    if(d){
-      drum(1.42,y-.28,.16,ivory)
-      drum(1.46,y+1.56,.1,0xece5d3)
-      for(let i=0;i<8;i++){
-        const f=precinct(...shaft,i*pi/4+pi/8).p
-        lancet(b,f,0,1.43,y+.72,.79,.61,ivory,50)
-        lancet(b,f,0,1.17,y-2.76,.54,2.21,0x937342,29)
-      }
-    }
-  }
-  drum(1.25,17.38,1.26,cream,.28)
-  b.lathe(...shaft,[[.24,18.6],[.13,18.78],[.21,18.93],[.06,19.16],[.041,19.59]],gold,56,d?24:8)
-  crescent(b,shaft,19.59,1.25,.38)
-}
 function* draw(b,d){
+  limewash(b,ivory,0xfefefe,cream,ochre)
   shell(b,ring,15.52,cream)
   b.flat([p(-31,0),p(4,0),p(4,-16.4),p(-31,-16.4)],.074,0xd4c7b8,60,undefined,2)
-  if(d)yield
-  minaret(b,d)
+  yield
+  yield* civic.jameMinaret(b,shaft,d)
+  // Stair head, black water tanks and a second crescent on the roof slab.
+  b.box(774,-96,5.4,4.6,15.52,2.9,cream,-.24,50,48);b.box(774,-96,6,5.2,18.42,.18,red,-.24,50,48)
+  for(const [x,z] of [[767,-98],[769,-98.4],[778,-90]]){b.drum(x,z,16.1,.62,1.25,0x24272a,42,.62,d?14:6);if(d){b.drum(x,z,17.35,.62,.2,0x24272a,42,.24,14);b.box(x,z,1.5,1.5,15.5,.6,0x8b8d8c,0,50,48)}}
+  b.drum(753.9,-75.1,15.5,.05,2.6,0x5b6062,56,.04,6);crescent(b,[753.9,-75.1],18.1,1.25,.42,0xf4f4ee)
   if(d){
     // Small domed canopy over the paired entrance leaves.
     const f=facade(ring[0],ring[19])
@@ -81,11 +65,11 @@ function* draw(b,d){
       const [a,y]=at(i/16),[z,h]=at((i+1)/16)
       b.wall(a,z,3.35,3.41,0x675142,51)
       b.quad([[a,3.41],[z,3.41],[z,h],[a,y]],0x7a433a,50)
-      b.quad([[a,y],[z,h],[f(f.w*(.375+.25*(i+1)/16),.12),h],[f(f.w*(.375+.25*i/16),.12),y]],red,57,.31,1)
+      b.quad([[a,y],[z,h],[f(f.w*(.375+.25*(i+1)/16),.12),h],[f(f.w*(.375+.25*i/16),.12),y]],0x2f8f80,57,.31,1)
     }
     for(const t of [.375,.625])b.beam(f(f.w*t,.18),f(f.w*t,1.29),2.92,3.43,.081,iron,56)
   }
-  if(d)yield
+  yield
   for(let i=0;i<ring.length;i++){
     const f=facade(ring[(i+1)%ring.length],ring[i]),front=i===19,side=i===18
     if(f.w<3.1)continue
@@ -121,7 +105,7 @@ function* draw(b,d){
       }
       if(j%5===4)yield
     }
-    if(d&&i%3===0)yield
+    if(i%3===0)yield
   }
   const box=(x,z,w,t,y,h,c,id=50)=>b.box(...p(x,z),w,t,y,h,c,p.a,id,id)
   // Bands and knee walls return towards Jame Market at the open entrance.
@@ -131,52 +115,36 @@ function* draw(b,d){
   }
   box(3.04,0,1.3,.19,.08,3.12,iron,29)
   box(3.04,0,1.36,.34,3.1,.68,cream)
-  lancet(b,p,3.04,.24,3.18,1.23,.72,iron,50)
   box(-17.35,0,29.94,.39,.02,3.73,cream)
   box(-17.35,0,30.12,.56,3.75,.16,ochre)
   box(-17.35,0,29.94,.46,.025,.62,red,59)
-  for(const s of [-1,1]){
-    box(s*2.08,0,.59,.8,.03,5.88,cream)
-    box(s*2.08,0,.74,.98,5.82,.23,ivory)
-    if(!d)continue
-    // Open folded leaves against the back of both jambs.
-    for(let i=0;i<17;i++)box(s*1.99,-.46-i*.104,.061,.051,.15,4.22,iron,56)
-    for(const y of [.22,1.86,4.27])box(s*1.99,-1.24,.086,1.71,y,.12,iron,56)
-    b.drum(...p(s*2.08,0),6.05,.15,.21,gold,56,.09,24)
-  }
-  box(0,0,4.16,.66,4.59,.36,cream)
-  lancet(b,p,0,.18,4.9,4.11,1.52,iron,50,.22)
+  yield* civic.jameGate(b,p,d)
   if(!d)return
-  for(const s of [-1,1])b.beam(p(s*2.19,.26),p(0,.26),5.58,6.52,.16,gold,56)
-  // Raised ribs and fine brass trim on the two leaf piers.
-  for(const s of [-1,1]){
-    for(const y of [.61,4.47,5.51])box(s*2.08,0,.7,.91,y,.13,ochre)
-    for(const t of [-1,1])box(s*2.08+t*.17,.44,.066,.09,.74,3.73,ivory)
-    box(s*2.08,.513,.22,.124,3.94,.37,iron,56)
-    box(s*2.08,.581,.167,.055,3.995,.23,ivory,89)
-    const q=p(s*2.08,0)
-    b.lathe(...q,[[.13,6.24],[.21,6.41],[.12,6.59],[0,6.83]],gold,56,24)
+  for(let j=0;j<7;j++){
+    const z=-2-j*1.08
+    box(-12.3,z,4.2,.92,.081,.015,j%2?0xbd9485:0xd8be9f,54)
   }
-  crescent(b,p(0,.25),5.23,p.a,.4,ivory)
   yield
   for(let i=0;i<13;i++){
     const x=-3.55-i*2.3
-    lancet(b,p,x,.24,.65,2.07,2.8,ochre,50)
-    lancet(b,p,x,.27,.65,1.92,2.65,ivory,51)
-    if(i%3===0){
-      box(x,.287,.1,.14,.61,1.98,ochre)
-      for(const s of [-1,1])b.beam(p(x,.302),p(x+s*.76,.302),2.58,2.96,.095,ochre,51)
+    const tall=i%4===2,brass=0xe2b54a
+    if(tall){
+      // Raised bay with a pointed niche and paired gilt lancets.
+      box(x,.02,2.5,.66,.04,4.5,cream);box(x,.02,2.8,.9,4.54,.16,ivory);box(x,.02,2.5,.7,.04,.6,0xa8443a,59)
+      lancet(b,p,x,.37,.7,2,3.5,ivory,50,.5);lancet(b,p,x,.4,.7,1.8,3.3,cream,50,.5)
+      for(const s of [-1,1])lancet(b,p,x+s*.44,.43,.8,.62,2.3,brass,28,.6)
+      for(const s of [-1,1])b.lathe(...p(x+s*1.1,0),[[.14,4.7],[.2,4.9],[.13,5.1],[0,5.35]],0xe9d9ac,42,10)
+    }else{
+      lancet(b,p,x,.24,.66,2.1,2.85,ochre,50,.42)
+      for(const s of [-1,1])lancet(b,p,x+s*.5,.27,.68,.9,2.2,ivory,51,.5)
+      if(i%2)b.lathe(...p(x+1.15,0),[[.16,3.91],[.22,4.1],[.14,4.3],[0,4.55]],0xe9d9ac,42,10)
     }
-    if(i%3===1){
-      box(x,.04,2.36,.61,3.78,.36,ivory)
-      b.lathe(...p(x,0),[[.19,4.13],[.26,4.36],[.17,4.58],[0,4.84]],ochre,56,24)
-      for(const s of [-1,1])lancet(b,p,x+s*.45,.31,.65,.65,1.96,cream,50,.68)
-    }
+    if(i%5===4)yield
   }
 }
 export const jameMasjid={
   name:'Nepali Jame Masjid',ne:'नेपाली जामे मस्जिद',at:[763,-89],radius:37,ids:[194746239],solids,
-  stops:[[...p(0,1.21),'Durbar Marg gate'],[...p(-13,-4),'Prayer hall']],
+  visitors:[visitor(p(-5,-1),1.32,'talk')],stops:[[...p(0,1.21),'Durbar Marg gate'],[...p(-13,-4),'Prayer hall']],
   trees:[[-24,-3,'camphor',1.04],[-18,-1.43,'shrub',.94],[-23,-1.42,'shrub',1.14],[-7,-2,'rose',1]].map(([x,z,k,r])=>[...p(x,z),k,r,0]),
-  draw:withStatues(draw,12500)
+  draw:withStatues(draw,20000)
 }

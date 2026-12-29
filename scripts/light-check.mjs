@@ -86,14 +86,16 @@ try{
     assert.equal(await p.evaluate(()=>window.__probe.clock().mode),'cycle')
     await p.keyboard.press('Escape')
     assert.equal(await p.locator('#skyControls').isVisible(),false)
-    const quality=await p.evaluate(()=>{
-      const q=document.getElementById('quality'),api=window.__probe
-      return ['low','high','auto'].map(level=>{
+    const quality=await p.evaluate(async()=>{
+      const q=document.getElementById('quality'),api=window.__probe,out=[]
+      for(const level of ['low','high']){
         q.value=level;q.dispatchEvent(new Event('change'))
-        return api.inspectLight().samples
-      })
+        while(galliQ.name!==level)await new Promise(r=>setTimeout(r,20))
+        out.push(api.inspectLight().samples)
+      }
+      return out
     })
-    assert(quality[0]===0&&quality[1]>0&&quality[2]===(low?0:quality[1]))
+    assert(quality[0]===(low?0:2)&&quality[1]>2)
   }
   const w=360,h=225,label=26
   for(const [i,[view,eye,at]] of views.entries()){

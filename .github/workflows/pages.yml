@@ -24,11 +24,12 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - run: mkdir site && cp dist/Galli-Run.html site/index.html
+      # The online folder loads in pieces; the single file lies beside it as a download.
+      - run: cp dist/Galli-Run.html dist/site/Galli-Run.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: dist/site
   # A job of its own: straight after the upload, GitHub may not list the file yet.
   publish:
     needs: build

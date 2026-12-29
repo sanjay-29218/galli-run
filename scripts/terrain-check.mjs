@@ -78,17 +78,21 @@ for(const [x,z] of [[-3000,3250],[5400,-4000],[1585,3627]])assert(rise(x,z)>rise
 assert(rise(-1835,-990)<20,'Swayambhu model supplies the hill')
 // Check both banks of every large water polygon within the playable map.
 const [x0,z0,x1,z1]=city.bounds
-let waterMax=0,banks=0
+let waterMax=0,gorgeMax=0,banks=0
 for(const [kind,r] of city.shapes)if(kind===1&&r.length>=100){
   for(let i=0;i<r.length;i+=2){
     const x=r[i]*.1,z=r[i+1]*.1,u=r[(i+2)%r.length]*.1,v=r[(i+3)%r.length]*.1
     if(x<x0||x>x1||z<z0||z>z1)continue
     const d=Math.hypot(u-x,v-z)
-    if(d>0){waterMax=Math.max(waterMax,Math.abs(rise(x,z)-rise(u,v))/d);banks++}
+    if(!d)continue
+    // The Bagmati runs down fast through the narrow gorge at Chobhar.
+    const g=Math.abs(rise(x,z)-rise(u,v))/d,gorge=Math.hypot(x+1513,z-5213)<260
+    if(gorge)gorgeMax=Math.max(gorgeMax,g);else waterMax=Math.max(waterMax,g)
+    banks++
   }
 }
-console.log(banks,'bank segments, maximum grade',(100*waterMax).toFixed(2)+'%')
-assert(banks>1000&&waterMax<.012)
+console.log(banks,'bank segments, maximum grade',(100*waterMax).toFixed(2)+'%, Chobhar gorge',(100*gorgeMax).toFixed(2)+'%')
+assert(banks>1000&&waterMax<.012&&gorgeMax<.02)
 // Sample actual pavement vertices after Float32 storage, including the static
 // street attribute used when the fragment material needs all 16 samplers.
 const {cityIndex}=await import('../src/spatial.js')

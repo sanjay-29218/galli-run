@@ -1,6 +1,8 @@
 // Rudrabarna Mahabihar, OSM relation 2805994. The lane passes behind
 // the houses on the NW. Approach the lion steps from the gap to their SW.
-import {statue,withStatues} from '../statues.js'
+import {withStatues} from '../statues.js'
+import {statue,lean,rafter,rib,leaf,some,level} from './lean.js'
+import {life,layers,someone,oldGold} from './bhaktapur-life.js'
 import {court,torana,wood,stone,signs,brick,gold} from './bhaktapur-craft.js'
 const site=court(1799.8,4186.5,2.107),{p,frame,steps,block,floor,solids}=site
 const pewter=0x998371,bronze=0xa17953,red=0xd59582,soot=0x84736a
@@ -45,7 +47,7 @@ function* draw(b,near){
         for(let k=0;k<3;k++){
           const l=pt(i,k),m=pt(i,k+1)
           b.quad([l,pt(i+1,k),pt(i+1,k+1),m],i%3===0?0x9a9488:0xb0aa9b,56)
-          if(near)b.beam(l[0],m[0],l[1]+.049,m[1]+.049,i?.049:.15,i?pewter:gold,56)
+          if(near){if(!i||level()>1||i%2)rib(b,l[0],m[0],l[1]+(i?.05:.1),m[1]+(i?.05:.1),i?.055:.13,i?pewter:gold,56)}
         }
       }
     }
@@ -58,8 +60,7 @@ function* draw(b,near){
       for(let j=-8;j<=8;j++){
         const x=j*w/17.2,H=y+.35*(j/8.6)**6
         b.beam(f(x*.76,d*.32),f(x,d*.48),y-1.2,H,.145,wood,27)
-        box(f,x,d/2,.036,.036,H-.51,.41,bronze,56)
-        b.lathe(...f(x,d/2),[[.089,H-.59],[.049,H-.51],[.038,H-.44],[0,H-.41]],gold,56,24)
+        leaf(b,f,x,d/2,H-.17,level()||j%2)
       }
       yield
     }
@@ -95,8 +96,8 @@ function* draw(b,near){
         for(const y of [.89,2.63,3.06,5.24])box(f,x,.08,2.8,.29,y,.19,wood,28)
         for(let j=-1;j<=1;j++){
           const q=f(x+j*.79,.24)
-          b.drum(...q,1.41,.19,.52,bronze,32,.19,12)
-          for(const y of [1.4,1.89])b.drum(...q,y,.205,.045,gold,56,.205,10)
+          b.drum(...q,1.41,.19,.52,bronze,32,.19,8)
+          for(const y of level()>1?[1.4,1.89]:[])b.drum(...q,y,.205,.045,gold,56,.205,8)
           box(f,x+j*.79,.24,.04,.04,1.19,1.21,bronze,56)
         }
         if(i%3===0)yield
@@ -154,9 +155,35 @@ function* draw(b,near){
   spin(0,-2.14,.08,1,[[.52,0],[.41,.4],[.23,.55],[.19,4.61],[.37,4.85],[.46,4.99],[0,5.01]],stone,53)
   if(near)statue(b,'garuda',p(0,-2.14),5.09,p.a+Math.PI,.47,bronze,56,1)
   for(let i=0;i<4;i++)box(p,0,2.98,1.97-i*.19,1.97-i*.19,.08+.21*i,.21,i%2?pewter:stone,53)
-  spin(0,2.98,.91,1,[[.68,0],[.74,.12],[.55,.29],[.63,.39],[.55,.48],[.47,.94],[.39,1.08],[.51,1.19],[.4,1.5],[.18,1.61]],0xc6bbab,49)
+  spin(0,2.98,.91,1,[[.68,0],[.74,.12],[.55,.29],[.63,.39],[.55,.48],[.47,.94],[.39,1.08],[.51,1.19],[.4,1.5],[.18,1.61]],0x655d55,49)
   gajur(0,2.98,2.49,.73)
 }
 export const ukuBahal={name:'Uku Bahal',ne:'रुद्रवर्ण महाविहार',at:p(0,0),radius:24,ids:[2805994],solids,floor,
-  stops:[[...p(5.78,15.15),'Lion gate']],draw:withStatues(draw,44000),
+  stops:[[...p(5.78,15.15),'Lion gate']],draw:withStatues(lean(draw),44000),
   trees:signs.map(s=>[...p(s*1.31,3.2),'shrub',.82,.078])}
+
+// ---- Lived-in court: bikes under the gallery, pots, washing, blackened
+// votive stupa, statues with garlands and red powder.
+function* courtLife(b){
+  const l=life(b,frame(0,0))
+  for(const s of signs)for(const [i,z] of [-5.35,-2.17,.84].entries()){l.garland(s*2.37,z+.42,1.75,.24,i);l.altar(s*2.37,z+.85,.09,.8,i+s+3);l.tika(s*2.37,z+.5,1.9,.05)}yield
+  l.altar(0,4.25,.09,1.3,4);l.garland(0,3.7,2,.42);l.lamps(0,3.85,.3,5);for(let j=0;j<4;j++){const m=life(b,frame(0,2.98,j*Math.PI/2));m.deity(0,.62,1.15,.62,oldGold,56,2);m.tuft(.6,.9,.3,.6,j)}yield
+  l.altar(0,-5.2,.69,1.6,6);l.lamps(-2.4,-5.6,.68,6);l.lamps(2.4,-5.6,.68,6);l.crest(0,-5.85,3.85,2.3);for(const x of [-4.2,-2.1,0,2.1,4.2])l.garland(x,-5.8,3.4,.5);l.bell(-1.6,-5.4,3.8,.8);l.bell(1.6,-5.4,3.8,.8);l.fringe(0,-4.35,15.4,3.9,.28,.34,46);yield
+  const g=frame(0,-10),m=life(b,g);for(let i=0;i<9;i++)m.strut(-6+i*1.5,3.95,2.75,-6.7+i*1.67,5.4,4,.18,0xb48a6c,i)
+}
+function* sideLife(b){
+  for(const s of signs){
+    const f=frame(s*9.09,0,s*Math.PI/2),l=life(b,f)
+    for(let i=0;i<4;i++)l.motorbike(-6.6+i*1.05+(s>0?6:0),2.3+.12*(i%2),.08,i+(s>0?1:0));yield
+    for(let i=0;i<8;i++){l.planter(-9+i*2.6,1.75,.08,.9,i);l.tuft(-9+i*2.6,1.75,.42,1.7,i)}l.washing(-8.4,1.3,4.4,-1.4,1.3,4.4,7,s+3);l.bucket(8.4,2,.08);l.broom(8.8,1.8,.08);yield
+  }
+  const l=life(b,frame(0,0));l.birds(4.6,5,.09,9,1.6,3);l.cable(-9,9,5.4,9,9,5.4,1,18,2)
+}
+function* gateLife(b){
+  const l=life(b,frame(0,12.2))
+  for(const s of signs){l.tika(s*2.17,1.2,2.2,.08);l.garland(s*2.17,1.1,2,.32,s+2);l.altar(s*2.17,1.7,.1,.8,s+3);l.ledge(s*7,-.05,5.4,.08);}
+  l.garland(0,.2,3.5,1.1);l.sign(5.2,.2,3.05,'RUDRA VARNA',{k:.045,back:0x5a2a22});l.motorbike(8.2,1.6,.09,3);l.kharpan(4.4,2.4,.09);l.notice(3.4,1.3,.09);l.birds(6,3.4,.09,6,1.4,2)
+}
+layers(ukuBahal,[[p(0,-1),8,5,courtLife],[p(0,0),11,2,sideLife],[p(1,14),8,14,gateLife]])
+ukuBahal.visitors=[someone(p,.5,-4.5,'offer',{turn:Math.PI}),someone(p,-4.4,3,'photo',{turn:Math.PI}),...[5.4,6.6,8.4].map((u,i)=>someone(frame(0,12.55),u,.05,['tea','talk','read'][i],{seat:.45,level:.08,kind:i?undefined:'M08'})),
+  ...['C01','C02','C04'].map((kind,i)=>someone(p,3.7+i*.7,6.4+i%2,'talk',{kind,turn:i*2}))]

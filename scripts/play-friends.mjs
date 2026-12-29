@@ -71,6 +71,19 @@ async function page(phone){
     __probe.light(0,0)
     window.partner=()=>[...__probe.friends().view.list.values()][0]
     window.sample=()=>partner()?.state
+    // Close-up taxis can span more than one batch. Match the solid body
+    // at each remote driver's position, even with local traffic present.
+    window.taxisVisible=count=>{
+      const cars=__probe.friends().view.cars
+      if(cars.length!==count||cars.some(c=>c.kind!=='taxi'))return false
+      const bodies=[]
+      __probe.scene().traverseVisible(mesh=>{
+        if(!/^(?:taxi|cab|pro-maya)_[0-3]$/.test(mesh.name)||!mesh.isInstancedMesh)return
+        const a=mesh.instanceMatrix.array
+        for(let i=0;i<mesh.count*16;i+=16)bodies.push([a[i+12],a[i+14]])
+      })
+      return cars.every(c=>bodies.some(([x,z])=>Math.abs(x-c.x)<.01&&Math.abs(z-c.z)<.01))
+    }
   })
   return p
 }
@@ -179,7 +192,7 @@ async function movement(){
     await both(p=>ready(p,kind=>{
       const f=partner()
       if(f.state.ride!==kind)return false
-      if(kind==='taxi')return __probe.friends().view.cars.some(c=>c.kind===kind)&&__probe.scene().getObjectByName('taxi_0')?.visible
+      if(kind==='taxi')return taxisVisible(1)
       if(['plane','heli'].includes(kind))return f.models[kind]?.root.visible&&f.state.y>50
       return f.models.person?.root.visible&&f.models.person.root.getObjectByName('wheel_F')!=null
     },kind))
@@ -292,11 +305,7 @@ async function bench(){
   console.log('7 visible, sync + pose + map CPU ms (excludes Three submission)',JSON.stringify(cost))
   await b.evaluate(()=>{__probe.manualFrames(false);__probe.mount('taxi',[-329,248],Math.PI)})
   for(const [i,bot] of bots.entries())assert.ok(bot.send({x:-326.7+2.3*i,z:248,y:0,heading:Math.PI,ride:'taxi'}))
-  await ready(a,()=>{
-    const cars=__probe.friends().view.cars,mesh=__probe.scene().getObjectByName('taxi_0')
-    return cars.length===7&&cars.every(c=>Array.from({length:mesh.count},(_,i)=>i*16)
-      .some(i=>Math.abs(mesh.instanceMatrix.array[i+12]-c.x)<.01&&Math.abs(mesh.instanceMatrix.array[i+14]-c.z)<.01))
-  })
+  await ready(a,()=>taxisVisible(7))
   console.log('All seven taxis rendered alongside traffic')
   for(const bot of bots)bot.dispose()
   await b.keyboard.press('r')

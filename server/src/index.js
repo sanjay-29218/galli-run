@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers'
-import {CAPACITY,MAX_BYTES,VERSION,decode,validRoom,validName,validLook,validSay,validSky} from '../../src/net/wire.js'
+import {CAPACITY,MAX_BYTES,VERSION,decode,legacyFrame,validRoom,validName,validLook,validSay,validSky} from '../../src/net/wire.js'
 
 const silence=40000, utf8=new TextEncoder()
 function allowed(origin){
@@ -41,7 +41,7 @@ export class Room extends DurableObject{
     }
   }
 
-  fetch(){
+  fetch(request){
     const [client,ws]=Object.values(new WebSocketPair())
     if(this.members.size>=CAPACITY){
       ws.accept()
@@ -51,7 +51,7 @@ export class Room extends DurableObject{
       const used=new Set([...this.members.values()].map(m=>m.id))
       let id=1
       while(used.has(id))id++
-      const member={id,last:Date.now(),times:[],player:null,frame:null,sky:this.sky}
+      const member={id,fleet:new URL(request.url).searchParams.get('fleet')==='1',last:Date.now(),times:[],player:null,frame:null,sky:this.sky}
       this.members.set(ws,member)
       ws.serializeAttachment(member)
       if(this.members.size===1)this.ctx.storage.setAlarm(member.last+silence)
@@ -60,9 +60,10 @@ export class Room extends DurableObject{
   }
 
   broadcast(except,data){
+    let legacy
     for(const [ws,m] of this.members)if(ws!==except&&m.player){
       // A socket that is just closing throws; its own close event removes it.
-      try{ws.send(data)}catch{}
+      try{ws.send(m.fleet?data:legacy??=legacyFrame(data))}catch{}
     }
   }
 
@@ -120,8 +121,8 @@ export class Room extends DurableObject{
         if(t!=='hi'||keys!==4||!Number.isInteger(v)||!validName(name)||!validLook(look))return bad()
         if(v!==VERSION)return this.remove(ws,4003)
         const others=[...this.members.values()].filter(p=>p.player)
-        ws.send(JSON.stringify({t:'you',id,players:others.map(p=>p.player),sky:this.sky}))
-        for(const p of others)if(p.frame)ws.send(p.frame)
+        ws.send(JSON.stringify({t:'you',id,...m.fleet&&{fleet:1},players:others.map(p=>p.player),sky:this.sky}))
+        for(const p of others)if(p.frame)ws.send(m.fleet?p.frame:legacyFrame(p.frame))
         m.player={id,name,look}
         message=JSON.stringify({t:'in',...m.player})
       }else if(t==='say'&&keys===2&&validSay(n)){
