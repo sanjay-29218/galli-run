@@ -1,5 +1,6 @@
 import {Texture,DataArrayTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter} from 'three'
 import {treeAssets} from './trees.js'
+import {mapSheets} from './far-map.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 
@@ -7,12 +8,12 @@ export const breathe=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>s
 // Tall strips of square tiles share one texture array. Keep the decoded
 // ImageBitmaps so WebGL2 can upload layers directly via texSubImage3D without
 // a 2D canvas readback or a 43 MB Uint8Array copy.
-async function layers(...files){
+async function layers(files,spare=0){
   const images=await Promise.all(files),n=images[0].width,h=images.reduce((a,b)=>a+b.height,0)
-  const tex=new DataArrayTexture(null,n,n,h/n)
+  const tex=new DataArrayTexture(null,n,n,h/n+spare)
   tex.wrapS=tex.wrapT=RepeatWrapping;tex.magFilter=LinearFilter;tex.minFilter=LinearMipmapLinearFilter
   tex.generateMipmaps=true;tex.anisotropy=8;tex.source.dataReady=false;tex.needsUpdate=true
-  tex.userData.strips=images
+  tex.userData.strips=images;tex.userData.spare=h/n
   return tex
 }
 // Upload DataArrayTexture strips directly from ImageBitmap in small slices.
@@ -127,7 +128,9 @@ export async function loadAssets(opening,heroId='hero',onImages=null){
   })
   // Tier 1: only street textures and the active hero's rig/clips/bag.
   const streetTex=['sky','living','shops','lanes','heritage','materials']
-  const ground=layers(file('ground.webp'),file('facades.webp')),relief=layers(file('relief.webp'))
+  // land: room for the map of the city from above (far-map.js).
+  const sheets=mapSheets(matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<560)
+  const ground=layers([file('ground.webp'),file('facades.webp')],sheets[0]*sheets[1]),relief=layers([file('relief.webp')])
   const anim=heroId==='heroHood'?'female':'male'
   const heroModels=[heroId,anim,'bag']
   const imagesReady=Promise.all([...streetTex.map(loadTexture),ground,relief]).then(async()=>{

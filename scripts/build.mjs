@@ -117,6 +117,8 @@ const bazaar=await build({entryPoints:['src/lanes-goods.js'],write:false,bundle:
 tier2.push(zipped('bazaar',bazaar.outputFiles[0].contents))
 const civic=await build({entryPoints:['src/places/civic-art.js'],write:false,bundle:true,format:'esm',minify:true,target:['es2022']})
 tier2.push(zipped('civic',civic.outputFiles[0].contents))
+const feedback=await build({entryPoints:['src/feedback.js'],write:false,bundle:true,format:'esm',minify:true,target:['es2022']})
+tier2.push(zipped('feedback',feedback.outputFiles[0].contents))
 const cabin=await build({stdin:{contents:"export {aircraftKit} from './src/aircraft.js';export {cockpits} from './src/cockpit.js';export {handling} from './src/handling.js';export {fleetView,bikeLamps} from './src/fleet-view.js';export {bikeShed} from './src/bikes-pro.js';export {cityLights} from './src/city-lights.js'",resolveDir:process.cwd()},
   write:false,bundle:true,format:'esm',minify:true,target:['es2022']})
 const {bakeCockpit}=await import('../src/cockpit.js')

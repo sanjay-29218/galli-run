@@ -164,6 +164,10 @@ export function bank(index,session,[x,z]){
     const u=x+Math.cos(j*Math.PI/12)*r,v=z+Math.sin(j*Math.PI/12)*r
     if(!index.wet(u,v)&&session.free(u,v))return [u,v]
   }
-  const q=index.closest(x,z,l=>!index.wet(...l.a)&&!index.wet(...l.b))
-  return q&&(q.t<.5?q.lane.a:q.lane.b)
+  // The end of a lane may lie beyond the map or under a roof: only one with room to stand will do.
+  const good=p=>!index.wet(...p)&&session.free(...p)
+  const q=index.closest(x,z,l=>good(l.a)||good(l.b))
+  if(!q)return q
+  const {a,b}=q.lane,[near,far]=q.t<.5?[a,b]:[b,a]
+  return good(near)?near:far
 }

@@ -96,7 +96,7 @@ const complexion={
   m003:[.56,.49,.38],m004:[.63,.635,.50],m009:[.49,.505,.40],
   m012:[.59,.62,.49],m013:[.681,.697,.65],m014:[.55,.482,.39],
   f017:[.56,.52,.44],f002:[.71,.695,.58],f003:[.82,.76,.67],f005:[.79,.76,.69],f008:[.83,.79,.71],f202:[.74,.67,.56],
-  m022:[.84,.77,.68],m204:[.73,.68,.54],cm00:[.64,.57,.48],cm01:[1,1,1],cf00:[.62,.55,.46],cf01:[.88,.81,.72]
+  m022:[.84,.77,.68],m204:[.73,.68,.54],cm00:[.64,.57,.48],cm01:[2.1,1.85,1.7],cf00:[.62,.55,.46],cf01:[.88,.81,.72]
 }
 // The bearded man's iris shares space with the cap. The high child
 // atlases use the adult layout, unlike the smaller school textures.
@@ -127,34 +127,73 @@ const surface=String.raw`
   #ifdef FACE
     eye=1.-step(.047,length(vMapUv-eyeUv));
     float mouth=step(.59,vMapUv.y)*(1.-step(.199,vMapUv.x))*(1.-eye)*step(albedo.g,albedo.r*.94);
-    hair=(1.-eye-mouth)*(1.-smoothstep(.024,.14,albedo.r-albedo.b));
-    hair*=1.-smoothstep(.13,.33,albedo.r);
+    vec3 seen=albedo*(pigment.r>1.1?3.4:1.);
+    hair=(1.-eye-mouth)*(1.-smoothstep(.024,.14,seen.r-seen.b));
+    hair*=1.-smoothstep(.13,.33,seen.r);
     skin=(1.-hair)*(1.-eye-mouth);
   #elif defined(CARDS)
     hair=1.;
   #else
     skin=smoothstep(.39,.54,abs(rest.x))*smoothstep(.05,.19,albedo.r-albedo.b);
-    if(style>4.5){
-      skin=step(.835,vMapUv.y)*step(.248,abs(vMapUv.x-.5))*smoothstep(.04,.11,albedo.r-albedo.b);
-    }else if(style>3.5){
+    float side=abs(vMapUv.x-.5),choli=0.;
+    if(style>4.5&&style<5.5){
+      skin=step(.835,vMapUv.y)*step(.248,side)*smoothstep(.04,.11,albedo.r-albedo.b);
+    }else if(style>2.5&&style<3.5){
+      // The painted body has bare arms. A blouse with elbow sleeves goes over them, cut round at the neck.
+      float dress=step(albedo.g*1.5,albedo.b);choli=step(.255,vMapUv.y)*(1.-dress)*step(vMapUv.y,.535)*(1.-step(.345,side))*smoothstep(.98,1.02,length((vMapUv-vec2(.5,.418))/vec2(.052,.066)));
+      skin=smoothstep(.05,.19,albedo.r-albedo.b)*step(albedo.b,albedo.g)*(1.-choli);
+    }else if(style>6.5&&style<7.5){
+      choli=step(.27,vMapUv.y)*step(vMapUv.y,.525)*step(.16,side)*(1.-step(.455,side));
+      skin*=1.-choli;
+    }else if(style>7.5&&style<8.5||style>1.5&&style<2.5){
+      skin=step(vMapUv.y,.283)*step(.25,side)*smoothstep(.04,.12,albedo.r-albedo.b);
+    }else if(style>3.5&&style<4.5){
+      skin=step(vMapUv.y,.283)*step(.25,side)*smoothstep(.04,.12,albedo.r-albedo.b);
       skin=max(skin,(1.-smoothstep(-.31,-.28,rest.y))*smoothstep(.05,.19,albedo.r-albedo.b));
     }
-    leather=1.-smoothstep(-.88,-.74,rest.y);
+    leather=1.-smoothstep(style>.5&&style<1.5?-.93:-.88,style>.5&&style<1.5?-.89:-.74,rest.y);
     float dye=(1.-skin)*(1.-leather);
     #ifdef PLAYER_BODY
     diffuseColor.rgb*=mix(vec3(1.),clothDye,dye);
     #else
     vec3 dyed=mix(albedo,clothDye*(.14+1.75*dot(albedo,vec3(.3,.55,.15))),.58);
     diffuseColor.rgb=mix(albedo,dyed,step(0.,style)*dye*max(step(abs(vMapUv.x-.5),.19),smoothstep(.01,.09,rest.y)));
-    if(style>4.5){
-      float suruwal=(1.-skin)*smoothstep(-.87,-.854,rest.y)*(1.-smoothstep(-.18,-.12,rest.y));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85,.78,.65)*(.33+3.8*albedo.r),suruwal);
+    float lum=dot(albedo,vec3(.3,.55,.15));
+    if(style>5.5&&style<8.5||style>9.5){
+      // Not everybody owns the same blue jeans.
+      float legs=dye*step(.2,side)*(style<6.5||style>9.5?step(vMapUv.y,.424):step(.545,vMapUv.y)),pick=fract(dot(clothDye,vec3(37.1,53.7,91.3)));
+      vec3 trousers=pick<.3?albedo:pick<.52?vec3(.028,.028,.032)+.32*lum:pick<.7?vec3(.62,.47,.3)*(.12+3.1*lum):pick<.86?vec3(.3,.31,.33)*(.16+3.*lum):albedo*vec3(.45,.42,.5);
+      albedo=mix(albedo,trousers,legs);diffuseColor.rgb=mix(diffuseColor.rgb,trousers,legs);dye*=1.-legs;
+    }
+    if(style>9.5){
+    }else if(style<-2.5){
+      diffuseColor.rgb=mix(vec3(.012,.024,.065)*(.5+lum),diffuseColor.rgb,max(skin,max(leather,smoothstep(.155,.165,rest.y))));
+    }else if(style>8.5||style<-1.5){
+      // Black slip-ons where the texture shows a bare instep.
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.02,.018,.018)+.05*lum,1.-smoothstep(-.905,-.885,rest.y));
+    }else if(style>7.5){
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(clothDye,vec3(.3,.17,.12),.45)*(.16+1.05*lum),dye*smoothstep(.0,.05,albedo.r-albedo.b)*step(-.02,rest.y));
+    }else if(style>6.5){
+      vec2 print=(vMapUv-vec2(.497,.547))/vec2(.085,.075);
+      diffuseColor.rgb=mix(diffuseColor.rgb,clothDye*(.15+.74*mix(lum,.24,1.-smoothstep(.8,1.05,length(print)))),dye*step(side,.19)*step(.0,rest.y));
+      diffuseColor.rgb=mix(diffuseColor.rgb,clothDye*(.12+.62*lum),choli);
+    }else if(style>5.5){
+      diffuseColor.rgb=mix(diffuseColor.rgb,clothDye*(.2+3.6*lum),dye*smoothstep(.02,.1,albedo.b-albedo.r));
+    }else if(style>4.5){
+      // Undyed cotton from the collar to the ankle: the texture has pinstripes above and dark trousers below.
+      float up=smoothstep(-.02,-.004,rest.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85,.78,.65)*mix(min(1.05,.4+3.4*albedo.r),.2+1.25*lum,up),(1.-skin)*smoothstep(-.915,-.9,rest.y));
+    }else if(style>3.5&&style<4.5){
+      // Knitted cardigan over a light blouse.
+      float knit=dye*step(-.16,rest.y)*smoothstep(.985,1.01,length((vMapUv-vec2(.5,.47))/vec2(.066,.092)));
+      diffuseColor.rgb=mix(mix(diffuseColor.rgb,albedo,.8*dye),pow(clothDye,vec3(1.55))*(.12+1.3*lum)*(1.-.45*(1.-smoothstep(1.02,1.07,length((vMapUv-vec2(.5,.47))/vec2(.066,.092))))),knit);
     }else if(style>.5&&style<1.5){
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.28,.012,.028)*(.34+2.*albedo.r),(1.-skin)*(1.-leather));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.011,.02)*(.4+2.*albedo.r),(1.-skin)*(1.-leather));
     }else if(style>1.5&&style<2.5){
       diffuseColor.rgb=mix(diffuseColor.rgb,clothDye*(.32+1.3*albedo.r),dye*smoothstep(-.37,-.29,rest.y));
     }else if(style>2.5&&style<3.5){
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(clothDye,vec3(.85,.76,.64),.32)*(.28+1.5*albedo.r),step(albedo.g*1.5,albedo.b)*dye);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(pow(clothDye,vec3(1.7))*1.2*(.2+1.3*lum),vec3(.62,.36,.09),step(.333,side)*choli),max(choli,(1.-skin)*step(-.02,rest.y)));
     }
     #endif
     #ifdef TRACK
@@ -175,6 +214,9 @@ const surface=String.raw`
     diffuseColor.rgb=mix(diffuseColor.rgb,dot(albedo,vec3(.38,.42,.2))*vec3(.225,.099,.048),iris*.79);
     float cheek=1.-smoothstep(.02,.082,length(vec2(abs(vMapUv.x-.5)-.093,vMapUv.y-.34)));
     diffuseColor.rgb*=mix(vec3(1.),vec3(1.055,.89,.88),skin*cheek);
+    // The lids shade the ball from above and at the corners, and its white is never paper white.
+    float lid=1.-.52*smoothstep(-.001,.013,-cornea.y)-.3*smoothstep(.012,.033,abs(cornea.x));
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.8,.74,.71)*lid,eye);
     diffuseColor.rgb*=1.-.21*eye-.55*iris*(1.-smoothstep(.004,.006,length(cornea)));
     float oil=skin*(1.-smoothstep(.63,1.,min(length((vMapUv-vec2(.5,.196))/vec2(.104,.059)),
       length((vMapUv-vec2(.5,.306))/vec2(.042,.072)))));
@@ -182,13 +224,19 @@ const surface=String.raw`
     float lips=1.-smoothstep(.58,1.,length((faceUV-vec2(0.,.405))/vec2(.06,.022)));
     float nose=1.-smoothstep(.4,1.,length((faceUV-vec2(0.,.346))/vec2(.045,.035)));
     float ear=1.-smoothstep(.44,1.,length((faceUV-vec2(.247,.371))/vec2(.048,.076)));
-    diffuseColor.rgb*=mix(vec3(1.),vec3(1.118,.68,.745),skin*(.74*lips+.28*nose+.4*ear));
+    diffuseColor.rgb*=mix(vec3(1.),vec3(1.118,.68,.745),skin*(mix(.74,.16,man)*lips+.22*nose+.32*ear));
     vec2 pores=vMapUv*1030.;
     float micro=skin*(1.-smoothstep(1.6,4.6,length(fwidth(pores))));
     vec2 grain=fract(52.982*fract(vec2(dot(floor(pores),vec2(.06711,.005837)),dot(floor(pores),vec2(.043,.019)))))-.5;
     diffuseColor.rgb*=1.+micro*.19*grain.x;
     float hairs=texture2D(fibreTex,vec2(arc.x*3.-arc.y*1.9,arc.y*4.)).r;
     diffuseColor.rgb*=1.-brow*ink*(.12+.42*hairs);
+    #if defined(CROWD)
+      // Two days without a razor: more on some men than on others.
+      float shaved=max(smoothstep(.425,.462,faceUV.y+.3*faceUV.x),1.-smoothstep(.56,1.,length((faceUV-vec2(.012,.391))/vec2(.068,.02))))
+        *(1.-lips)*skin*(1.-smoothstep(.12,.19,faceUV.x))*(1.-smoothstep(.475,.52,faceUV.y));
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.58,.61,.66),shaved*stubble*(.72+.9*micro*grain.y));
+    #endif
     #ifdef COURIER
       float jawLine=smoothstep(.43,.46,faceUV.y+.32*faceUV.x);
       float moustache=1.-smoothstep(.56,1.,length((faceUV-vec2(.012,.391))/vec2(.068,.02)));
@@ -233,16 +281,17 @@ const finish=String.raw`
     float bend=.64*(fibre.g-.5)+.34*(fibre.b-.5);
     float h1=dot(tangentHair,key)+bend,h2=dot(tangentHair,sky)+bend+.1;
     float sheen=pow(saturate(1.-h1*h1),39.)*daylight*max(0.,incidence+.1);
+    outgoingLight*=1.-.35*damp*hair;
     float soft=pow(saturate(1.-h2*h2),19.)*smoothstep(-.2,.85,worldNormal.y);
     outgoingLight+=groom*(.12+2.35*fibre.r*fibre.b)*(
-      vec3(.073,.055,.045)*sheen+vec3(.024,.026,.031)*soft*(1.-night));
+      vec3(.073,.055,.045)*sheen+vec3(.024,.026,.031)*soft*(1.-night)*(1.+2.6*damp));
   #endif
   float wrap=max(0.,(incidence+.38)/1.38)-max(0.,incidence);
   outgoingLight+=diffuseColor.rgb*vec3(.71,.34,.23)*skin*wrap*daylight;
   outgoingLight+=vec3(.038,.051,.067)*fres*(.4+.6*daylight)*smoothstep(-.4,.7,worldNormal.y+.2)*(.58-.31*hair);
   #ifdef FACE
     vec3 skinHalf=normalize(V+mat3(viewMatrix)*vec3(-.21,.67,.71));
-    outgoingLight+=vec3(.041,.033,.028)*oil*pow(saturate(dot(normal,skinHalf)),39.)*(1.-night);
+    outgoingLight+=vec3(.041,.033,.028)*(oil+damp*skin*1.3)*pow(saturate(dot(normal,skinHalf)),39.)*(1.-night);
     outgoingLight+=vec3(.044,.012,.006)*skin*daylight*fres;
     vec3 halfSky=normalize(V+vec3(-.34,.55,.7));
     outgoingLight+=eye*vec3(.54,.61,.74)*pow(saturate(dot(normal,halfSky)),240.)*(.28+.72*daylight);
@@ -284,7 +333,47 @@ const clothLight=String.raw`
     float hCloth=saturate(dot(normal,normalize(normalize(vViewPosition)+mat3(viewMatrix)*sunDir)));
     vec3 nap=vec3(.027,.025,.023)*rimCloth*fabricRough;
     float shine=pow(hCloth,mix(84.,9.,fabricRough))*(1.-fabricRough)*.15;
-    outgoingLight+=fabricNear*clothMask*(outgoingLight*(.115*yarn*filterYarn)+nap*(1.-night)+shine*(1.-block)*min(1.,sunPower));
+    outgoingLight+=fabricNear*clothMask*(outgoingLight*(.075*yarn*filterYarn)+nap*(1.-night)+shine*(1.-block)*min(1.,sunPower));
+  }
+`
+// Folds. The painted ones become relief: their lightness is read as height, so the sun and the lamps
+// pick them out from the side they really come from. Sewn garments get soft creases of their own.
+const slope=mask=>`
+    vec3 r1=cross(dFdy(-vViewPosition),normal),r2=cross(normal,dFdx(-vViewPosition));
+    float area=dot(dFdx(-vViewPosition),r1);
+    vec2 cloth0=dFdx(vBatchUv),cloth1=dFdy(vBatchUv);
+    float foldNear=fine*(1.-smoothstep(3.,8.,length(vViewPosition)))*(${mask});`
+const bent=`if(abs(area)>1.e-10)normal=normalize(abs(area)*normal-sign(area)*foldNear*(dh.x*r1+dh.y*r2));`
+const painted=`
+  {
+    ${slope('1.-skin')}
+    if(foldNear>.01){
+      vec3 at=vec3(vBatchUv,vMeta0.x),k=vec3(.3,.55,.15);float w=.0052;
+      float h0=dot(textureLod(crowdTex,at-vec3(w,0.,0.),2.3).rgb,k),h1=dot(textureLod(crowdTex,at+vec3(w,0.,0.),2.3).rgb,k);
+      float v0=dot(textureLod(crowdTex,at-vec3(0.,w,0.),2.3).rgb,k),v1=dot(textureLod(crowdTex,at+vec3(0.,w,0.),2.3).rgb,k);
+      vec2 g=clamp(vec2(log2((h1+.03)/(h0+.03)),log2((v1+.03)/(v0+.03))),-.8,.8)*(.0092/(2.*w));
+      vec2 dh=vec2(dot(g,cloth0),dot(g,cloth1));
+      ${bent}
+    }
+  }
+`
+const sewn=`
+  {
+    ${slope('step(rest.y,1.5)*(vMeta0.x<.5||vMeta0.x>2.5?1.:0.)')}
+    if(fine>.5){
+    float hf=.0015*sin(rest.y*47.+4.*sin(rest.x*13.+2.)+3.*sin(rest.z*17.))+.001*sin(rest.y*29.-rest.x*71.+2.*sin(rest.z*31.));
+    vec2 dh=clamp(vec2(dFdx(hf),dFdy(hf)),-.003,.003);
+    ${bent}
+    }
+  }
+`
+// Street dust climbs from the soles, rain darkens cloth and weighs on the shoulders.
+const weather=(low,cloth)=>`
+  {
+    float dusty=${low};
+    dusty*=.75+.25*sin(rest.x*61.+rest.z*47.)*sin(rest.y*83.);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.158,.112)*(.35+1.1*sqrt(max(0.,dot(diffuseColor.rgb,vec3(.33))))),.3*dusty*(1.-.7*damp));
+    diffuseColor.rgb*=1.-.24*damp*(${cloth});
   }
 `
 export function packCloth(mat){
@@ -300,7 +389,7 @@ export function packCloth(mat){
   mat.customProgramCacheKey=()=>'pack-cloth'
 }
 const sharedFabrics=new WeakMap()
-const bodyStyle=name=>/^c[fm]/.test(name)?-1:({m012_body:1,f017_body:2,f003_body:3,f002_body:4,m003_body:5})[name]??0
+const bodyStyle=name=>/^cm012/.test(name)?-3:/^cf011/.test(name)?-2:/^c[fm]/.test(name)?-1:({m012_body:1,f017_body:2,f003_body:3,f002_body:4,m003_body:5,m022_body:6,m013_body:10,f008_body:7,f005_body:8,f202_body:9})[name]??0
 function fabric(m,uniforms,near,dye,fly=false,share=false){
   const part=/head/.test(m.name)?'FACE':/opacity/.test(m.name)?'CARDS':m.name==='m024_body'?'TRACK':'JACKET'
   const usesDye=!fly&&part!=='FACE'&&part!=='CARDS'
@@ -339,7 +428,7 @@ function fabric(m,uniforms,near,dye,fly=false,share=false){
     shader.uniforms.eyeUv={value:new T.Vector2(...eyeIsland(m))}
     shader.vertexShader='varying vec3 rest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrest=position;')
     shader.fragmentShader=(near?'#define PLAYER_BODY\n':'')+'#define '+part+'\nvarying vec3 rest;uniform vec3 clothDye,pigment;uniform vec2 eyeUv;uniform sampler2D fibreTex;\n'+shader.fragmentShader
-      .replace('#include <map_fragment>','#include <map_fragment>\nfloat style='+ (near?-1:bodyStyle(m.name)) +'.;\n'+surface+locks)
+      .replace('#include <map_fragment>','#include <map_fragment>\nfloat style='+ (near?-1:bodyStyle(m.name)) +'.,man='+(/^m\d/.test(m.name)?near?'.45':'1.':'0.')+';\n'+surface+locks+(usesDye?weather('(1.-smoothstep(-.99,-.78,rest.y))*(1.-skin)*.7','1.-skin'):''))
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+strandNormal)
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
@@ -533,7 +622,7 @@ export function crowdColorMaterial(part,texArray,poses,uniforms){
   mat.customProgramCacheKey=()=>'crowd-batch-'+part
   mat.onBeforeCompile=shader=>{
     patch(shader)
-    shader.uniforms.poses={value:poses}
+    shader.uniforms.poses={value:poses};shader.uniforms.fine={get value(){return Q.rich?1:0}}
     shader.uniforms.crowdTex={value:texArray}
     if(isFace||isCards)shader.uniforms.fibreTex={value:strandMap()}
     const vertDecl=`
@@ -568,8 +657,8 @@ export function crowdColorMaterial(part,texArray,poses,uniforms){
       .replace('#include <batching_vertex>',vertBatch)
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal=mat3(cSkin)*objectNormal;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=(cSkin*vec4(transformed,1.)).xyz;if(vMeta2.w>1.5&&vMeta2.w<3.5)transformed.y=max(.003,transformed.y);')
-    let fragDecl='uniform highp sampler2DArray crowdTex;varying vec3 rest;varying vec2 vBatchUv;flat varying vec4 vMeta0,vMeta1,vMeta2;\n'
-    if(isFace||isCards)fragDecl='#define '+part+'\nuniform sampler2D fibreTex;\n'+fragDecl
+    let fragDecl='uniform float fine;uniform highp sampler2DArray crowdTex;varying vec3 rest;varying vec2 vBatchUv;flat varying vec4 vMeta0,vMeta1,vMeta2;\n'
+    if(isFace||isCards)fragDecl='#define CROWD\n#define '+part+'\nuniform sampler2D fibreTex;\n'+fragDecl
     let mapChunk
     if(part==='BODY')fragDecl='#define BATCHED_BODY\n'+fragDecl
     if(isWardrobe){
@@ -579,14 +668,18 @@ export function crowdColorMaterial(part,texArray,poses,uniforms){
         diffuseColor.rgb*=vColor.rgb;
         if(vMeta0.y>.5){
           float field=1.-smoothstep(.12,.39,vColor.r-vColor.b)*step(.19,vColor.g);
+          field*=step(-.5,vBatchUv.x);
           diffuseColor.rgb=mix(diffuseColor.rgb,vMeta1.rgb*sqrt(max(0.,max(max(vColor.r,vColor.g),vColor.b)))*weave.rgb*1.75,field);
         }else diffuseColor.rgb*=vMeta1.rgb;
+        if(!gl_FrontFacing&&rest.y<.72&&vMeta0.x!=2.)diffuseColor.rgb*=.3;
+        ${weather('.5-.5*smoothstep(.04,.34,rest.y)','step(rest.y,1.6)')}
       `
     }else if(isFace||isCards){
       mapChunk=`
         vec2 vMapUv=vBatchUv;
         vec3 clothDye=vMeta1.rgb,pigment=vMeta2.rgb;
         vec2 eyeUv=vMeta0.zw;
+        float man=step(vMeta1.w,.5),stubble=man*vMeta1.w*2.;
         diffuseColor*=texture(crowdTex,vec3(vMapUv,vMeta0.x));
         ${surface}
         ${locks}
@@ -599,6 +692,7 @@ export function crowdColorMaterial(part,texArray,poses,uniforms){
         float style=vMeta0.y;
         diffuseColor*=texture(crowdTex,vec3(vMapUv,vMeta0.x));
         ${surface}
+        ${weather('(1.-smoothstep(-.99,-.74,rest.y))*(1.-skin)','1.-skin')}
       `
     }
     if(!isCards)mapChunk+=`
@@ -618,10 +712,11 @@ export function crowdColorMaterial(part,texArray,poses,uniforms){
         .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+strandNormal)
         .replace('outgoingLight=aerial(',finish+'\noutgoingLight=aerial(')
     }
+    if(isWardrobe||part==='BODY')shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(isWardrobe?sewn:painted))
     if(isWardrobe||part==='BODY')shader.fragmentShader=shader.fragmentShader.replace('outgoingLight=aerial(',`
       float clothMask=${isWardrobe?'1.':'1.-skin'};
-      vec2 fabricUV=vBatchUv*${isWardrobe?'123.':'831.'};
-      float fabricRough=${isWardrobe?'vMeta0.x>2.5?.36:.93':'mix(mix(.86,.72,smoothstep(-.17,-.03,rest.y)),.41,leather)'};
+      vec2 fabricUV=vBatchUv*${isWardrobe?'210.':'831.'};
+      float fabricRough=${isWardrobe?'vMeta0.x==3.?.52:.93':'mix(mix(.86,.72,smoothstep(-.17,-.03,rest.y)),.41,leather)'};
       ${clothLight}
       outgoingLight=aerial(`)
     characterLight(shader,isWardrobe?'0.':'skin+eye')
@@ -682,7 +777,7 @@ export function dress(body,uniforms,near=true,dye=new T.Color(),share=false,deta
       const part=/head/.test(m.name)?'FACE':/opacity/.test(m.name)?'CARDS':'BODY'
       const style=part==='BODY'?bodyStyle(m.name):0
       o.userData.batchInfo={part,style,dye,pigment:complexion[m.name.slice(0,4)]||[1,1,1],
-        eyeUv:eyeIsland(m),map:m.map}
+        eyeUv:eyeIsland(m),map:m.map,man:/^m\d/.test(m.name)}
     }
     o.material=fabric(m,uniforms,near,dye,false,share)
     objects.push(o)
@@ -714,6 +809,10 @@ function weave(key){
       const d=Math.abs(x%32-16)+Math.abs(y%32-16)
       if(d<3||d===6)rgb=0xffbc5b
       else if(d<8)light=.64
+    }else if(key==='check'){
+      // Woven checks of a lungi: a light field, dark bars both ways, a thin bright line beside them.
+      const bar=k=>k%64<14?.52:k%64>=30&&k%64<34?1.3:k%32<3?.8:1
+      light=.74*bar(x)*bar(y)
     }
     if(key==='dhaka'&&(x<2||x>253)&&(y<2||y>253))rgb=0xffffff
     light*=.934+.043*Math.sin((x+y)*Math.PI/2)+.023*Math.sin(x*92+y*7)
@@ -727,7 +826,7 @@ function weave(key){
   return tex
 }
 export async function warmWeaves(pace){
-  for(const key of ['linen','dhaka','cane','brocade']){
+  for(const key of ['linen','dhaka','cane','brocade','check']){
     weave(key)
     await pace()
   }
@@ -758,6 +857,17 @@ function tailor(kind,lod){
       }
       if(i&&j){const b=start+j*(cols+1)+i,a=b-cols-1;indices.push(a-1,a,b,b,b-1,a-1)}
     }
+    // Closed tubes face outwards, so the shader knows the inside of a skirt or trouser leg.
+    let cx=0,cz=0,out=0;const n=(cols+1)*(rows+1)
+    for(let k=start;k<start+n;k++){cx+=pos[3*k]/n;cz+=pos[3*k+2]/n}
+    // An open panel (pleats, a wrap) has no inside of its own: it faces away from the body.
+    if(Math.hypot(pos[3*start]-pos[3*(start+cols)],pos[3*start+2]-pos[3*(start+cols)+2])>.004)cx=cz=0
+    const first=indices.length-cols*rows*6,p=k=>pos.slice(3*k,3*k+3)
+    for(let k=first;k<indices.length;k+=3){
+      const [a,b,c]=[p(indices[k]),p(indices[k+1]),p(indices[k+2])],ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2]
+      out+=(uy*vz-uz*vy)*(a[0]-cx)+(ux*vy-uy*vx)*(a[2]-cz)
+    }
+    if(out<0)for(let k=first;k<indices.length;k+=3){const a=indices[k];indices[k]=indices[k+1];indices[k+1]=a}
   }
   const fixed=b=>[[b,1]],chest=fixed('Spine2'),cap=fixed('Head')
   // The profile is sampled through cloth folds. The last two rings can
@@ -803,23 +913,40 @@ function tailor(kind,lod){
         return [p[0],p[1],p[2]+(u-.5)*.022,leather,chest,u,v,j?0.75:1]
       })
       for(const side of [-1,1]){
-        const path=[[.071,1.113,-.144],[.082,1.192,-.107],[.088,1.204,-.04],[.088,1.177,.042],[.082,1.105,.082],[.076,1.03,.092],[.072,.965,.086]]
+        // Over the shoulder, down the chest and back under the arm to the foot of the bag.
+        const d=kind==='C01'?0:-.03,path=[[.071,1.113,-.144],[.082,1.192,-.107],[.088,1.212,-.04],[.09,1.184,.045+d*.4],[.086,1.105,.099+d],[.084,1.03,.116+d],[.089,.98,.12+d],[.098,.947,.116+d],[.115,.923,.1+d*.8],[.143+d*.5,.905,.055],[.156+d*.6,.9,-.02],[.14+d*.5,.9,-.1]]
         patch(density(3,2,1),path.length-1,(u,v,i,j)=>{
-          const p=path[j]
-          return [side*p[0]+(u-.5)*.028,p[1],p[2],leather,chest,u,v,j===0?.85:1]
+          const p=path[j],w=(u-.5)*(.034-.004*Math.min(4,Math.max(0,j-4))),t=clamp((j-5)/3.5,0,1)
+          return [side*(p[0]+w*(1-t)),p[1]+side*w*t,p[2],leather,j>8?drape(p[1],side*1.57):chest,u,v,(j===0?.85:1)*(i===0||Math.abs(u-1)<.01?.72:1)]
+        })
+      }
+    }
+    if(kind!=='C04'){
+      // A turned-down collar with open points, and for the two with a bag the school tie.
+      const girl=kind==='C03',white=kind==='C02'?0xb9dcef:0xf3f1ea,z0=girl?-.034:-.022
+      rings([[1.2,.049,.049],[1.218,.053,.051],[1.221,.058,.056],[1.2,.081,.074],[1.176,.1,.09],...(kind==='C02'?[[1.158,.112,.1]]:[])],([y,rx,rz],a,u,v,j)=>{
+        const c=Math.cos(a),w=Math.abs(Math.atan2(Math.sin(a),c)),t=Math.min(1,j/4),open=Math.exp(-((w/.24)**2)),point=Math.exp(-(((w-.5)/.17)**2))
+        return [rx*Math.sin(a)*(girl?.93:1),y-.02*Math.max(0,c)+t*(.034*open-.02*point),z0+rz*c-(j>1?.016*open:0),white,chest,u,v,j===4?.8:j===0?.6:1]
+      },density(40,20,12))
+      if(hasBag){
+        const tie=kind==='C01'?0x7c1f2c:0x1f3a6e,f=girl?-.026:0
+        const line=[[1.196,.011,.05],[1.181,.017,.067],[1.17,.011,.075],[1.1,.017,.099],[1.03,.022,.113],[.965,.026,.121],[.948,.021,.122],[.93,.001,.122]]
+        patch(4,line.length-1,(u,v,i,j)=>{
+          const [y,w,z]=line[j]
+          return [(2*u-1)*w,y,z+f+.006*(1-(2*u-1)**2),tie,y>1?chest:drape(y,0),u,v,.7+.3*Math.sin(u*Math.PI)]
         })
       }
     }
     if(hasTrousers){
       // Overlap the shirt and cover the trimmed cargo hems.
       const cloth=0x1d2b48
-      const leg=[[.703,.081,.109],[.643,.083,.109],[.56,.084,.098],[.50,.079,.088],[.45,.079,.082],[.40,.077,.078],[.36,.073,.073],[.29,.067,.068],[.21,.062,.064],[.14,.059,.064],[.098,.061,.068]]
+      const leg=[[.72,.07,.08],[.703,.079,.094],[.643,.083,.1],[.56,.084,.096],[.50,.079,.088],[.45,.079,.082],[.40,.077,.078],[.36,.073,.073],[.29,.067,.068],[.21,.062,.064],[.14,.059,.064],[.098,.061,.068]]
       for(const side of [-1,1]){
         const tag=side>0?'L':'R'
         rings(leg,([y,rx,rz],a,u,v,j)=>{
           const c=.08+.012*clamp((.50-y)/.40,0,1),cz=y>.42?.006+(y-.42)/.10*.016:.004
           const t=clamp((.46-y)/.16,0,1),k=clamp((.14-y)/.06,0,1)
-          const bind=y>=.46?[[tag+'_Thigh',1]]:y>=.14?[[tag+'_Thigh',1-t],[tag+'_Calf',t]]:[[tag+'_Calf',1-k],[tag+'_Foot',k]]
+          const sit=clamp((y-.56)/.1,0,1),bind=y>=.46?[['Pelvis',.8*sit],[tag+'_Thigh',1-.8*sit]]:y>=.14?[[tag+'_Thigh',1-t],[tag+'_Calf',t]]:[[tag+'_Calf',1-k],[tag+'_Foot',k]]
           const shade=.84+.16*(.5+.5*Math.cos(a))
           return [side*c+rx*Math.sin(a),y,cz+rz*Math.cos(a),cloth,bind,u*1.5,v*2,shade]
         },density(16,10,6))
@@ -834,9 +961,9 @@ function tailor(kind,lod){
         const s=clamp((.65-y)/.16,0,1)
         return [['L_Thigh',l*(1-s)],['R_Thigh',(1-l)*(1-s)],['L_Calf',l*s],['R_Calf',(1-l)*s]]
       }
-      const profile=[[.808,.132,.108],[.795,.143,.117],[.76,.166,.138],[.70,.19,.158],[.63,.21,.176],[.545,.226,.19],[.47,.24,.201],[.455,.242,.203],[.451,.236,.196],[.468,.228,.188]]
+      const long=kind==='C04'?1.36:1,profile=[[.808,.132,.108],[.795,.143,.117],[.76,.166,.138],[.70,.19,.158],[.63,.21,.176],[.545,.226,.19],[.47,.24,.201],[.455,.242,.203],[.451,.236,.196],[.468,.228,.188]].map(([y,x,z])=>[y<.7?.7-(.7-y)*long:y,x,z])
       rings(profile,([y,rx,rz],a,u,v,j)=>{
-        const t=clamp((.808-y)/.35,0,1)
+        const t=clamp((.808-y)/.35/long,0,1)
         const pleat=1+t*(.07*Math.sin(12*a)+.016*Math.sin(6*a+1.3))
         const shade=(.84+.16*(.5+.5*Math.sin(12*a)))*(j>=profile.length-2?.6:1)
         return [rx*pleat*Math.sin(a),y,rz*pleat*Math.cos(a)-.008,cloth,bind(y,a),u*3,v*2,shade]
@@ -875,9 +1002,9 @@ function tailor(kind,lod){
     rings([[.003,.093,.109],[0,.099,.117],[.004,.1,.118],[.068,.096,.107],
       [.092,.084,.1],[.099,.073,.094],[.098,.04,.065],[.098,.001,.001]],([h,rx,rz],a,u,v,j)=>{
       const t=h/.1,s=Math.sin(a),c=Math.cos(a),crease=t*t
-      const x=rx*s*(wide?1.033:.913)*(1-.16*crease*Math.cos(2*a))-.021*t
-      const y=1.71+h*(wide?.89:.84)+.006*c-.008*s+crease*(.011*c-.008*s+.006*Math.cos(5*a))
-      return [x,y,.014+rz*c*(wide?1.03:1),wide?0xf5ece7:0xedc6c6,cap,6*u,h*9.2,j<2?.59:1-.36*crease*Math.abs(c)]
+      const x=rx*s*(wide?1.045:1.)*(1-.16*crease*Math.cos(2*a))-(wide?.012:.021)*t
+      const y=1.71+h*(wide?1.13:1.05)+.006*c-.008*s+(wide?[0,0,0,.004,.008,.012,.016,.018][j]:0)+crease*(.011*c-(wide?.002:.008)*s+.006*Math.cos(5*a))
+      return [x,y,.012+rz*c*(wide?1.065:1.045),wide?0xf5ece7:0xedc6c6,cap,6*u,h*9.2,j<2?.59:1-.36*crease*Math.abs(c)]
     },density(36,18,12))
     if(kind==='daura'){
       // A white folded tunic with a crossed tie, visible through the V.
@@ -938,12 +1065,12 @@ function tailor(kind,lod){
     patch(density(40,20,12),8*rows,(u,v,i,j)=>{
       const a=u*tau,s=Math.sin(a),c=Math.cos(a),r=Math.min(7,Math.floor(v*8)),t=v*8-r
       const [h,rx,f,b]=shape[r].map((q,k)=>q+t*(shape[r+1][k]-q))
-      const puff=Math.sin(Math.PI*t)**.68,fill=.012*puff
+      const puff=Math.sin(Math.PI*t)**.62,fill=.0085*puff+.0022*Math.sin(23*a+r*2.3)*puff
       const x=(rx+fill)*s,y=h+.006*Math.sin(3*a+2*v)-.062*Math.abs(s)**4*T.MathUtils.smoothstep(h,1.3,1.51)
       const z=((c>0?f:b)+fill)*Math.sign(c)*Math.abs(c)**.84
       const bind=h>1.31?shoulder(x,y):drape(h,a)
       if(i===0)line.push([0,y,z+.004,.013,bind])
-      return [x,y,z,0x294159,bind,u*3,v,.51+.49*puff+.052*Math.sin(29*a+v*5)]
+      return [x,y,z,0x294159,bind,u*4,v*2.4,.7+.3*puff+.052*Math.sin(29*a+v*5)]
     })
     rings([[1.496,.144,.117],[1.514,.123,.116],[1.523,.097,.104],[1.54,.089,.097]],([h,x,z],a,u,v)=>[x*Math.sin(a),h-.025*Math.abs(Math.sin(a)),z*Math.cos(a)-.018,0x293947,chest,u,v])
     band(line,0x55565a,chest)
@@ -1015,16 +1142,19 @@ function tailor(kind,lod){
       })
     }
   }else if(kind==='F02'){
-    // Adult student. Navy pleats, white shirt, wine-red tie.
-    rings([[.418,.232,.165],[.41,.24,.179],[.425,.24,.179],[.91,.218,.176],[1.02,.192,.155],[1.045,.191,.149],[1.05,.151,.115]],([y,x,z],a,u,v,j)=>{
-      const pleat=1+.041*Math.sin(16*a)*(1-v)
-      return [x*Math.sin(a)*pleat,y,z*Math.cos(a)*pleat-.012,0x24385b,drape(y,a),u,v,j===1||j===5?.56:1]
+    // Cardigan over a checked lungi to the ankle, wrapped to the left, with a cotton patuka round the waist.
+    pattern='check'
+    rings([[.112,.196,.152],[.1,.2,.158],[.118,.2,.158],[.3,.194,.158],[.5,.196,.166],[.68,.2,.168],[.84,.204,.172],[.93,.196,.166],[.99,.176,.15]],([y,x,z],a,u,v,j)=>{
+      const t=clamp((.99-y)/.7,0,1),wrap=Math.exp(-(((Math.atan2(Math.sin(a-.55),Math.cos(a-.55)))/.12)**2))
+      const f=1+t*(.022*Math.sin(5*a+.7)+.014*Math.sin(11*a+3*y))+.028*wrap
+      return [x*Math.sin(a)*f,y+(y<.2?.02*Math.sin(a+.6):0),z*Math.cos(a)*f-.018,0x24385b,drape(y,a),u*3.4,y*2.7,(j===0?.55:.9+t*.12*Math.sin(5*a+1.6))*(1-.2*wrap)]
     })
-    band([[0,1.106,.123,.008],[0,1.14,.13,.068],[0,1.24,.145,.052],[0,1.363,.158,.028],[0,1.396,.136,.048],[0,1.43,.101,.03]],0x812039,chest)
+    rings([[.955,.186,.158],[.968,.192,.164],[1.,.187,.158],[1.032,.181,.151],[1.043,.17,.141]],([y,x,z],a,u,v,j)=>
+      [x*Math.sin(a),y+.008*Math.sin(2*a+1),z*Math.cos(a)-.016,0xe9dcc0,drape(y,a),u*3,v,j===0||j===4?.6:.86+.14*Math.sin(j*2.6+3*a)])
   }else if(['F03','F14','M14','F05'].includes(kind)){
     const monk=kind==='M14',kurta=kind==='F14',shawl=kind==='F05'
-    const main=monk?0x81132b:kurta?0x156861:shawl?0x69304d:0xbd132d
-    const edge=monk?0xcc6426:kurta?0xf0c377:shawl?0xe49086:0xffbb54
+    const main=monk?0x5f1420:kurta?0x156861:shawl?0x69304d:0xbd132d
+    const edge=monk?0xa8561f:kurta?0xf0c377:shawl?0xe49086:0xffbb54
     const hem=kurta?.505:monk?.152:.105
     pattern=monk?'linen':'brocade'
     if(!shawl){
@@ -1058,9 +1188,9 @@ function tailor(kind,lod){
         rings(pants,([y,rx,rz],a,u,v,j)=>{
           const q=T.MathUtils.smoothstep(y,.395,.585),fold=.006*Math.cos(7*a-5*y)+.003*Math.sin(13*a+21*y)
           const x=sign*(.121-.032*y)+(rx+fold)*Math.sin(a),z=-.071+.081*y+(rz+fold)*Math.cos(a)
-          return [x,y+.005*Math.sin(a*3+v*5),z,0xefe0bd,[[side+'Calf',1-q],[side+'Thigh',q]],0,0,j===1?.58:.9+19*fold]
+          return [x,y+.005*Math.sin(a*3+v*5),z,0xefe0bd,[[side+'Calf',1-q],[side+'Thigh',q]],-1,0,j===1?.58:.9+19*fold]
         },density(22,14,8))
-        const shoe=(x,y,z,c,shade=1)=>[sign*(.118+.97*x+.244*z),y,-.063-.244*x+.97*z,c,foot,0,0,shade]
+        const shoe=(x,y,z,c,shade=1)=>[sign*(.118+.97*x+.244*z),y,-.063-.244*x+.97*z,c,foot,-1,0,shade]
         rings([[.002,.05,.115],[.014,.052,.12],[.023,.05,.116],[.023,.001,.001]],
           ([y,x,z],a)=>shoe(x*Math.sin(a),y,.051+z*Math.cos(a),0x46291e),density(20,12,8))
         rings([[.022,.045,.109,.051],[.037,.046,.108,.052],[.054,.041,.089,.033],
@@ -1077,7 +1207,8 @@ function tailor(kind,lod){
       const y=[.113,.126,.143,.159,.182,.368,.431,.488,.57,.703,.918,1.053][j]
       const x=(u-.5)*(.222-.111*v)+.014*v
       const a=Math.asin(x/.24),ridge=Math.sin(6*tau*u+v*.65)
-      const z=(.227-.043*y)*Math.cos(a)+.014*ridge*(1-.43*v)
+      // The outer folds turn back onto the skirt, so nobody looks behind the pleats from the side.
+      const z=(.227-.043*y)*Math.cos(a)+.014*ridge*(1-.43*v)-.062*T.MathUtils.smoothstep(Math.abs(u-.5),.38,.5)
       return [x,y+.005*ridge,z,j===1||j===3?edge:main,drape(y,a),u*.46,y*2,.76+.32*ridge]
     })
     if(!shawl){
@@ -1151,12 +1282,12 @@ export function wardrobe(body,meshes,kind,uniforms,variant){
     // shoes and exposed lower legs remain intact when the gait changes.
     const shirt=meshes.find(o=>/body/.test(o.material.name))
     if(!trimmed.has(shirt.geometry)){
-      const low={C02:.131,M17:.942,M02:-1,F02:.46,M14:.172,F03:.153,F14:-1}[kind]
-      const high={C02:.671,M17:1.345,M02:1.222,F02:1.018,M14:1.365,F03:1.037,F14:1.445}[kind]
+      const low={C02:.131,M17:.942,M02:-1,F02:.13,M14:.172,F03:.153,F14:-1}[kind]
+      const high={C02:.7,M17:1.345,M02:1.222,F02:1.018,M14:1.365,F03:1.037,F14:1.6}[kind]
       const point=new T.Vector3()
       const cover=g=>Array.from({length:g.attributes.position.count},(_,i)=>{
         shirt.getVertexPosition(i,point)
-        return point.y>low&&point.y<high&&Math.abs(point.x)<.235
+        return point.y>low&&point.y<high&&Math.abs(point.x)<(point.y<.3?.5:.235)
       })
       const original=shirt.geometry,light=cover(original)
       trimmed.set(original,shirt.userData.levels.map((g,i)=>{
@@ -1176,7 +1307,7 @@ export function wardrobe(body,meshes,kind,uniforms,variant){
     shirt.userData.levels=trimmed.get(shirt.geometry)
   }
   // Dye only the woven field. Preserve gold borders and contrasting trim.
-  const dyed=['down','F14','F05','F03'].includes(cut)
+  const dyed=['down','F14','F05','F03','F02'].includes(cut)
   if(dyed&&variant!=null)mat.color.set([0xa3243e,0x236e6a,0x445580,0xb86837,0x622f59,0x666c45][(variant*2+Number(kind.slice(1)))%6])
   if(kind.startsWith('C'))mat.color.set([0xffffff,0xabb9dd,0xffb18e,0x80d1c3][variant%4])
   const clothing=new T.SkinnedMesh(close.geometry,receiveCityShadows(mat,uniforms))

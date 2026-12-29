@@ -81,9 +81,11 @@ function controls(){
   console.log('Board, take, park, sound direction and phone cap passed')
 }
 controls()
-const seconds=+(process.argv[2]||600),fps=15
+// node scripts/traffic-check.mjs [seconds] [site,site…]; OldTown is a site too.
+const seconds=+(process.argv[2]||600),fps=15,only=process.argv[3]?.split(',')
+for(const s of only??[])assert(sites[s]||s==='OldTown','no such site: '+s)
 for(const [site,p] of Object.entries(sites)){
-  if(process.argv[3]&&process.argv[3]!==site)continue
+  if(only&&!only.includes(site))continue
   const traffic=createTraffic(null,{data},null,index,graph,data.nodes,false)
   const seen=new Set(),times=[],kinds=new Set()
   const progress=new Map(),arrivals=new Set(),recent=new Map()
@@ -177,7 +179,7 @@ for(const [site,p] of Object.entries(sites)){
 // until the car actually clears a metre, independently of the AI timer.
 // Also look along the side road where the north view faces an alley.
 const oldTown=[[70,-60],[70,-60,4.71],[830,-560,4.71],[437,660],[-430,143],[560,60]]
-if(!process.argv[3]||process.argv[3]==='OldTown')for(const [x,z,yaw=0] of oldTown){
+if(!only||only.includes('OldTown'))for(const [x,z,yaw=0] of oldTown){
   const t=createTraffic(null,{data},null,index,graph,data.nodes,false),p=[x,z]
   const dx=Math.sin(yaw),dz=-Math.cos(yaw),watched=new Map()
   let worst=0,stuck,samples=0

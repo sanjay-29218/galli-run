@@ -85,6 +85,8 @@ export async function bakeStart(){
       posOff,shadeOff,tileOff,uvOff,bendOff,srOff,idxOff,
       wallsOff,wallsLen:walls?.length??0
     }
+    // Centimetres will do for what is in the way.
+    for(const key of ['solids','wires'])if(b[key]?.length)entry[key]=b[key].map(a=>a.map(n=>+n.toFixed(2)))
     if(b.solidCount!=null)entry.solidCount=b.solidCount
     if(b.parts)entry.parts=b.parts.map(p=>({
       bit:p.bit,start:p.start,end:p.end,

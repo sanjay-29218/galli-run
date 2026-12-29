@@ -47,6 +47,8 @@ See `src/range/kathmandu.js`, `src/range/pokhara.js`.
 
 From `src/light.js`: `solarDir sunDir direct bounce skyTop fogColor cloud mist damp dusk`; `time`, `night`; and `vapour`, `afterDark` (= night), `rainfall` (= wet), which `skyline` adds. `vapour` is the 256 x 256 noise of `src/far-land.js` (r cloud, g settlement, b river, a random). `country()` in `src/far-land.js` colours farmland and forest and knows the edge of Kathmandu's map (`surveyMargin`): another city sets `wild`, or gives them numbers of its own.
 
+Optional: `scans`, `planAt`, `planOf` (`src/far-map.js`). With them the valley floor shows the city's real roofs, roads and rivers.
+
 ## How it is drawn
 
 - A worker (`src/range/worker.js`, in the page itself where there is none) unpacks the wavelet, triangulates by visible error, makes the picture of the surface (lean, folds, openness) and, whenever the sun has moved by 0.16 degrees, sweeps the shadow over the country. 

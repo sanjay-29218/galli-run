@@ -12,7 +12,7 @@ export const vergeShader=`
         float dirt=smoothstep(.04,.31,occupied.g+.23*(flecks-.5));
         vec3 verge=mix(turf,mud,max(dirt,.58*edgeWear));
         // Between houses standing close the ground is trodden: earth and broken paving, weeds in the corners.
-        float built=smoothstep(.07,.20,(textureLod(density,uv,5.).r-(id==113.?.05:0.))*local)*smoothstep(.16,.40,flecks+.12*edgeWear);
+        float built=smoothstep(.07,.20,homes-(id==113.?.05:0.))*smoothstep(.16,.40,flecks+.12*edgeWear);
         verge=mix(verge,mix(mud,slab,.43),max(max(yard,.92*built),smoothstep(.55,.98,town)));
         verge=mix(verge,vec3(dot(verge,vec3(.32,.52,.16))),.32);
         float seam=1.-smoothstep(.01,.79,margin+.24*(grain-.5));
@@ -41,7 +41,7 @@ export const cropShader=`
         float leaf=abs(vein-.28*fract(t*4.1))-.122*sin(fract(t*4.1)*3.14);
         bool foliage=t<.58&&leaf<0.;
         if(flower+.85*(petals-.5)>.49){
-          col=vec3(1.,.79,.12)*(.68+.38*petals);
+          col=vec3(.95,.76,.17)*(.66+.36*petals);
         }else{
           if(t>1.||(!foliage&&vein>.05+.035*farBloom&&(branch>.042||t>end)))discard;
           col*=foliage?.61+.32*h:.86+.47*flower;
@@ -49,7 +49,9 @@ export const cropShader=`
       }else if(id==110.&&vUV.x<0.){
         float radius=.11+.37*sin(3.14*t);
         if(t>1.||vein>radius)discard;
-        col*=(.47+.52*t+.13*h)*(1.+.28*step(vein,.033)+.1*cos(t*42.-vein*13.));
+        // Each leaf its own green, some yellowing; ribs only as faint as in the hand.
+        col=mix(col,vec3(dot(col,vec3(.32,.52,.16)))*vec3(1.12,1.06,.62),.18+.42*h*h);
+        col*=(.40+.46*t+.24*h)*(1.+.17*(1.-smoothstep(.015,.045,vein))+.045*cos(t*42.-vein*13.));
       }else{
         float mid=.23*t*sin(blade*14.+1.4*t);
         float width=id==112.?.14:.24-.20*t;
@@ -60,7 +62,7 @@ export const cropShader=`
 `
 
 export const pathDust=`
-    if(ground&&(id==45.||id==63.))col=mix(col,vec3(dot(col,vec3(.32,.52,.16))),.37);
+    if((id==45.||id==63.)&&face.y>.45)col=mix(col,vec3(dot(col,vec3(.32,.52,.16))),.20);
     if(LEVEL==2&&id>=91.&&id<=96.&&dist<36.&&vTint.g<.15){
       float gap=vTint.r*12.75-abs(vUV.x);
       float loose=.14+.43*(noise(vP.xz*2.)-.5)+.14*(noise(vP.xz*21.)-.5);

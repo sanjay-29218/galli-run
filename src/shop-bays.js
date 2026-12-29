@@ -11,6 +11,16 @@ export function frontage(poly,i,info,boudha=false){
     return {x:x+t*(u-x)+d*nx,z:z+t*(v-z)+d*nz,nx,nz,width:w-.21,y:top-height/2,height}
   }}
 }
+// Is the wall under this board cut away for a passage? Then the board would hang in the air.
+export function overPassage(board,arch){
+  if(!arch||arch.gate||board.y-board.height/2>=arch.low)return false
+  // u: along the wall from the middle of the board, d: how far a point is from the wall's line.
+  const at=([x,z])=>[(z-board.z)*board.nx-(x-board.x)*board.nz,Math.abs((x-board.x)*board.nx+(z-board.z)*board.nz)]
+  return arch.mouths.some(([p,q])=>{
+    const [u,d]=at(p),[v,e]=at(q)
+    return d<.4&&e<.4&&Math.min(Math.max(u,v),board.width/2)-Math.max(Math.min(u,v),-board.width/2)>.15
+  })
+}
 export function stupaInfo({ground,n}){
   const area=ground.reduce((a,[x,z],i)=>{const [u,v]=ground[(i+1)%ground.length];return a+x*v-u*z},0)
   return {s:Math.sign(area),ground:3.28,h:3.28+3.12*(n-1),floors:n-1}

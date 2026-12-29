@@ -88,7 +88,7 @@ export async function crowdDepthAsync(renderer,scene,walkers,breathe,uniforms=nu
 }
 const FMT={position:Float32Array,skinWeight:Float32Array,skinIndex:Uint16Array}
 const COLOR_FMT={position:Float32Array,normal:Float32Array,uv:Float32Array,skinWeight:Float32Array,skinIndex:Uint16Array}
-const WEAVE_ORDER=['linen','dhaka','cane','brocade']
+const WEAVE_ORDER=['linen','dhaka','cane','brocade','check']
 
 function buildColorBuckets(pieces,poses,uniforms){
   const buckets={}
@@ -122,9 +122,9 @@ function buildColorBuckets(pieces,poses,uniforms){
   for(const [part,b] of Object.entries(buckets)){
     if(!b.pieces.length){delete buckets[part];continue}
     if(part==='WARDROBE'){
-      const n=256,packed=new Uint8Array(n*n*4*4)
-      for(let i=0;i<4;i++)packed.set(weaveData(WEAVE_ORDER[i]).image.data,i*n*n*4)
-      const tex=new T.DataArrayTexture(packed,n,n,4)
+      const n=256,sorts=WEAVE_ORDER.length,packed=new Uint8Array(n*n*4*sorts)
+      for(let i=0;i<sorts;i++)packed.set(weaveData(WEAVE_ORDER[i]).image.data,i*n*n*4)
+      const tex=new T.DataArrayTexture(packed,n,n,sorts)
       tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping
       tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter
       tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true
@@ -200,9 +200,9 @@ function addColorInstance(bucket,piece,data){
   const info=piece.batchInfo,o=piece.meta*16
   // meta0: [layer, style, eyeU, eyeV]
   data[o]=piece.layer;data[o+1]=info.style??0;data[o+2]=info.eyeUv?.[0]??0;data[o+3]=info.eyeUv?.[1]??0
-  // meta1: [dyeR/matColorR, G, B, 1]
+  // meta1: [dyeR/matColorR, G, B, 1 or for a man half of his stubble]
   const col=info.part==='WARDROBE'?info.matColor:info.dye
-  data[o+4]=col?col.r:1;data[o+5]=col?col.g:1;data[o+6]=col?col.b:1;data[o+7]=1
+  data[o+4]=col?col.r:1;data[o+5]=col?col.g:1;data[o+6]=col?col.b:1;data[o+7]=info.man?.1:1
   // meta2: [pigmentR, G, B, stain + 2 (flat) or 4 (steps)]
   const pig=info.pigment
   data[o+8]=pig?pig[0]:1;data[o+9]=pig?pig[1]:1;data[o+10]=pig?pig[2]:1;data[o+11]=0
@@ -220,10 +220,12 @@ function redress(piece,w,data){
   const info=piece.batchInfo,o=piece.meta*16,n=w.outfit,wrap=info.part==='WARDROBE'
   if(w.child)return
   if(wrap?info.style===1:info.dye){
-    const list=wrap?COATS.wraps:w.gender==='male'?COATS.men:COATS.women
+    // The kurta and its sleeves are one cloth.
+    const list=wrap?COATS.wraps:w.kind==='F14'?null:w.gender==='male'?COATS.men:COATS.women
     // A wrap never in the colour index of what is under it.
-    coat.setHex(list[(wrap?n*3+4:n)%10]);data[o+4]=coat.r;data[o+5]=coat.g;data[o+6]=coat.b
+    coat.setHex(list?list[(wrap?n*3+4:n)%10]:COATS.wraps[(n*3+4)%10]);data[o+4]=coat.r;data[o+5]=coat.g;data[o+6]=coat.b
   }
+  if(info.man&&info.part==='FACE')data[o+7]=.49*((n*.7548777)%1)**1.6
   if(info.pigment){const tone=.93+.14*((n*.618034)%1);for(let k=0;k<3;k++)data[o+8+k]=info.pigment[k]*tone}
 }
 

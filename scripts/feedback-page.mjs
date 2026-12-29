@@ -1,0 +1,137 @@
+// "Send feedback" in the real page, on a computer and on a phone, against the local Worker.
+//   GALLI_OUT=checks/feedback/game.html node scripts/feedback-page.mjs [folder for the pictures]
+import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+process.env.GALLI_GPU??='metal'
+process.env.GALLI_LIMIT??='110'
+const {feedbackServer,password}=await import('./feedback-server.mjs')
+const {openBrowser,gameURL}=await import('./headless.mjs')
+const out=process.argv[2]??'checks/feedback'
+mkdirSync(out,{recursive:true})
+const [server,browser]=await Promise.all([feedbackServer(),openBrowser()])
+const errors=[],start=performance.now(),done=words=>console.log(words,((performance.now()-start)/1000).toFixed(0)+' s')
+async function open(options,welcome=''){
+  const p=await browser.newPage(options)
+  p.setDefaultTimeout(25000)
+  p.on('pageerror',e=>errors.push(e.message))
+  p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  await p.addInitScript(()=>localStorage.setItem('galli-settings',JSON.stringify({quality:'low',mouse:false,sound:false})))
+  await p.goto(gameURL+'?feedback='+server.url+welcome+'#qa')
+  await p.waitForFunction(()=>window.__probe)
+  return p
+}
+const shot=(p,name)=>p.screenshot({path:`${out}/${name}.png`})
+const media=p=>p.waitForFunction(()=>{const m=document.querySelector('#feedbackMedia :is(img,video)');return m&&(m.naturalWidth||m.videoWidth)})
+// How many shades a picture or a moment of a clip has: an empty black one has very few.
+const shades=(p,what,at)=>p.evaluate(async([what,at])=>{
+  const from=document.querySelector(what),c=document.createElement('canvas');c.width=c.height=32
+  if(at!==undefined){from.pause();await new Promise(r=>{from.onseeked=r;from.currentTime=at+.001})}
+  const g=c.getContext('2d');g.drawImage(from,0,0,32,32)
+  return new Set(Array.from({length:1024},(_,i)=>g.getImageData(i%32,i>>5,1,1).data.join())).size
+},[what,at])
+const sent=p=>p.waitForSelector('#feedbackThanks:not([hidden])')
+
+async function computer(){
+  const p=await open({viewport:{width:1440,height:900}})
+  await p.evaluate(()=>{document.getElementById('loading')?.remove();document.activeElement?.blur()})
+  await p.keyboard.press('Escape');await p.waitForSelector('#guide[open]')
+  await shot(p,'computer-pause');await p.keyboard.press('Escape')
+  await p.waitForSelector('#guide:not([open])',{state:'attached'})
+  // The key, held a little too long, writes nothing.
+  await p.keyboard.down('i');await p.waitForSelector('#feedback[open]');await p.keyboard.down('i');await p.keyboard.up('i')
+  await media(p)
+  assert.equal(await p.inputValue('#feedbackText'),'')
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'feedbackText')
+  // A picture of the street, not an empty black one.
+  assert.ok(await shades(p,'#feedbackMedia img')>200,'the street is in the picture')
+  const before=await p.evaluate(()=>JSON.stringify(__probe.pose().pos))
+  await p.keyboard.type('Wide wheels would be nice here')
+  await p.waitForTimeout(300)
+  assert.equal(await p.evaluate(()=>JSON.stringify(__probe.pose().pos)),before,'typing does not move the player')
+  await p.click('#feedback label:has([value=idea])')
+  await p.fill('#feedbackWho','Tester')
+  await shot(p,'computer-dialog')
+  // No connection: the words stay, and the same message goes out on the next try.
+  await p.route('**/send*',r=>r.abort())
+  await p.click('#feedbackSend');await p.waitForFunction(()=>document.getElementById('feedbackSaid').textContent.includes('No connection'))
+  assert.equal(await p.inputValue('#feedbackText'),'Wide wheels would be nice here')
+  await shot(p,'computer-failed')
+  await p.unroute('**/send*')
+  await p.click('#feedbackSend');await sent(p)
+  await shot(p,'computer-thanks')
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#feedback:not([open])',{state:'attached'})
+  // Ten seconds of play.
+  await p.keyboard.press('i');await media(p)
+  await p.click('#feedbackFilm');await p.waitForSelector('#filming')
+  await p.keyboard.down('w');await p.waitForTimeout(4000);await shot(p,'computer-recording')
+  await p.waitForSelector('#feedback[open]');await p.keyboard.up('w')
+  await p.waitForFunction(()=>document.querySelector('#feedbackMedia video')?.videoWidth)
+  for(const at of [0,2,8])assert.ok(await shades(p,'#feedbackMedia video',at)>200,'the city is in the clip at '+at+' s')
+  assert.notEqual(await p.evaluate(()=>JSON.stringify(__probe.pose().pos)),before,'the game went on while recording')
+  assert.equal(await p.inputValue('#feedbackText'),'')
+  await p.fill('#feedbackText','Running looks <b>good</b>')
+  await shot(p,'computer-clip')
+  await p.click('#feedbackSend');await sent(p)
+  await p.close();done('Computer')
+}
+async function phone(){
+  const p=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  await p.evaluate(()=>document.getElementById('loading')?.remove())
+  await p.tap('#info');await p.waitForSelector('#guide[open]')
+  await shot(p,'phone-pause')
+  await p.tap('#pauseFeedback');await p.waitForSelector('#feedback[open]');await media(p)
+  await shot(p,'phone-dialog')
+  const wide=await p.evaluate(()=>({over:document.getElementById('feedback').scrollWidth-document.getElementById('feedback').clientWidth,
+    small:[...document.querySelectorAll('#feedback button,#feedback fieldset label')].filter(b=>b.offsetParent&&(b.offsetHeight<44||b.offsetWidth<44)).map(b=>b.textContent)}))
+  assert.deepEqual(wide,{over:0,small:[]})
+  await p.locator('#feedbackMedia button',{hasText:'Remove picture'}).tap()
+  await p.fill('#feedbackText','मलाई यो खेल मन पर्‍यो');await p.locator('#feedback label:has([value=praise])').tap()
+  await p.locator('#feedbackSend').scrollIntoViewIfNeeded();await shot(p,'phone-end')
+  await p.tap('#feedbackSend');await sent(p)
+  await shot(p,'phone-thanks')
+  await p.close();done('Phone')
+}
+async function lobby(size,name,touch){
+  const p=await open({viewport:size,hasTouch:touch,isMobile:touch},'&welcome')
+  await p.waitForSelector('#lobbyFeedback:visible');await p.waitForTimeout(1500)
+  await shot(p,name+'-lobby')
+  if(!touch){
+    await p.click('#lobbyFeedback');await p.waitForSelector('#feedback[open]')
+    await p.fill('#feedbackText','From the title screen');await shot(p,name+'-lobby-dialog')
+    await p.click('#feedbackSend');await sent(p)
+  }
+  await p.close();done(name+' lobby')
+}
+async function inbox(){
+  // The password comes by a real form, so the policy and the cookie are tried as a browser does.
+  const p=await browser.newPage({viewport:{width:900,height:1000}}),said=[]
+  p.on('console',m=>{if(m.type()==='error')said.push(m.text())})
+  await p.goto(server.url+'/inbox');await shot(p,'inbox-login')
+  await p.fill('#password',password);await p.click('button')
+  await p.waitForSelector('article')
+  assert.equal(await p.locator('article').count(),4)
+  const film=p.locator('video')
+  await film.scrollIntoViewIfNeeded()
+  const clip=await film.evaluate(async v=>{v.muted=true;await v.play();return {w:v.videoWidth,h:v.videoHeight,error:v.error}})
+  await p.waitForTimeout(700)
+  assert.ok(clip.w&&await film.evaluate(v=>v.currentTime)>0,'the clip plays')
+  await p.locator('img').scrollIntoViewIfNeeded()
+  await p.waitForFunction(()=>document.querySelector('img').naturalWidth)
+  await p.screenshot({path:out+'/inbox.png',fullPage:true})
+  const list=await (await p.request.get(server.url+'/inbox/export.json')).json()
+  console.log(list.map(m=>[m.kind,m.place,m.x,m.z,m.level,m.type,m.bytes].join(' ')).join('\n'))
+  await p.locator('article button',{hasText:'Done'}).first().click();await p.waitForFunction(()=>document.querySelectorAll('article').length===3)
+  assert.deepEqual(said,[]);done('Inbox')
+}
+try{
+  // One page at a time: each draws the whole city.
+  await computer();await phone()
+  await lobby({width:1440,height:900},'computer',false)
+  await lobby({width:390,height:844},'phone',true)
+  await lobby({width:844,height:390},'sideways',true)
+  await inbox()
+  assert.deepEqual(errors.filter(e=>!e.includes('ERR_FAILED')),[])
+  console.log('Feedback page run passed')
+}finally{await browser.close();server.stop()}
+process.exit(0)

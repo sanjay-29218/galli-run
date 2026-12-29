@@ -17,6 +17,7 @@ import {flying,flyMode} from './fly.js'
 import {studio} from './atlas-photo.js'
 import {wheel,local as currentGesture,advance as advanceGesture} from './emotes.js'
 import {mouseLook} from './mouse-look.js'
+import {pointerKind} from './pointer-kind.js'
 import {preferences} from './atlas-settings.js'
 import {jobHUD,finish,speak} from './atlas-jobs.js'
 import {rise,initTerrain} from './terrain.js'
@@ -24,14 +25,22 @@ import { sound } from './sound.js'
 import {takeovers,takePrompt,refusal} from './takeover.js'
 import {streetFights} from './fight-game.js'
 import { quests } from './quests.js'
+import {arrivals} from './arrival.js'
+import {heroes} from './people.js'
 import { senses } from './senses.js'
 import { atlas } from './atlas.js'
 import { presets,timeLabel } from './weather.js'
 import {loadAssets,breathe} from './assets.js'
 import {WebGLRenderer} from 'three'
 import {lobby} from './lobby.js'
-import {NET_SERVER} from './net/config.js'
+import {NET_SERVER,FEEDBACK} from './net/config.js'
 import {startTextureUploads} from './open-gpu.js'
+// The feedback dialog is a script of its own, fetched when it is first wanted.
+async function openFeedback(game){
+  const bytes=await globalThis.galliInflate(await globalThis.galliBlob('feedback'))
+  const url=URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}))
+  try{return (await import(url)).feedback(game)}finally{URL.revokeObjectURL(url)}
+}
 async function boot(opening){
 const $=id=>document.getElementById(id)
 window.galliBlob=opening.blob
@@ -42,7 +51,7 @@ const audio=opening.audio=sound({unlocked:opening.context})
 audio.prepare()
 if(opening.context)audio.start()
 let savedHero='hero'
-try{const s=JSON.parse(localStorage.getItem('galli-settings')??'null');if(s?.character)savedHero=s.character}catch{}
+try{const s=JSON.parse(localStorage.getItem('galli-settings')??'null');if(heroes.some(h=>h.id===s?.character))savedHero=s.character}catch{}
 const canvasEl=$('world')
 // Parts of the picture set by hand count from the first picture on; replaced below once there is a city.
 const graphics={late:false,changed(){this.late=true},redraw(){}}
@@ -77,6 +86,8 @@ const index=cityIndex(data,places,true,tables)
 performance.mark('open:index')
 await breathe()
 const graph=openNetwork(data,links),session=newSession(data,index,graph,fields)
+const arrival=arrivals(session,(...a)=>world?world.obstacles(...a):[])
+arrival.ready=p=>!world||world.arrived(p)
 // Before the city is built, so that a remembered starting place is what gets built.
 const title=opening.welcome?lobby(session,opening):null
 opening.progress(.82)
@@ -84,7 +95,7 @@ performance.mark('open:session')
 await breathe()
 const overlay=$('overlay'),stage=$('stage'),canvas=$('world'),guide=$('guide')
 const map=atlas(overlay,$('mini'),data,index,session,{invalidate:()=>needsDraw=true,notify,travel,tap:()=>audio.play('tap',{gain:.28})})
-let mouse,friends,fly,welcoming=opening.welcome,travelling=false,tapTimer,tapAt
+let mouse,friends,feedback,film,fly,welcoming=opening.welcome,travelling=false,tapTimer,tapAt
 
 const flightEye=[-333,16,268],reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
 function travel(stop,heading,name,roofY){
@@ -99,7 +110,13 @@ function travel(stop,heading,name,roofY){
   setTimeout(()=>{
     session.visit(stop,heading,roofY);world?.recenter(heading)
     setMap(false);overlay.focus();notify(name,1800)
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{stage.classList.remove('travelling');travelling=false}))
+    // The curtain stays until one stands on free ground, at most a second.
+    const until=performance.now()+1000
+    const lift=()=>{
+      if(arrival.pending&&performance.now()<until){requestAnimationFrame(lift);return}
+      stage.classList.remove('travelling');travelling=false
+    }
+    requestAnimationFrame(()=>requestAnimationFrame(lift))
   },reduceMotion?0:170)
 }
 let world,fight,topView=false,needsDraw=true,toastTimer,hint=true
@@ -171,6 +188,8 @@ canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault();photo?.close();lost=true
   const {pos,heading}=session.state()
   try{sessionStorage.setItem(PLACE,JSON.stringify([...pos,heading]))}catch{}
+  // On the map nobody would wake up again: get to one's feet first.
+  if(fight?.incapacitated())try{fight.reset()}catch(error){console.warn(error)}
   session.abandon();fallback();$('photoBtn').disabled=true
   notify('The 3D view stopped. Press 3D to bring it back.',6e5)
 })
@@ -478,7 +497,7 @@ map.setJobs(jobs)
 let wasOnJob=false
 if(world){
   world.jobs=jobs
-  fight=streetFights({session,world,index,jobs,audio,notify,places,release,way:map.way,goHome})
+  fight=streetFights({session,world,index,jobs,audio,notify,places,release,way:map.way,goHome,parkAir:map.park})
   takeover=takeovers({world,session,index,audio,notify,getOff,board,jobs})
   world.combat.takeover=takeover
 }
@@ -588,12 +607,13 @@ window.addEventListener('keydown',e=>{
 },true)
 const dirs={KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1],KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]}
 window.addEventListener('keydown',e=>{
-  if(welcoming||travelling||friends?.open||fight?.down||e.ctrlKey||e.metaKey||e.altKey)return
+  if(welcoming||travelling||friends?.open||feedback?.open||fight?.down||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.code==='KeyO'&&world&&!$('jobBook')?.open){
     if(!e.repeat)photo.active?photo.close():photo.open()
     e.preventDefault();return
   }
   if(guide.open||photo?.active)return
+  if(e.code==='KeyI'&&FEEDBACK){if(!e.repeat)tellUs();e.preventDefault();return}
   if(e.code==='KeyY'){if(!e.repeat)gestures.down();e.preventDefault();return}
   if(e.code==='Enter'&&!topView&&friends?.online&&!(e.target instanceof HTMLButtonElement)){
     if(!e.repeat)friends.chat()
@@ -653,6 +673,13 @@ function useTouch(){
   if(touch)return
   touch=true;mouse?.chosen();stage.classList.add('touch');$('stick').hidden=false;map.resize(width,height);showHint();needsDraw=true
 }
+// Back to keys and mouse: the thumb controls go, and the next click takes hold of the view again.
+function useMouse(){
+  if(!touch)return
+  touch=false;release();stage.classList.remove('touch','fighting');$('stick').hidden=$('handBtns').hidden=true
+  mouse?.chosen();map.resize(width,height);showHint();needsDraw=true
+}
+const hand=pointerKind(window,{touch:useTouch,mouse:useMouse})
 function drawStick(){
   const el=$('stick')
   if(!stick){el.style.cssText='';el.firstElementChild.style.transform='';el.classList.remove('on','fast');return}
@@ -669,13 +696,13 @@ const span=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y)
 overlay.addEventListener('contextmenu',e=>{if(!topView)e.preventDefault()})
 overlay.addEventListener('lostpointercapture',e=>{if(e.pointerType==='mouse')keys.delete('mouseGuard')})
 overlay.addEventListener('pointerdown',e=>{
-  if(mouse?.locked)return
+  if(mouse?.locked&&e.pointerType!=='touch')return
   overlay.focus({preventScroll:true})
   if(mouse?.press(e))return
-  overlay.setPointerCapture(e.pointerId)
+  // The first touch arrives while the mouse is still being let go; no pointer can be held then.
+  try{overlay.setPointerCapture(e.pointerId)}catch{}
   if(!topView&&e.pointerType==='mouse'&&e.button===2){keys.add('mouseGuard');fight?.input('guard');return}
   if(e.pointerType==='touch'){
-    useTouch()
     if(!topView&&!stick&&e.clientX<width*.48&&e.clientY>height*.42){
       stick={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,far:0};drawStick();return
     }
@@ -779,7 +806,7 @@ let lastDraw=0,idle=false,lastFrame=0,lastPaint=0,wasMoving=false
 function frame(now,skipDraw=false){
   const delta=lastFrame?Math.max(0,(now-lastFrame)/1000):step
   lastFrame=now
-  const quiet=document.hidden||guide.open||!!friends?.open
+  const quiet=document.hidden||guide.open||!!friends?.open||!!feedback?.open
   const covered=topView&&!!world&&!welcoming&&!photo?.active
   if(friends?.active){
     const state=session.state()
@@ -824,7 +851,8 @@ function frame(now,skipDraw=false){
     for(let i=0;i<n;i++)session.step(dt/n,dir,bars)
   }
   const sinking=before.ride
-  if(sinking?.ditched){
+  // Knocked out in the water: the hospital has them now.
+  if(sinking?.ditched&&session.state().ride){
     if(!sinking.splashed){
       sinking.splashed=true;release();audio.play('splash');notify('Water landing! Getting to shore…')
     }
@@ -838,6 +866,7 @@ function frame(now,skipDraw=false){
     }
   }
   events()
+  if(arrival.pending&&!fight?.incapacitated())arrival.tick()
   const s=session.state();s.map=topView
   advanceGesture(dt,s,world?.combat.hero||world?.combat.shoulder)
   vehicles(s);if((!topView||!world)&&!fight?.down)jobs.update(dt,s);if(!covered)listen(s,dt)
@@ -855,6 +884,7 @@ function frame(now,skipDraw=false){
     if(!topView){clockGpu?.begin();try{world.draw(s,Math.min(.18,(now-lastDraw)/1000||step))}finally{clockGpu?.end()}fight.bars();gestures.draw()}
     lastDraw=now
     map.draw(s,world);hud(s)
+    film?.()
     if(!topView&&s.ride&&world?.mode===3)world.panel?.(overlay.getContext('2d'),width,height,s.ride)
     if(lastPaint&&now>lastPaint&&!idle){
       times.push(now-lastPaint)
@@ -875,7 +905,7 @@ function tick(now){
   began=performance.now()
   try{frame(now)}catch(error){if(faults++<5)console.error(error)}
 }
-window.addEventListener('blur',()=>{release();needsDraw=true})
+window.addEventListener('blur',()=>{hand.forget();release();needsDraw=true})
 document.addEventListener('visibilitychange',()=>{audio.pause(document.hidden||guide.open);last.quiet=document.hidden||guide.open;release();lastFrame=0;lastPaint=0;times.length=0;needsDraw=true})
 document.fonts.ready.then(()=>needsDraw=true)
 if(matchMedia('(pointer:coarse)').matches)useTouch()
@@ -902,6 +932,35 @@ if(NET_SERVER){
   }
   for(const id of ['playFriends','pauseFriends']){$(id).hidden=false;$(id).onclick=open}
   if(location.hash.startsWith('#room='))open()
+}
+// The picture is copied at once, because WebGL keeps it only until the end of this frame.
+function copyPicture(most,c){
+  if(!c){
+    if(!topView)world.draw(session.state(),0)
+    const k=Math.min(1,most/Math.max(canvas.width,canvas.height))
+    c=document.createElement('canvas')
+    for(const side of ['width','height'])c[side]=Math.round(canvas[side]*k/2)*2
+  }
+  const to=c.getContext('2d',{alpha:false})
+  for(const layer of topView?[overlay]:[canvas,overlay])to.drawImage(layer,0,0,c.width,c.height)
+  return c
+}
+async function tellUs(){
+  if(feedback?.stop())return
+  const still=world&&!welcoming?copyPicture(1600):null
+  try{
+    feedback??=await openFeedback({server:FEEDBACK,copyPicture,notify,
+      film(each){film=each;needsDraw=true},
+      facts(){const s=session.state(),[x,z]=s.pos;return welcoming?{place:'Title screen',level:Q.name}:{place:map.location(s),x,z,level:Q.name}},
+      pause(){release();mouse?.free();clearTimeout(tapTimer);tapAt=null},
+      play(){if(guide.open)guide.close();needsDraw=true;lastPaint=0;overlay.focus({preventScroll:true});mouse?.capture()},
+      resume(){needsDraw=true;lastPaint=0;if(!guide.open)mouse?.capture()}})
+    feedback.show(still)
+  }catch(error){console.error(error);notify('The feedback page could not be loaded. Try again.')}
+}
+if(FEEDBACK){
+  for(const id of ['lobbyFeedback','pauseFeedback']){$(id).hidden=false;$(id).onclick=tellUs}
+  $('feedbackKey').hidden=false
 }
 // Phones paint the portraits when Settings are opened: that takes every outfit's model.
 // Whatever is missing, the picture is measured from here on.

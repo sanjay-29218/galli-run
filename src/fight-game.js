@@ -13,7 +13,7 @@ const $=id=>document.getElementById(id)
 const offset=(p,a,d)=>[p[0]+Math.sin(a)*d,p[1]-Math.cos(a)*d]
 const floor=(index,p)=>index.level(p[0],p[1])
 
-export function streetFights({session,world,index,jobs,audio,notify,places,release,way,goHome}){
+export function streetFights({session,world,index,jobs,audio,notify,places,release,way,goHome,parkAir}){
   const scene=world.combat,crowd=world.crowd.all(),foes=[],rocks=[],used=new Set(),life=health()
   let hero=fighter(),pause=0,stance=0,nextAttack=0,look=0,fee=0,job=null,smoke=0,crashLock=0,shown=100
   const bodies=[],blood=scene.blood
@@ -68,6 +68,14 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     w.live=w.root.visible=false;w.shove=null
     foes.splice(foes.indexOf(w),1)
   }
+  // An opponent who gives up or is left behind walks on, unless nobody would see them go.
+  function leave(w){
+    if(!world.crowd.rejoin||!w.fight.hp||!scene.inView(w.at,floor(index,w.at)+.7)){dismiss(w);return}
+    const {hp,max}=w.fight
+    w.fight.bar.remove();foes.splice(foes.indexOf(w),1)
+    world.crowd.rejoin(w)
+    if(hp<max)w.injury=Math.min(hp,strong(w)?61:45)
+  }
   function end(){
     while(foes.length)dismiss(foes[0])
     hero=fighter();scene.hero=scene.lock=job=null;stance=pause=nextAttack=0
@@ -108,7 +116,11 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     if(!life.down)return
     const left=session.abandon()
     if(left?.aloft)goHome?.(left)
-    else if(left)world.park(left.kind,...left.pos,Math.PI-left.heading,left.y,0,left.fleet)
+    else if(left){
+      world.park(left.kind,...left.pos,Math.PI-left.heading,left.y,0,left.fleet)
+      // An aircraft that stands where its pilot fell stays on the map.
+      if(left.type==='air')parkAir?.(left.kind,...left.pos)
+    }
     session.stop();release();fee=jobs.knockout();way.clear()
     react(hero,'down',6);scene.hero=hero;hero.weight=1
     const s=session.state()
@@ -139,7 +151,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
   function spawn(p,h,d=2.55,mission=false){
     let pick=null,score=-Infinity
     for(const w of crowd)if(!w.entry&&!w.fight&&vulnerable(w)&&strong(w)){
-      const rank=w.live?distance(w.at??w.pos,p):100
+      const rank=!w.live?100:distance(w.at??w.pos,p)-(scene.inView(w.at??w.pos,.7)?200:0)
       if(rank>score){pick=w;score=rank}
     }
     if(!pick)return
@@ -267,17 +279,21 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
       const q=offset(w.at,h+a,d)
       if(index.inside(...q,.34)||index.wet(...q)||inTraffic(...q,.25,world.cars?.())||Math.abs(floor(index,q)-floor(index,w.at))>.38||
         foes.some(o=>o!==w&&distance(o.at,q)<.73))continue
-      w.at=w.pos=q;f.step=1;f.phase+=d*5.7;return
+      w.at=w.pos=q;f.step=1;f.phase+=d*5.7;return true
     }
   }
   function opponent(w,s,dt){
     const f=w.fight,p=s.pos,d=distance(w.at,p),angle=bearing(w.at,p)
-    if(d>18){dismiss(w);return}
+    if(d>18){leave(w);return}
     if(f.job&&!job)f.retreat=true
     f.clock+=dt;f.wait-=dt;f.step=0;f.cover-=dt;f.open-=dt
     if(f.flee){
-      if((f.escape-=dt)<0||d>11){dismiss(w);return}
-      w.yaw=angle+Math.PI;moveEnemy(w,w.yaw,3.35*dt);return
+      if((f.escape-=dt)<0||d>11){leave(w);return}
+      w.yaw=angle+Math.PI
+      // Cornered: find a way round on foot instead of running on the spot.
+      if(moveEnemy(w,w.yaw,3.35*dt))f.held=0
+      else if((f.held=(f.held??0)+dt)>.5)leave(w)
+      return
     }
     if(!f.action&&f.retreat){f.flee=true;f.escape=4;world.crowd.play(w,'run');return}
     if(!f.action||strikes[f.action]&&f.t<f.contact*.68)w.yaw+=delta(angle-w.yaw)*Math.min(1,dt*12)

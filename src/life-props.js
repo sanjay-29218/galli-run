@@ -25,6 +25,16 @@ function shape(name,dye){
       quad(p(j,a),p(j,b),p(j+1,b),p(j+1,a),col)
     }
   }
+  // A smooth rounded-square body from rings of [height, half width, half depth].
+  function pouch(row,col,n=12,at=[0,0,0],square=.6,ruck=0){
+    const base=v.length/3
+    for(const [k,[y,w,d]] of row.entries())for(let j=0;j<n;j++){
+      const a=j*tau/n,c=Math.cos(a),s=Math.sin(a),f=1+ruck*Math.sin(5*a+k*2.1)
+      vertex([at[0]+Math.sign(c)*Math.abs(c)**square*w*f,at[1]+y,at[2]+Math.sign(s)*Math.abs(s)**square*d*f],color.setHex(col[k]??col[0]).multiplyScalar(1-ruck*1.6*(.5+.5*Math.sin(j*2.4+k))).getHex())
+      const p=base+n*k+j,q=base+n*k+(j+1)%n
+      if(k)i.push(p-n,p,q,p-n,q,q-n)
+    }
+  }
   function disk(y,r,h,col,x,z,n){
     lathe([[0,y],[r,y],[r,y+h],[0,y+h]],col,n,x,z)
   }
@@ -58,11 +68,10 @@ function shape(name,dye){
     box(.019,.05,.006,.027,.035,.003,0x535051)
     box(.019,.057,.008,.012,.012,.003,0x161922)
   }else if(name==='tea'){
-    lathe([[0,-.05],[.027,-.05],[.042,.051],[.037,.051],[.033,.031]],milk)
-    lathe([[.04,.027],[.041,.034]],0x326879)
-    disk(.033,.036,.002,0x96501e)
-    for(const s of [-1,1])box(-.046,s*.022,0,.03,.009,.012,milk)
-    box(-.061,0,0,.01,.05,.012,milk)
+    // Milk tea in a small ribbed glass, as every corner sells it.
+    lathe([[0,-.043],[.021,-.043],[.022,-.034],[.03,.03]],0x9a6a45,12)
+    lathe([[.03,.03],[.032,.046],[.0295,.046],[.0285,.03]],0xd9e2de,12)
+    disk(.028,.029,.002,0x8f5f3c,0,0,12)
   }else if(name==='wheel'){
     disk(-.09,.012,.32,wood);disk(.12,.065,.119,0x9e3c23)
     for(const y of [.115,.139,.207,.231])disk(y,.069,.012,brass)
@@ -80,6 +89,29 @@ function shape(name,dye){
       const x=.089*Math.cos(tau*j/11),z=.087*Math.sin(tau*j/11)
       disk(-.01,.031,.031,j%3?0xe6740e:0x508145,x,z,6)
       disk(.018,.022,.016,j%3?0xffae0a:0xaf1610,x,z,5)
+    }
+  }else if(name==='bag'){
+    // Shopping bag hanging from the fingers: full below, gathered at the handles.
+    const col=[0xc9c4b6,0x8f3a34,0x2b2d32,0x8a7650,0x4c6a58,0x5f6f8a][dye]
+    pouch([[-.055,.01,.032],[-.1,.035,.074],[-.17,.05,.09],[-.26,.056,.098],[-.315,.05,.09],[-.328,.02,.05],[-.329,0,0]],[col],14,[0,0,0],.62,.09)
+    for(const s of [-1,1])for(const u of [-1,1])quad([s*.006,.004,u*.008],[s*.006,.004,u*.026],[s*.012,-.075,u*.05],[s*.012,-.075,u*.03],col)
+  }else if(name==='tote'){
+    // Handbag on a shoulder strap, hanging beside the hip. The origin is the top of the shoulder.
+    const col=[0x3b2a24,0x7c4a2b,0x23262e,0x6e2a33,0x5e5138,0x8a6a48][dye],dark=color.setHex(col).multiplyScalar(.6).getHex()
+    const x=.066
+    pouch([[-.435,0,0],[-.434,.016,.085],[-.45,.028,.1],[-.485,.036,.108],[-.59,.043,.115],[-.635,.036,.106],[-.642,.012,.08],[-.642,0,0]],[dark,dark,dark,col,col,col,dark,dark],14,[x,0,0],.5)
+    for(const s of [-1,1]){
+      const way=[[-.012,.012,0],[-.004,-.005,.05],[.018,-.09,.095],[.05,-.25,.104],[x,-.45,.09]]
+      for(let k=1;k<way.length;k++){const [a,b,c]=way[k-1],[d,e,f]=way[k];quad([a-.012,b,s*c],[a+.012,b,s*c],[d+.012,e,s*f],[d-.012,e,s*f],dark)}
+    }
+  }else if(name==='pack'){
+    // Day pack: two rounded bodies, the smaller pocket behind.
+    const col=[0x2c3440,0x4a2f33,0x33503f,0x55504a,0x31506e,0x6e5a35][dye],dark=color.setHex(col).multiplyScalar(.62).getHex()
+    const body=(z,h,w,d,y,c)=>pouch([[-1,0],[-1,.5],[-.92,.9],[-.6,1],[.4,1],[.44,1],[.74,.92],[.93,.66],[1,.2],[1,0]].map(([v,r])=>[v*h,w*r,d*r]),[c,c,c,c,c,dark,c,c,c,c],14,[0,y,z],.55)
+    body(0,.225,.14,.062,0,col);body(-.075,.12,.105,.03,-.07,dark)
+    for(const s of [-1,1]){
+      const way=[[.09,.17,.05],[.112,.2,.13],[.12,.19,.2],[.122,.13,.262],[.125,.02,.29],[.14,-.09,.265],[.165,-.15,.17],[.13,-.18,.06]]
+      for(let k=1;k<way.length;k++){const [a,b,c]=way[k-1],[d,e,f]=way[k];quad([s*(a-.02),b,c],[s*(a+.02),b,c],[s*(d+.02),e,f],[s*(d-.02),e,f],dark)}
     }
   }else if(name==='paper'){
     for(const side of [-1,1]){
@@ -157,7 +189,7 @@ export function accessories(scene,uniforms,small){
   const updateAttrs=[pos,normal,color,uv,g.index]
   const updateRanges=updateAttrs.map(()=>({start:0,count:0}))
   function add(w,[type,x,y,z,a=0,b=0,d=0]){
-    const dye=type==='umbrella'?w.id%cloth.length:0
+    const dye=['umbrella','bag','tote','pack'].includes(type)?w.id%cloth.length:0
     const q=cache[type+dye]??=shape(type,dye),n=q.v.length/3
     if(size+n>cap||count+q.i.length>g.index.count)return
     mat.makeRotationFromEuler(rot.set(a,b,d)).setPosition(x,y,z).premultiply(w.root.matrix)

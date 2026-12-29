@@ -3,7 +3,7 @@ import {CAPACITY,MAX_BYTES,VERSION,decode,legacyFrame,validRoom,validName,validL
 
 const silence=40000, utf8=new TextEncoder()
 function allowed(origin){
-  if(origin==='null'||origin==='https://sanjay-29218.github.io')return true
+  if(origin==='null'||origin==='https://sanjay-29218.github.io'||origin==='https://gallirun.pages.dev')return true
   const match=/^http:\/\/(?:localhost|127\.0\.0\.1)(?::(\d{1,5}))?$/.exec(origin)
   return !!match&&(!match[1]||Number(match[1])<=65535)
 }

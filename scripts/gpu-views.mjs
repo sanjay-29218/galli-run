@@ -10,6 +10,12 @@ export const views=[
   ['Bhaktapur',[11853,3,3859],[11873,12,3831]],
   ['Roof',[-321,18,277],[-298,8,204]],
   ['Heli',[0,140,600],[0,20,0]],
+  ['Fields',[7945,1.7,2300],[7960,.5,2290]],
+  ['FieldsAir',[9600,90,2300],[10300,0,2600]],
+  ['Bank',[-2390.3,1.7,7423.8],[-2383.4,.1,7428.9]],
+  ['Lawn',[4960,1.8,1250],[5060,2,1500]],
+  ['High500',[320,500,1900],[600,0,-1500]],
+  ['High1500',[1500,1500,4200],[1700,0,-1500]],
   ['Night',[112,2.6,304],[107,3,319],true],
   ['Rain',[322,2.5,-163.5],[318,4,-151],true,1],
   ['Ride']
@@ -51,10 +57,10 @@ export async function prepare(p,view){
   await p.evaluate(setup,view)
   // A teleport replaces the entire shop atlas. Yield between identical
   // simulation ticks for the sign worker to return its two boards/tick.
-  await p.evaluate(async()=>{
-    for(let i=0;i<38;i++){
+  await p.evaluate(async n=>{
+    for(let i=0;i<n;i++){
       await new Promise(resolve=>setTimeout(resolve,0))
       window.__probe.bench(1)
     }
-  })
+  },+(process.env.SETTLE||38))
 }

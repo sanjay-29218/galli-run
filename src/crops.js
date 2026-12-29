@@ -1,18 +1,15 @@
 import {tint} from './batch.js'
 import {mix} from './houses-plan.js'
+import {LAND} from './land-tone.js'
 // Winter field crops for the near strips. The street shader (ids 110-112)
 // cuts real blade / leaf silhouettes out of every card using vUV; here we build
 // curved, tapered cards with soft bent normals and vary height, turn and tint.
-// Five planted kinds match the ground shader's crop-code bands:
-//   0..47    cabbage / cauliflower rosettes
-//   48..137  leafy greens (saag, radish, spinach)
-//   138..163 mustard in yellow bloom
-//   164..181 bare tilled earth
-//   182..215 rice stubble / straw
-//   216..235 young wheat
-//   236..255 bare tilled earth
+// The bands of codes for each kind stand in src/land-tone.js:
+//   0 cabbage and cauliflower, 1 leafy greens, 2 mustard in bloom, 3 bare earth,
+//   4 rice stubble, 5 young wheat
 
-export const kindOf=code=>code<48?0:code<138?1:code<164?2:code<182?3:code<216?4:code<236?5:3
+const [CABBAGE,GREENS,MUSTARD,TILLED,STUBBLE,WHEAT]=LAND.bands
+export const kindOf=code=>code<CABBAGE?0:code<GREENS?1:code<MUSTARD?2:code<TILLED?3:code<STUBBLE?4:code<WHEAT?5:3
 export const planted=code=>kindOf(code)!==3
 
 const PROF={
@@ -56,10 +53,10 @@ export function card(b,x,z,y,az,tilt,len,wid,droop,curl,u0,u1,segs,prof,col,id,n
 // cards that lean apart, each carrying many blades, so rows close up as in a
 // sown field for a few triangles a metre. Height is that of the longest blade.
 const ROWS={
-  1:{h:.36,lean:.27,blades:6,id:110,low:0x7fae52,high:0x9cc067},
-  2:{h:1.22,lean:.19,blades:10,id:111,low:0x669042,high:0x8da951},
-  4:{h:.21,lean:.085,blades:24,id:112,low:0xd9bd84,high:0xeed9a6},
-  5:{h:.25,lean:.125,blades:29,id:110,low:0x649745,high:0x91b352},
+  1:{h:.36,lean:.27,blades:6,id:110,low:0x6b8c4b,high:0x8ba45c},
+  2:{h:1.22,lean:.19,blades:10,id:111,low:0x5f7f43,high:0x869a52},
+  4:{h:.21,lean:.085,blades:24,id:112,low:0xc4ae80,high:0xdccb9e},
+  5:{h:.25,lean:.125,blades:29,id:110,low:0x5c8344,high:0x829e52},
 }
 const blend=(a,b,t)=>[16,8,0].reduce((n,s)=>n|Math.round((a>>s&255)*(1-t)+(b>>s&255)*t)<<s,0)
 export function rowPiece(b,x0,z0,x1,z1,code,r,far){
@@ -90,7 +87,7 @@ export function rowPiece(b,x0,z0,x1,z1,code,r,far){
 // Cabbage and cauliflower stand alone: a low rosette of broad leaves.
 export function cabbage(b,x,z,r,far){
   const s=.86+((r>>>3)&15)*.021,H=.40*s,u=3+(r>>>12)%170,a0=(r>>>8)%628/100
-  const col=blend(0x7ea57c,0xa3c394,((r>>>5)&15)/15)
+  const col=blend(0x74947a,0x95b08d,((r>>>5)&15)/15)
   if(far){card(b,x,z,-.03,a0,.9,H,H*1.7,.22,.24,-u,-u-2,1,PROF.leaf1,col,110,.6);return}
   for(let i=0;i<2;i++)card(b,x,z,.016,a0+i*2.9,.28,H*.64,H*.81,.07,.06,-u,-u-1,1,PROF.leaf1,r%3?0xb6c785:0xe2dea8,110,.55)
   for(let i=0;i<4;i++)card(b,x,z,-.025,a0+i*1.571+((r>>(i*3+2))&7)*.04,.74+((r>>(i+1))&3)*.086,H*(.88+((r>>(i+4))&3)*.07),H*1.15,.16,.19,-u-i*3,-u-i*3-1,2,PROF.leaf2,tint(col,.92+i*.035),110,.8)

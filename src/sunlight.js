@@ -283,21 +283,34 @@ vec3 cityIrradiance(vec3 p,vec3 n,float sh,float ao,float night){
   vec3 sun=direct*(max(0.,dot(n,sunDir))*(1.-sh));
   return sky*ao+sun*(.42+.58*ao)+localLight(p,n,night);
 }
-vec3 aerial(vec3 c,vec3 p,float dist,float reach,vec3 haze){
+// land: the city's own air, without the blend into the far valley (trees use it alone).
+vec3 cityAir(vec3 c,vec3 p,float dist,float reach,vec3 haze){
   float f=dist/reach;
   // Clear winter air: hardly any veil across the street, the old depth from 200 m on.
-  float extinction=.67*airAmount*f*f/(f+.12);
+  // land: from high up the air over the roofs is as thin as over the land beyond (range/air.js).
+  float extinction=.67*airAmount*f*f/(f+.12)*(1.-(.42*smoothstep(8.,70.,cameraPosition.y-eyeRise)+.38*smoothstep(.45,.80,f))*(1.-mist)*(1.-rainfall));
   if(mist>0.){
     float low=exp(-.045*max(0.,min(cameraPosition.y-eyeRise,p.y-groundRise)))/(1.+.023*abs(cameraPosition.y-p.y));
     extinction+=mist*mist*dist*(.004+.026*low);
   }
   vec3 air=horizonTint(haze,(p-cameraPosition)/max(.01,dist));
   float height=smoothstep(5.,75.,cameraPosition.y-eyeRise);
-  air*=1.-.54*height*(1.-mist);
-  vec3 nearCity=mix(air,c,exp(-extinction));
+  // land: towards the edge the air takes the tone it has over the valley beyond.
+  air*=mix(vec3(1.-.54*height*(1.-mist)),vec3(.40,.43,.45),smoothstep(.04,.75,f)*(1.-mist)*(1.-rainfall));
+  return mix(air,c,exp(-extinction));
+}
+vec3 aerial(vec3 c,vec3 p,float dist,float reach,vec3 haze){
+  float f=dist/reach;
+  vec3 nearCity=cityAir(c,p,dist,reach,haze);
   // Fade the clipped map data inward from its survey extent when aloft.
   float rim=smoothstep(95.,270.,cameraPosition.y-eyeRise)*(1.-smoothstep(-60.,390.,surveyMargin(p.xz)));
-  float blend=max(rim,smoothstep(.35,.94,f));
+  // land: late, for the map beyond (far-map.js) shows the same roofs and roads.
+  // On Low sooner and in a narrower band, where both have to be worked out.
+  #ifdef FLATREAD
+  float blend=max(rim,smoothstep(.72,.86,f));
+  #else
+  float blend=max(rim,smoothstep(.74,.94,f));
+  #endif
   if(blend<.001)return nearCity;
   vec3 land=valley(vec3(p.x,groundRise,p.z),vec3(0.,1.,0.),haze,dist);
   return mix(nearCity,land,blend);

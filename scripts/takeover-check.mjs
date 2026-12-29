@@ -16,7 +16,7 @@ const cars=traffic.inspect(),people=['M08','F08','M02','F14','C01','M14'].map((k
   id,kind,root:{visible:false},player:{crossFade(){}},live:false
 }))
 let shouts=0,pulls=0,jobsStarted=0,rejected=0
-const world={cars:()=>cars,people:()=>people,combat:{say(){shouts++}},crowd:{play(){}}}
+const world={cars:()=>cars,people:()=>people,combat:{say(){shouts++}},crowd:{play(w,clip){w.clip=clip},rejoin(w){w.entry=null;w.walks=true}}}
 const jobs={state:()=>null,begin(id){assert.equal(id,'taxi');assert.equal(session.state().ride.kind,'taxi');jobsStarted++}}
 const take=takeovers({world,index,session,jobs,audio:{play(){}},notify(){rejected++},getOff(){session.dismount();pulls++},board(c){
   const taken=traffic.take(c)
@@ -33,6 +33,15 @@ function add(kind,extra={}){
 }
 function step(n){
   for(let i=0;i<n;i++)take.tick(1/60,session.state())
+}
+// Broken off: whoever was on the way out climbs back in. Nobody disappears beside the vehicle.
+function back(c){
+  for(let i=0;i<180&&c.taking;i++){
+    const was=people.filter(w=>w.live).map(w=>[w,w.at.slice()])
+    step(1)
+    for(const [w,at] of was)if(!w.live)assert(Math.abs(at[0]-c.x)<c.w+.05,'vanished beside the '+c.kind)
+  }
+  assert(!c.taking&&!c.door)
 }
 function clean(){
   assert(!take.active&&!world.combat.entry)
@@ -56,7 +65,10 @@ for(const hit of [true,false]){
   take.take(a);step(30);assert(a.taking&&a.door.angle>0)
   world.combat.hero=hit?{action:'hit'}:null
   take.tick(.05,session.state(),hit?null:[1,0,4]);world.combat.hero=null
-  assert(!a.taking&&!a.door);assert.equal(cars[0],a);clean()
+  assert(!take.active&&!world.combat.entry);back(a);assert.equal(cars[0],a);clean()
+  // The same with the driver already on the ground.
+  take.take(a);step(85);assert(people.some(w=>w.live&&Math.abs(w.at[0]-a.x)>a.w+.3))
+  take.cancel();assert(people.some(w=>w.live));back(a);clean()
 }
 cars.pop()
 // Walking round to the driver's side should not cut across the cabin.
@@ -68,7 +80,7 @@ for(let n=0;n<65;n++){
   const [x,z]=world.combat.entry.pos
   assert(Math.abs(x-far.x)>=far.w||Math.abs(z-far.z)>=far.l)
 }
-take.cancel();cars.pop();clean()
+take.cancel();back(far);cars.pop();clean()
 const kinds=['moto','scooter',...Object.keys(BIKES).filter(k=>BIKES[k].family),...Object.keys(CARS).filter(kind=>!refusal({kind}))]
 for(let i=0;i<200;i++){
   const kind=kinds[i%kinds.length],c=add(kind)
@@ -106,9 +118,18 @@ take.take(bus);step(149)
 const cast=people.filter(w=>w.entry)
 assert.equal(cast.length,2)
 for(const w of cast)assert(!index.inside(...w.at,.25),'occupant in wall')
-step(450);assert(cast.every(w=>w.live&&w.entry),'vanished on screen')
-world.combat.inView=()=>false
-step(1);clean()
+const stand=new Map()
+for(let i=0;i<450;i++){
+  const was=cast.map(w=>w.at.slice());step(1)
+  for(const [j,w] of cast.entries()){
+    const still=w.entry&&w.clip==='run'&&Math.hypot(w.at[0]-was[j][0],w.at[1]-was[j][1])<.01
+    stand.set(w,still?(stand.get(w)??0)+1:0);assert(stand.get(w)<30,'runs on the spot')
+  }
+}
+// Seen to the end, they go back to walking the streets. Unseen, their places are given away.
+assert(cast.every(w=>w.live&&!w.entry&&w.walks),'vanished on screen or never let go')
+for(const w of cast)w.live=w.walks=false
+clean()
 index.inside=inside;session.dismount()
 for(let i=0;i<200;i++)traffic.park('taxi',i*8,0,0,0xababab)
 assert(cars.length<=24&&cars.at(-1).x===199*8)

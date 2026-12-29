@@ -1,5 +1,6 @@
 import {shadows,lighting} from './sunlight.js'
 import {cloudDeck} from './sky.js'
+import {LAND,vec} from './land-tone.js'
 
 // The surface of all water. One program for every body; what differs (river, pond, lake ...)
 // comes with the corner points: see src/water.js for the kinds and how to add a body.
@@ -30,12 +31,16 @@ export const waterFragment=`
   uniform mat4 mirrorView;
   uniform sampler2D waves,shoreMap,mirror,density,emitters;
   uniform samplerCube heavens;
-  uniform highp sampler2DArray scans;
   varying vec3 vTint,vN,vRelative;
   varying vec2 vUV;
   varying float vTile;
   vec3 vP;
   ${shadows}
+  // land: far water turns into the river on the map of the city (far-map.js, which declares `scans`).
+  #define PLAN
+  #if LEVEL == 0
+  #define FLATREAD
+  #endif
   ${lighting}
   ${cloudDeck}
   ${rows}
@@ -266,8 +271,11 @@ export const waterFragment=`
       float coarse=runs?smoothstep(.34,.60,.6*noise(p*.49)+.4*grit+.25*rapid):kind==2?.8:.15;
       bed=mix(silt*vec3(1.02,.99,.95),stones*.94,coarse);
       if(runs&&up>.2){
-        vec3 turf=textureGrad(scans,vec3(g/2.3,0.),gx/2.3,gy/2.3).rgb*mix(vec3(1.02,.98,.74),vec3(.80,.96,.72),noise(g*.21));
-        bed=mix(bed,turf,smoothstep(.55,.85,up+.55*(noise(g*.37)-.5)+.25*(grit-.5)));
+        // land: the same winter grass as on the bank above, thin where the river last stood.
+        vec3 turf=textureGrad(scans,vec3(g/2.35,0.),gx/2.35,gy/2.35).rgb;
+        float lit=dot(turf,vec3(.86,1.75,.44)),fine=noise(g*2.7);
+        turf=mix(${vec(LAND.lawn)}*(.30+.86*lit),${vec(LAND.lawnDry)}*(.42+.70*lit),smoothstep(.36,.80,.55*noise(g*.11)+.30*noise(g*.43)+.15*fine));
+        bed=mix(bed,turf,.92*smoothstep(.60,.92,up+.62*(noise(g*.37)-.5)+.34*(grit-.5)+.30*(fine-.5)));
       }
       #endif
       // A dark wet margin, then dry sand.

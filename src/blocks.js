@@ -12,6 +12,7 @@ import {streetVisibility,tiledMesh} from './street-visibility.js'
 import {Batch,ringPoints} from './batch.js'
 import {building,farHouse,oldTown} from './houses.js'
 import {roadway,localWires,streetSigns} from './streets.js'
+import {solid,note} from './streets-edge.js'
 import {sites} from './landmarks/index.js'
 import {TILE as SIZE} from './valley.js'
 export {Batch}
@@ -182,6 +183,9 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
     const hit=baked?.map.get('B:'+cell.i+','+cell.j+','+lod)
     if(hit){
       const mesh=hydrateMesh(baked,hit,hit.cutout?crops:material)
+      // Nothing of the block is built here, so its posts and cables come from the build's list.
+      for(const [x,z,r] of hit.solids??[])solid([x,z],r)
+      for(const [x,z,u,v,...rest] of hit.wires??[])index.airspace?.wire([x,z],[u,v],...rest)
       const walls=hit.wallsLen?Array.from(new Float32Array(baked.buf,baked.base+hit.wallsOff,hit.wallsLen)):(lod?[]:null)
       drop(cell.mesh,scene)
       cell.walls=walls;cell.mesh=mesh;cell.lod=lod;cell.made=null
@@ -206,7 +210,10 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
     if(batch.fronts)unfit(batch)
     const walls=batch.walls
     batch.walls=null
+    const solids=[],wires=[],space=index.airspace
+    if(globalThis.__galliBake){note(solids);index.airspace={wire:(p,q,...rest)=>wires.push([...p,...q,...rest])}}
     localWires(batch,index.lanesIn(cell.i,cell.j),index,data,lod,small)
+    if(globalThis.__galliBake){note(null);index.airspace=space}
     yield
     dress(batch,cell.i,cell.j,lod)
     yield
@@ -227,7 +234,7 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
         // Drop unused UV variation before compressing the starting blocks.
         const a=mesh.geometry.attributes.position.data.array
         for(let i=6;i<a.length;i+=10)if(a[i]===40||a[i]===42||a[i]===43)a[i+1]=a[i+2]=0
-        mesh.userData.bake={key:'B:'+cell.i+','+cell.j+','+lod,cutout:!!batch.cutout,solidCount,walls}
+        mesh.userData.bake={key:'B:'+cell.i+','+cell.j+','+lod,cutout:!!batch.cutout,solidCount,walls,solids,wires}
       }
       tyres.add(mesh);scene.add(mesh);cache.add(cell)
     }else{cache.delete(cell);if(lod)cell.count=0}

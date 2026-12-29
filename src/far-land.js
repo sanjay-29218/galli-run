@@ -2,6 +2,7 @@ import * as T from 'three'
 import {gunzipSync} from 'fflate'
 import {air} from './range/air.js'
 import packed from './far-heights.js'
+import {LAND,vec,num} from './land-tone.js'
 
 // Clouds, the distribution of buildings, floodplain mask and roof variation
 // share a sampler. The full street material has no spare texture units.
@@ -38,6 +39,27 @@ float surveyMargin(vec2 p){
 uniform sampler2D vapour;
 uniform float rainfall,afterDark;
 ${air}
+#ifdef PLAN
+// The map of src/far-map.js.
+uniform highp sampler2DArray scans;
+uniform vec4 planAt;
+uniform vec3 planOf;
+vec3 planned(vec2 g,vec2 over,vec2 deep,bool flat1){
+  vec2 q=(g-planAt.xy)*planAt.z,s=floor(q);
+  if(s.x<0.||s.y<0.||s.x>=planAt.w||s.y>=planOf.y)return vec3(0.);
+  // Sheets lie side by side: stay half a dot inside one, at the size read.
+  float rim=min(.25,.5*max(1./512.,max(length(over),length(deep))*planAt.z));
+  vec3 at=vec3(clamp(q-s,rim,1.-rim),planOf.x+s.x+planAt.w*s.y);
+  #ifndef FLATREAD
+  if(!flat1)return textureGrad(scans,at,over*planAt.z,deep*planAt.z).rgb;
+  #endif
+  float size=max(0.,.5*log2(length(over)*length(deep)*planAt.z*planAt.z*262144.));
+  #ifdef FLATREAD
+  size=floor(size+.5); // one level of the map instead of two
+  #endif
+  return textureLod(scans,at,size).rgb;
+}
+#endif
 // Fields, woods, farms and towns without light. lamps: what burns there after dark.
 // trace: how open, how wet the ground is, for the mist.
 vec3 country(vec3 p,vec3 normal,float dist,out vec3 lamps,out vec2 trace){
@@ -48,50 +70,113 @@ vec3 country(vec3 p,vec3 normal,float dist,out vec3 lamps,out vec2 trace){
   #else
   float border=1.-smoothstep(-560.,330.,surveyMargin(p.xz));
   #endif
-  float detail=max(0.,log2(max(1.,dist/3250.)));
+  // One dot covers this many metres of ground, and far more along the view than
+  // across it. Whatever is smaller melts into its mean instead of glittering.
+  vec3 look=p-cameraPosition;
+  float across=dist*.0011,along=across/max(.03,min(1.,abs(dot(look,normal))/max(1.,dist)));
+  float detail=max(0.,log2(max(dist/3250.,along/70.)));
+  float plots=1.-smoothstep(16.,80.,along),fine=1.-smoothstep(3.,14.,along);
   vec2 cover=textureLod(vapour,p.xz*.00014,0.).ra;
   vec2 block=mat2(.91,-.42,.42,.91)*p.xz;
+  #ifdef PLAN
+  // One dot of noise for each house-sized square: its random byte picks the roof below.
+  vec2 roof=textureLod(vapour,(floor(block/10.)+.5)/256.,detail).ra;
+  #else
   vec2 roof=textureLod(vapour,block*.00040,detail).ra;
+  #endif
+  #ifdef FLATREAD
+  vec2 parcel=vec2(cover.y,.5+.8*(cover.x-.5));
+  #else
   vec2 parcel=textureLod(vapour,p.xz*.00024,detail).ra;
+  #endif
   float green=cover.x+.44*(roof.x-.5);
   float woods=smoothstep(20.,400.,p.y+300.*(green-.48)+260.*(parcel.x-.5)+190.*(parcel.y-.5)+640.*(1.-normal.y));
   woods=smoothstep(.12+.26*roof.y,.62+.26*roof.y,woods);
   float urban=mix(census.x,.20*smoothstep(.42,.74,.98-green),border)*(1.-woods);
-  #ifdef LOW
+  float cover2=min(1.,1.55*urban),road=0.,lane=0.,water=0.,lawn=0.,shade=0.,known=0.;
+  #ifdef PLAN
+  known=planOf.z*(1.-border);
+  if(known>0.){
+    vec2 ahead=look.xz/max(1.,length(look.xz)),over=vec2(-ahead.y,ahead.x)*across,deep=ahead*min(along,5.*across);
+    vec3 plan=planned(p.xz,over,deep,false);
+    float crisp=1.-smoothstep(5.,22.,along);
+    // Halfway between two dots of the map an edge is still an edge.
+    cover2=mix(cover2,mix(plan.r,smoothstep(.22,.62,plan.r),crisp),known);
+    road=known*mix(plan.g,smoothstep(.50,.80,plan.g),crisp);
+    lane=known*smoothstep(.10,.42,plan.g)*(1.-road);
+    water=known*smoothstep(.60,.80,plan.b);
+    lawn=known*smoothstep(.06,.16,plan.b)*(1.-smoothstep(.24,.36,plan.b));
+    woods=mix(woods,smoothstep(.28,.42,plan.b)*(1.-smoothstep(.55,.70,plan.b)),known);
+    #ifndef FLATREAD
+    // Houses keep the sun off the street behind them.
+    if(crisp>.1&&cover2<.7&&solarDir.y>.02)shade=known*crisp*max(0.,planned(p.xz+solarDir.xz*min(14.,6./max(.25,solarDir.y)),over,deep,true).r-plan.r)*smoothstep(.02,.15,solarDir.y);
+    #endif
+  }
+  #endif
+  // Only what shows is worked out: most dots here are all roof or all field.
+  float season=.55*roof.x+.45*parcel.x;
+  vec3 forest=vec3(0.),field=vec3(0.);
+  if(max(cover2,max(road,water))<.97){
+  #if defined(LOW)||defined(FLATREAD)
   float crowns=.5;
   #else
-  float crowns=textureLod(vapour,p.xz*.0011,max(0.,log2(max(1.,dist/1100.)))).a;
+  float crowns=textureLod(vapour,p.xz*.0011,max(0.,log2(max(1.,max(dist/1100.,along/9.))))).a;
   #endif
-  vec3 forest=mix(vec3(.020,.036,.026),vec3(.066,.092,.043),smoothstep(.25,.75,.6*roof.x+.4*parcel.x));
+  forest=mix(vec3(.020,.036,.026),vec3(.066,.092,.043),smoothstep(.25,.75,.6*roof.x+.4*parcel.x));
   forest*=.62+.76*crowns;
-  vec2 strip=mix(block,vec2(-block.y,block.x),step(.5,cover.x)) / vec2(23.,47.);
+  // Long narrow plots in blocks that turn with the lie of the land.
+  vec2 strip=mix(block,vec2(-block.y,block.x),step(.5,cover.x))/vec2(15.,31.);
   strip+=vec2(1.7*cover.x,2.4*parcel.x);
   strip.y+=.5*mod(floor(strip.x),2.);
-  float bank=max(.035,min(.48,dist*.000052));
-  vec2 plot=floor(strip)+.5+smoothstep(vec2(1.-bank),vec2(1.+bank),fract(strip))
-    -smoothstep(vec2(1.-bank),vec2(1.+bank),1.-fract(strip));
-  float seed=textureLod(vapour,plot/256.,detail).a;
-  float crop=.70*seed+.20*cover.y+.10*parcel.x;
-  vec3 field=mix(vec3(.054,.093,.025),vec3(.224,.178,.041),smoothstep(.28,.67,crop));
-  field=mix(field,vec3(.153,.085,.046),smoothstep(.68,.80,crop));
-  field=mix(field,vec3(.128,.128,.050),.25+.45*smoothstep(1200.,7500.,dist));
+  float bank=max(.045,min(.48,dist*.000075));
+  vec2 cell=fract(strip),plot=floor(strip)+.5+smoothstep(vec2(1.-bank),vec2(1.+bank),cell)
+    -smoothstep(vec2(1.-bank),vec2(1.+bank),1.-cell);
+  float seed=.5;
+  if(plots>0.)seed=mix(.5,textureLod(vapour,plot/256.,detail).a,plots);
+  // Wet and dry ground change over whole fields, crops from plot to plot.
+  float crop=.62*(seed-.5)+.9*(season-.5)+.48;
+  field=mix(${vec(LAND.farGreen)},${vec(LAND.farGold)},smoothstep(.25,.68,crop));
+  field=mix(field,${vec(LAND.farEarth)},smoothstep(.64,.82,crop));
+  field*=1.+.30*(fract(seed*7.)-.5)*plots;
+  vec2 edge=min(cell,1.-cell)*vec2(15.,31.);
+  field*=1.-.24*fine*(1.-smoothstep(.4,1.6,min(edge.x,edge.y)));
+  #ifndef FLATREAD
   float bench=fract(p.y/11.+.5*parcel.x);
   float slopes=smoothstep(.004,.03,1.-normal.y)*(1.-smoothstep(2500.,6500.,dist));
   field*=1.-.34*slopes*smoothstep(.62,.78,bench)*(1.-smoothstep(.86,1.,bench));
-  #ifndef LOW
-  if(dist<6000.){
-  vec2 farm=p.xz/24.;
-  float home=step(.955,textureLod(vapour,(floor(farm)+.5)/256.,0.).a)*(1.-smoothstep(2600.,6000.,dist));
-  vec2 yard=abs(fract(farm)-.5);
-  field=mix(field,mix(vec3(.36,.30,.25),vec3(.30,.13,.08),step(.5,roof.y)),home*(1.-smoothstep(.12,.17,max(yard.x,yard.y))));
+  #endif
+  // Groves on the banks and round the hamlets, in clumps of tens of metres.
+  float grove=smoothstep(.0,.12,.55*season+.22*crowns+.23*parcel.y-${num(.665-.18*LAND.grove)})*(1.-min(1.,1.3*census.x));
+  field=mix(field,mix(${vec(LAND.farGrove)},${vec(LAND.farGroveLight)},.35*crowns+.65*parcel.y),.88*grove);
+  field=mix(field,mix(vec3(.118,.120,.056),vec3(.205,.176,.098),smoothstep(.3,.7,season)),lawn);
+  // Between houses: trodden yards, dust and lanes, the more the closer they stand.
+  vec3 dust=vec3(.128,.110,.088)*(.85+.3*parcel.y);
+  field=mix(field,dust,min(.92,1.5*census.x)*(1.-lawn)*known);
+  field=mix(field,vec3(.190,.166,.136),.75*lane);
+  field*=1.-.55*min(1.,shade*1.6);
+  }
+  // Darker than a roof by itself: with every house one also sees its shaded walls and windows.
+  // Roofs, one after the other: concrete, weathered, tiled, tin, whitewashed.
+  vec3 town=mix(vec3(.079,.064,.06),vec3(.285,.231,.191),.53*roof.y+.47*parcel.y);
+  #ifdef PLAN
+  float each=known*(1.-smoothstep(5.,26.,along));
+  town=mix(town,vec3(.156,.136,.119)*(.86+.28*parcel.y),known);
+  if(each>0.&&cover2>.03){
+  float one=roof.y;
+  vec3 tops=mix(vec3(.080,.071,.064),vec3(.225,.207,.184),fract(one*3.7));
+  tops=one<.15?vec3(.175,.078,.050):one>.93?vec3(.36,.345,.32):one>.89?vec3(.070,.115,.170):tops;
+  town=mix(town,tops,each);
   }
   #endif
-  vec3 town=mix(vec3(.079,.064,.06),vec3(.285,.231,.191),.53*roof.y+.47*parcel.y);
-  vec3 land=mix(mix(field,forest,woods),town,min(1.,1.55*urban));
-  land*=.68+.49*cover.x+.32*(roof.y-.5);
+  vec3 land=mix(mix(field,forest,woods),town,cover2);
+  land*=.76+.34*cover.x+.22*(roof.y-.5);
+  // Asphalt runs through everything as one calm line.
+  land=mix(land,vec3(.078,.077,.078),.93*road);
+  land=mix(land,vec3(.050,.066,.058),water);
   lamps=vec3(1.,.56,.25)*(smoothstep(.857,.989,roof.y)*smoothstep(.47,.71,cover.y)*urban*1.45*border);
-  // Streets too far to draw still glow between the roofs.
+  // Streets too far to draw still glow between the roofs, the main roads as strings of lamps.
   lamps+=vec3(.15,.092,.044)*(urban*(.35+1.5*parcel.y*roof.y)*mix(1.,.5,smoothstep(900.,5500.,dist)));
+  lamps+=vec3(.27,.150,.060)*road*urban;
   trace=vec2(green,census.y*(1.-border));
   return land;
 }

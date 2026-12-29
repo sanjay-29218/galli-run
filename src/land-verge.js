@@ -1,3 +1,25 @@
+import {aprons,taxiways} from './places/airport-art.js'
+// Rough grass of the airfield: clear of its runway, taxiways and aprons. Nothing
+// else stands there, so the player always walks through some of it.
+const runway=[[5519.31,-366.99],[4273.51,2706.85]]
+function turf(x,z){
+  const off=([ax,az],[bx,bz])=>{const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));return Math.hypot(x-ax-t*dx,z-az-t*dz)}
+  if(off(...runway)<34)return false
+  for(const path of taxiways)for(let i=1;i<path.length;i++)if(off(path[i-1],path[i])<13.5)return false
+  for(const f of aprons){
+    let odd=false
+    for(let i=0,j=f.length-1;i<f.length;j=i++)if(f[i][1]>z!==f[j][1]>z&&x<(f[j][0]-f[i][0])*(z-f[i][1])/(f[j][1]-f[i][1])+f[i][0])odd=!odd
+    if(odd||f.some((p,i)=>off(p,f[(i+1)%f.length])<2))return false
+  }
+  return true
+}
+// The same paving on the map of the city from above (far-map.js).
+export function airfield(draw,k,x0,z0){
+  const line=(path,w)=>{draw.lineWidth=w*k;draw.beginPath();path.forEach(([x,z],i)=>draw[i?'lineTo':'moveTo']((x-x0)*k,(z-z0)*k));draw.stroke()}
+  draw.strokeStyle=draw.fillStyle='rgb(0,255,0)'
+  line(runway,46);for(const path of taxiways)line(path,20)
+  for(const f of aprons){draw.beginPath();f.forEach(([x,z],i)=>draw[i?'lineTo':'moveTo']((x-x0)*k,(z-z0)*k));draw.fill()}
+}
 // Draw a few different tufts once, with a transparent gutter for mipmaps.
 // The seed is local: switching quality or revisiting a street preserves it.
 function meadow(T){
@@ -120,7 +142,8 @@ export function verge(T,scene,lit,terrain,shadows,Q,index,green,small,reserved,o
     let walls=0
     for(let n=0;n<8;n++)if(index.inside(x0+2+11*Math.cos(n*.785),z0+2+11*Math.sin(n*.785),.1))walls++
     const trodden=walls>(lawn?2:1)?.8:walls&&!lawn?.45:0
-    if(!oldTown(x0+2,z0+2)&&!(lawn&&index.places.some(p=>p.bare?p.bare(x0+2,z0+2):(p.at[0]-x0)**2+(p.at[1]-z0)**2<(p.radius+6)**2))){
+    const field=lawn&&x0>3900&&x0<5700&&index.places.some(p=>p.radius>2000&&p.bare?.(x0+2,z0+2))&&Math.hypot(x0-4692,z0-740)>330
+    if(!oldTown(x0+2,z0+2)&&!(lawn&&!field&&index.places.some(p=>p.bare?p.bare(x0+2,z0+2):(p.at[0]-x0)**2+(p.at[1]-z0)**2<(p.radius+6)**2))){
       const drives=[]
       for(let a=(i>>6)-1;a<=(i>>6)+1;a++)for(let b=(j>>6)-1;b<=(j>>6)+1;b++)
         for(const l of index.closedIn(a,b)){
@@ -132,16 +155,17 @@ export function verge(T,scene,lit,terrain,shadows,Q,index,green,small,reserved,o
       for(let n=0;n<49;n++){
         const x=x0+(n%7+rand())*4/7,z=z0+((n/7|0)+rand())*4/7
         const l=index.nearest(x,z)
-        if(!l)continue
-        const edge=l.d-l.lane.w*.5-(l.lane.k>=2?2.04:0)
+        if(!l&&!field||field&&!turf(x,z))continue
+        const edge=field?9:l.d-l.lane.w*.5-(l.lane.k>=2?2.04:0)
         const yard=inYard(x,z)
-        if(edge<(l.lane.k>=2?.28:-.08)||(!lawn&&!yard&&edge>5.4)||index.onRoad(x,z,2.18)||index.inside(x,z,.18)||index.wet(x,z)||index.raised(x,z)!=null)continue
+        if(edge<(l?.lane.k>=2?.07:-.08)||(!lawn&&!yard&&edge>5.4&&(walls||rand()>.17))||index.onRoad(x,z,2.09)||index.inside(x,z,.18)||index.wet(x,z)||index.raised(x,z)!=null)continue
         if(drives.some(d=>{
           const u=x-d.x,v=z-d.z,t=Math.min(1,Math.max(0,(u*d.dx+v*d.dz)/d.d))
           return (u-t*d.dx)**2+(v-t*d.dz)**2<d.r*d.r
         }))continue
         const lush=.46+.19*Math.sin(1.54*x+.53*z)+.2*Math.sin(z*2.32-x*.9)+.16*Math.sin(.16*x-.093*z)
-        const vigour=Math.min(1,.18+edge*1.2,lawn?1:yard?.8:(5.4-edge)*.67)*lush
+        // Out in the open, only what the hoe has missed.
+        const vigour=Math.min(1,.18+edge*1.2,lawn?1:yard?.8:Math.max(.34,(5.4-edge)*.67))*lush
         if(yard&&rand()>.16)continue
         if(trodden&&rand()<trodden)continue
         if(rand()<.44&&edge>.15){
@@ -155,7 +179,7 @@ export function verge(T,scene,lit,terrain,shadows,Q,index,green,small,reserved,o
           const weed=!lawn&&rand()<.047
           const size=(.67+rand()*.77)*(.57+vigour*.82)*(lawn?1.18:1)
           const c=dry+rand()*.18
-          put(x+rand()*.53-.265,z+rand()*.53-.265,.32*size,(weed?.224:.112)*size,weed?4:rand()*4|0,
+          put(x+rand()*.53-.265,z+rand()*.53-.265,.32*size*(weed?.6:1),(weed?.13:.112)*size,weed?4:rand()*4|0,
             .093+.27*c,.157+.135*c,.059+.09*c,lawn||yard?.014:edge<.17?.012:-.006)
         }
       }
@@ -165,7 +189,7 @@ export function verge(T,scene,lit,terrain,shadows,Q,index,green,small,reserved,o
     for(let a=(i>>4)-1;a<=i>>4;a++)for(let b=(j>>4)-1;b<=j>>4;b++)
       for(const [x,z,kind,scale,angle,y] of green.source(a,b)){
         if(x<x0||x>=x0+4||z<z0||z>=z0+4||y>.02)continue
-        const r=({pipal:.61,jacaranda:.28,bottlebrush:.127,silkoak:.235,pine:.31,ashoka:.125,camphor:.34,palm:.163})[kind]*scale
+        const r=({pipal:.61,jacaranda:.28,bottlebrush:.127,silkoak:.235,pine:.31,ashoka:.125,camphor:.34,palm:.163,eucalyptus:.27,bare:.27})[kind]*scale
         if(!r)continue
         const l=index.nearest(x,z)
         const room=l?l.d-l.lane.w*.5-(l.lane.k>=2?2.04:0):3

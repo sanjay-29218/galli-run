@@ -18,12 +18,15 @@ try{
     await p.screenshot({path:`${out}/${name}-title.png`})
     await p.evaluate(()=>document.getElementById('play').click())
     await p.waitForFunction(()=>window.__probe&&!document.getElementById('welcome').open,null,{polling:50,timeout:60000})
-    await p.waitForTimeout(3000)
+    // On a slow line the crowd is still on its way: say how long it took.
+    const pressed=Date.now()
+    await p.waitForFunction(()=>window.__probe.people().length&&window.__probe.cars().length,null,{polling:250,timeout:100000}).catch(()=>{})
+    const crowd=Date.now()-pressed;await p.waitForTimeout(1000)
     const at=()=>p.evaluate(()=>({flat:document.getElementById('mapBtn').disabled,people:window.__probe.people().length,vehicles:window.__probe.cars().length}))
     if(!phone){await p.keyboard.down('w');await p.waitForTimeout(1500);await p.keyboard.up('w')}
     const s=await at();await p.screenshot({path:`${out}/${name}-street.png`})
     if(errors.length||(s.flat||!s.people))bad++
-    console.log(errors.length||(s.flat||!s.people)?'BAD':'ok ',name,'title after',ready,'ms',JSON.stringify(s),[...new Set(errors)].slice(0,4).join(' | '))
+    console.log(errors.length||(s.flat||!s.people)?'BAD':'ok ',name,'title after',ready,'ms, crowd',crowd,'ms after the street',JSON.stringify(s),[...new Set(errors)].slice(0,4).join(' | '))
     await c.close()
   }))
 }finally{await b.close()}

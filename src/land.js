@@ -3,8 +3,10 @@ import {reserved} from './land-reserve.js'
 import {mix} from './houses-plan.js'
 import {oldTown} from './towns.js'
 import {tint} from './batch.js'
+import {LAND} from './land-tone.js'
+import {kilnsIn} from './land-kiln.js'
 import {enclosed,compoundsIn,inYard} from './compounds.js'
-import {planted,rowPiece,cabbage,strawStack} from './crops.js'
+import {card,kindOf,planted,rowPiece,cabbage,strawStack} from './crops.js'
 
 const key=(i,j)=>i*8192+j
 const seed=(i,j)=>mix(Math.imul(i,139117)+Math.imul(j,285161))
@@ -126,7 +128,7 @@ export function farmland(data,index,small){
   // Fields are sown row by row: one can take 40 ms.
   function* sow(b,strip,k,f,crop,dx,dz,clear,far){
     const {a:A,b:B,c:C,d:D,count}=strip,ring=[lerp(A,B,k/count),lerp(C,D,k/count),lerp(C,D,(k+1)/count),lerp(A,B,(k+1)/count)]
-    const heads=crop<48,spacing=.53+.44*((crop/255*3.757)%1)
+    const heads=!kindOf(crop),spacing=.53+.44*((crop/255*3.757)%1)
     const across=ring.map(([x,z])=>x*dx+z*dz),low=Math.min(...across),high=Math.max(...across)
     const every=far?small?4:3:small?2:1,piece=heads?far?1.9:.58:far?4.6:small?2.6:2.3
     for(let n=Math.ceil((low+.3)/spacing);n*spacing<high-.3;n++){
@@ -156,6 +158,7 @@ export function farmland(data,index,small){
     }
   }
   function* ground(batch,i,j){
+    kilnsIn(batch,i,j)
     const {brick,strips}=parcels(i,j)
     if(brick){batch.cut(brick.map(p=>[...p,0,p[0]/1.61,p[1]/1.61]),0xf0e7db,36);return}
     // Longitudinal breaks are in the shader, keeping the distant terrain
@@ -196,10 +199,11 @@ export function farmland(data,index,small){
       bank(batch,p,v,clear,seed+7)
       if(k===count-1)bank(batch,q,u,clear,seed+13)
       const x=(p[0]+q[0]+u[0]+v[0])*.25,z=(p[1]+q[1]+u[1]+v[1])*.25
-      if(((crop>=182&&crop<216)||crop>229)&&f%5===0&&clear(x,z,1.9)){
+      const kind=kindOf(crop)
+      if((kind===4||crop>LAND.bands[5]-3)&&f%5===0&&clear(x,z,1.9)){
         const l=index.nearest(x,z)
         if(l&&(l.d<14||f%13===0)){
-          if(crop>=182&&crop<216)strawStack(batch,x,z,turn*Math.PI/255,f)
+          if(kind===4)strawStack(batch,x,z,turn*Math.PI/255,f)
           else materials(batch,x,z,turn*Math.PI/255,f)
         }
       }
@@ -211,34 +215,39 @@ export function farmland(data,index,small){
   return {ground,dress,enclosed}
 }
 
-// A low trapezoid mud bund (three faces per segment), subdivided by terrain
-// and broken wherever a farm track crosses it.
+// A bund between two plots: a hand-built ridge of clods that wanders, sinks where
+// feet cross it and carries grass on its back. Broken wherever a track or a house is.
+const wave=(x,z)=>Math.sin(x*1.13+z*.71)*.5+Math.sin(z*1.87-x*.93+2)*.3+Math.sin(x*3.1+z*2.7)*.2
 function bank(b,p,end,clear,r){
-  const dx=end[0]-p[0],dz=end[1]-p[1],L=Math.hypot(dx,dz),steps=Math.ceil(L/3.2)
+  const dx=end[0]-p[0],dz=end[1]-p[1],L=Math.hypot(dx,dz),steps=Math.ceil(L/2.4)
   if(L<1)return
-  const ax=-dz/L,az=dx/L
-  const face=(f,t,w1,h1,w2,h2,c)=>{
-    const P=[f[0]+ax*w1,f[1]+az*w1],Q=[t[0]+ax*w1,t[1]+az*w1],R=[t[0]+ax*w2,t[1]+az*w2],S=[f[0]+ax*w2,f[1]+az*w2]
-    b.cut([[...P,h1,0,0],[...Q,h1,L/2,0],[...R,h2,L/2,.35],[...S,h2,0,.35]],c,46)
+  const ux=dx/L,uz=dz/L,ax=-uz,az=ux
+  // Height and half width across: soil, shoulder, crown, shoulder, soil.
+  const cut=(t,taper)=>{
+    const x=p[0]+dx*t,z=p[1]+dz*t,w=wave(x,z),off=.10*wave(x*1.7+9,z*1.7),hh=(.115+.05*w)*taper,half=.27+.07*wave(z,x)
+    return [[-1.25-.35*wave(x*2.3,z*3.1),-.03],[-.50,.60*hh],[.06*w,hh],[.52,.56*hh],[1.25+.35*wave(z*2.9,x*2.1),-.03]].map(([u,h])=>[[x+ax*(u*half+off),z+az*(u*half+off)],h,u])
   }
-  const run=(from,to)=>{
-    const n=Math.max(1,Math.round(Math.hypot(to[0]-from[0],to[1]-from[1])/3.2))
-    for(let j=0;j<n;j++){
-      const f=lerp(from,to,j/n),t=lerp(from,to,(j+1)/n),q=mix(r+j*19)
-      const w=.19*((q&15)/15*.24+.88),top=.085+((q>>4&15)/15)*.028
-      const cSide=tint(0xc9be9f,.88+((q>>8)&15)*.010)
-      face(f,t,w,-.035,0,top,tint(0xded4b8,.90+((q>>12)&15)*.008))
-      face(f,t,0,top,-w,-.035,cSide)
-    }
-  }
-  let start=-1
+  const slope=[-.34,-.44,0,.44,.34]
+  let last=null,lastT=0
   for(let k=0;k<=steps;k++){
-    if(k<steps&&clear(p[0]+dx*(k+.5)/steps,p[1]+dz*(k+.5)/steps,1.55)){
-      if(start<0)start=k
-    }else if(start>=0){
-      run(lerp(p,end,start/steps),lerp(p,end,k/steps))
-      start=-1
+    const t=k/steps,here=clear(p[0]+dx*t,p[1]+dz*t,1.55)
+    if(!here){last=null;continue}
+    const ends=!last||k===steps||!clear(p[0]+dx*(k+1)/steps,p[1]+dz*(k+1)/steps,1.55)
+    const now=cut(t,ends?.45:1)
+    if(last)for(let q=0;q<4;q++){
+      const id=q===1||q===2?45:46,tone=id===45?0xcfd0c2:tint(0xb9bcb8,.9+((r+k)%7)*.018)
+      const u=lastT*L/2.4,v=t*L/2.4
+      for(const [c,h,j,w] of [[...last[q],q,u],[...last[q+1],q+1,u],[...now[q+1],q+1,v],[...last[q],q,u],[...now[q+1],q+1,v],[...now[q],q,v]].map(([c,h,,j,w])=>[c,h,j,w]))
+        b.vert(c,h,tone,id,w,j*.11,[ax*slope[j],1,az*slope[j]])
     }
+    if(last&&!ends){
+      const f=mix(r+k*37)
+      for(let n=0;n<(f%3===0?1:2);n++){
+        const g=mix(f+n*71),s=lastT+(t-lastT)*((g&255)/255),o=((g>>8&15)/15-.5)*.42,dry=(g>>12&7)/7
+        card(b,p[0]+dx*s+ax*o,p[1]+dz*s+az*o,.03,(g>>4)%628/100,.16+(g>>16&3)*.08,.15+(g>>18&7)*.026,.26+(g>>21&3)*.07,.03,.05,3+g%150,9+g%150,1,[.8,1],dry>.45?0xb9a970:0x7c8f52,dry>.45?112:110,.5)
+      }
+    }
+    last=now;lastT=t
   }
 }
 function materials(b,x,z,a,f){

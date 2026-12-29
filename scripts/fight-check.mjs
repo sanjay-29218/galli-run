@@ -112,4 +112,17 @@ assert(protectedAdult.jump&&!protectedAdult.fight)
 session.mount('taxi',[-254,205],0)
 fights.tick(1/60,{...session.state(),speed:11})
 assert(!protectedAdult.fight)
+// Killed on the ground beside the airfield: the aircraft stays there and stays on the map.
+// Killed in the air: it goes home.
+pool.length=0
+for(const [kind,y,home] of [['heli',0,0],['heli',60,1]]){
+  const marks=[],homes=[]
+  const last=streetFights({session,world,index,jobs,audio:{play(){}},notify(){},places,release(){},way:{clear(){}},goHome:a=>homes.push(a.kind),parkAir:(...a)=>marks.push(a)})
+  session.abandon();session.visit([4955,505]);session.mount(kind,[4955,505],0,y);parked=null
+  session.state().ride.landed=!y
+  assert.equal(!session.leavable(),!!home)
+  for(let i=0;i<9&&!last.down;i++){last.crash(30);for(let j=0;j<30&&!last.down;j++)last.tick(1/60,session.state())}
+  assert(last.down);assert.equal(session.state().ride,null)
+  assert.equal(homes.length,home);assert.equal(marks.length,1-home);assert.equal(!!parked,!home)
+}
 console.log('Health, knockout and fee, combo, defence, protected roles and first dodge, 6 vehicles, ejection and remount passed.')

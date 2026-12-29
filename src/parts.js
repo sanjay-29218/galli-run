@@ -4,6 +4,7 @@
 //   needs  packs it cannot do without; if this device leaves one out, the part is left out
 //   extra  finer packs it takes if they are here; it goes on without one that fails
 //   after  parts that must stand before it
+//   fetch  its packs' place in the queue, when a slow line should bring them sooner than its turn
 //   first  goes before the others; later: after everything that shapes the street
 export function inParts(nextFrame,kit=globalThis.galliPacks){
   const list=[]
@@ -26,7 +27,7 @@ export function inParts(nextFrame,kit=globalThis.galliPacks){
   function run(){
     list.sort((a,b)=>!!b.first-!!a.first||!!a.later-!!b.later)
     kit?.prune()
-    list.forEach((p,i)=>{kit?.ahead(p.needs,4+i*.1);kit?.ahead(p.extra,(p.later?4:4.05)+i*.1)})
+    list.forEach((p,i)=>{const at=p.fetch??4+i*.1;kit?.ahead(p.needs,at);kit?.ahead(p.extra,p.fetch?at+.05:(p.later?4:4.05)+i*.1)})
     kit?.open()
     let main,mainFailed,whole,failed,fault
     run.main=new Promise((r,j)=>{main=r;mainFailed=j})

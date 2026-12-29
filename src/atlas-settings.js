@@ -6,7 +6,7 @@ export function preferences(world,audio,setMute){
   let stored
   try{stored=JSON.parse(localStorage.getItem(key))}catch{}
   // The welcome controls are already live. Keep changes made during loading.
-  const {character,look}=stored??{}
+  const {look}=stored??{},character=heroes.find(h=>h.id===stored?.character)?.id
   if(!$('soundOn').checked)setMute()
   let style=['natural','warm','mono'].includes(look)?look:'natural'
   function save(){

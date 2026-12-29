@@ -119,6 +119,8 @@ const start=performance.now()
   }
   assert(chased&&left.events().some(e=>e[0]==='bark'))
 }
+// The time this thread really worked, where Node can say it: waiting for a busy processor is not slowness.
+const worked=process.threadCpuUsage?()=>{const {user,system}=process.threadCpuUsage();return (user+system)/1000}:()=>performance.now()
 const counts={},sounds={}
 for(const small of [false,true]){
   const scene=new T.Scene(),draw=animalRenderer(scene,{'animal-valley':{scene:art}},{},small)
@@ -134,9 +136,9 @@ for(const small of [false,true]){
       camera.position.x=p[0];camera.position.z=p[1]
       car.x=x+Math.sin(t*.71)*12;car.z=z+Math.cos(t*.37)*6
       env.ride=t%37<13;env.hour=(12+t/25)%24;env.rain=+(t%30<6)
-      const before=performance.now()
+      const before=worked()
       h.update(p,camera,dt,env);draw(h.actors,h.birds,t)
-      elapsed+=performance.now()-before;frames++
+      elapsed+=worked()-before;frames++
       let n=0,d=0
       for(const m of scene.children)if(m.visible){
         d+=2;n+=(m.isInstancedMesh?m.count*m.geometry.index.count:m.geometry.drawRange.count)*2/3

@@ -1,4 +1,4 @@
-import {readFileSync,statSync} from 'node:fs'
+import {existsSync,readFileSync,statSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {strict as assert} from 'node:assert'
 import {network,field,length,pathTo,walker} from '../src/navigation.js'
@@ -27,6 +27,8 @@ for(const name of ['bikes-pro','cars-pro','big-pro','scooters-pro','fleet-view']
 
 const data=valley(),index=cityIndex(data,places)
 const graph=network(data.nodes,data.roads,within(data)), [spawn,shop,goal]=data.stops
+// The way to the two stops, as the page shares it between its sessions.
+const fields=[field(graph,shop),field(graph,goal)]
 assert.ok(data.count>240000);assert.ok(data.roads.length>20000)
 // Footprints unpack to sound shapes, in their own map tile.
 let seen=0
@@ -56,7 +58,7 @@ assert.ok(ring.length>80);assert.ok(ring.every(r=>r[3].every(n=>Number.isFinite(
 const sectors=new Set(ring.flatMap(r=>r[3]).map(n=>Math.floor((Math.atan2(data.nodes[n][0]-1100,data.nodes[n][1]-600)+Math.PI)/(Math.PI/12))))
 assert.ok(sectors.size>=24,'gap in the Ring Road')
 for(const fps of [15,24,30,60,120]){
- const session=newSession(data,index,graph)
+ const session=newSession(data,index,graph,fps===15?undefined:fields)
  assert.ok(session.stamps.every(Number.isFinite))
  assert.equal(session.go(-1),false)
  assert.equal(session.go(dead),false)
@@ -83,7 +85,7 @@ for(const fps of [15,24,30,60,120]){
  assert.equal(session.state().phase,0)
  assert.equal(session.state().travel,0)
 }
-const bonus=newSession(data,index,graph)
+const bonus=newSession(data,index,graph,fields)
 assert.equal(bonus.go(bonus.stamps[1]),true)
 for(let i=0;i<12000;i++)bonus.step(1/60)
 assert.equal(bonus.state().stamps.size,1)
@@ -106,7 +108,7 @@ let seed=+process.env.SEED||7
 const random=()=>(seed=seed*16807%2147483647)/2147483647
 let offLane=0,trapped=0
 for(let trip=0;trip<24;trip++){
- const s=newSession(data,index,graph)
+ const s=newSession(data,index,graph,fields)
  // Start from a different street each time.
  s.go(route[(trip*2)%50]);for(let i=0;i<12000&&s.state().auto;i++)s.step(1/60)
  let a=random()*6.28,here=s.state().pos
@@ -123,7 +125,7 @@ for(let trip=0;trip<24;trip++){
 }
 assert.ok(offLane>5);assert.equal(trapped,0)
 // The whole delivery can be walked by hand, following the arrows.
-const hand=newSession(data,index,graph)
+const hand=newSession(data,index,graph,fields)
 for(let i=0;i<30000&&hand.state().phase<2;i++){
  const s=hand.state(),ahead=[s.rail,...hand.route().map(n=>data.nodes[n])]
  let target=ahead.at(-1),left=1.2
@@ -132,7 +134,7 @@ for(let i=0;i<30000&&hand.state().phase<2;i++){
 }
 assert.equal(hand.state().phase,2);assert.ok(hand.state().stamps.size<=1)
 // Furniture is solid but never traps the player.
-const crate=newSession(data,index,graph),from=crate.state().pos
+const crate=newSession(data,index,graph,fields),from=crate.state().pos
 crate.obstacles=()=>[[from[0]+2,from[1],.5]]
 for(let i=0;i<180;i++)crate.step(1/60,[1,0,PACE])
 assert.ok(length(crate.state().pos,[from[0]+2,from[1]])>.78)
@@ -141,7 +143,7 @@ let quickest=0,crashes=0
 for(const kind of Object.keys(BIKES)){
  const top={}
  for(let trip=0;trip<8;trip++){
-  const s=newSession(data,index,graph)
+  const s=newSession(data,index,graph,fields)
   s.go(route[(trip*7)%50]);for(let i=0;i<12000&&s.state().auto;i++)s.step(1/60)
   s.mount(kind,s.state().pos,random()*6.28)
   let steer=0,throttle=1,drift=false,boost=false
@@ -175,7 +177,7 @@ for(const [kind,k] of Object.entries(BIKES)){
 for(const p of places){
  for(const poly of p.solids??[])assert.ok(poly.length>2&&poly.every(q=>q.length>=2&&q.slice(0,2).every(Number.isFinite)),p.name)
  for(const [x,z] of p.stops??[]){
-  const s=newSession(data,index,graph);s.visit([x,z])
+  const s=newSession(data,index,graph,fields);s.visit([x,z])
   assert.ok(length(s.state().pos,[x,z])<1.5,p.name+' arrival is blocked at '+[x,z])
   let moved=0
   for(let a=0;a<8;a++){s.visit([x,z]);for(let i=0;i<120;i++)s.step(1/60,[Math.sin(a*.785),-Math.cos(a*.785),PACE]);moved=Math.max(moved,length(s.state().pos,[x,z]))}
@@ -183,10 +185,14 @@ for(const p of places){
  }
 }
 // A jump goes up and comes back down.
-const hop=newSession(data,index,graph);assert.ok(hop.jump());let peak=0
+const hop=newSession(data,index,graph,fields);assert.ok(hop.jump());let peak=0
 for(let i=0;i<120;i++){hop.step(1/60);peak=Math.max(peak,hop.state().y)}
 assert.ok(peak>.5&&peak<1.2);assert.equal(hop.state().y,0);assert.equal(hop.state().airborne,false)
-const file=readFileSync(process.env.GALLI_OUT||'dist/Galli-Run.html')
-assert.ok(file.length<64000000)
-assert.doesNotMatch(file.toString(),/<script[^>]+src=|<link rel="stylesheet"/)
-console.log('OK:',data.count,'buildings, Ring Road loop, 59 route nodes, movement at 5 rates, detour, stamps, free walking, solid walls, jumping, riding,',places.length,'places, offline file')
+// The one file with everything inside, once it has been built.
+const page=process.env.GALLI_OUT||'dist/Galli-Run.html',built=!!process.env.GALLI_OUT||existsSync(page)
+if(built){
+  const file=readFileSync(page)
+  assert.ok(file.length<64000000)
+  assert.doesNotMatch(file.toString(),/<script[^>]+src=|<link rel="stylesheet"/)
+}else console.log('NOT CHECKED: the built page, for there is none in dist/')
+console.log('OK:',data.count,'buildings, Ring Road loop, 59 route nodes, movement at 5 rates, detour, stamps, free walking, solid walls, jumping, riding,',places.length,built?'places, offline file':'places')

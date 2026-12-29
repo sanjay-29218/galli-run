@@ -23,7 +23,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm test
+      # The full set (npm test) takes longer than a publication may.
+      - run: node scripts/check.mjs
       # The online folder loads in pieces; the single file lies beside it as a download.
       - run: cp dist/Galli-Run.html dist/site/Galli-Run.html
       - uses: actions/configure-pages@v6

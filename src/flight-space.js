@@ -1,6 +1,6 @@
 // Flight obstacles that have no building footprint. Use the same trees and
 // wires that the scene draws. Long spans are indexed in each crossed cell.
-const crowns={pipal:[14,5],jacaranda:[11,4],bottlebrush:[6,2],silkoak:[17,2.5],pine:[18,2.5],ashoka:[9,1.3],camphor:[10,3.5],palm:[7,2],bamboo:[9,2]}
+const crowns={pipal:[14,5],jacaranda:[11,4],bottlebrush:[6,2],silkoak:[17,2.5],pine:[18,2.5],ashoka:[9,1.3],camphor:[10,3.5],palm:[7,2],bamboo:[9,2],eucalyptus:[21,2.6],bare:[11,3]}
 const cell=x=>Math.floor(x/16)
 export function airspace(trees,parked,traffic){
   const spans=new Map()

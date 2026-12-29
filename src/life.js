@@ -68,7 +68,7 @@ export function streetLife(scene,uniforms,index,list,open,play){
   const small=list.length<=32,draw=accessories(scene,uniforms,small)
   const routes=new Map(),reserved=[]
   let t=0,last=[Infinity,Infinity],night=false,rain=false,dawn=false,refresh=0
-  function plan(p,reset){
+  function plan(p,reset,seen){
     const jobs=[]
     let nearestPlace
     for(const place of index.places??[]){
@@ -167,18 +167,18 @@ export function streetLife(scene,uniforms,index,list,open,play){
       const j=jobs.findIndex(s=>s.id?s.id===w.job.id:s.x===w.job.x&&s.z===w.job.z)
       if(!reset&&!w.sleep&&j>=0){
         w.job=jobs.splice(j,1)[0]
-      }else if(reset||w.sleep||near(p,w.job)>34||!w.reaction&&(w.job.stool||w.job.route||night)){
+      }else if(reset||w.sleep||(near(p,w.job)>34||!w.reaction&&(w.job.stool||w.job.route||night))&&!seen(w)){
         w.job=null;w.live=false
       }
     }
     jobs.sort((a,b)=>!!b.kind-!!a.kind||near(p,a)-near(p,b))
     for(const job of jobs){
-      const free=w=>!w.entry&&!w.dead&&!w.fight&&!w.sleep&&!w.job&&(!w.live||dist(p,...w.pos)>18)&&w.kind!=='M05'&&
+      const free=w=>!w.entry&&!w.dead&&!w.fight&&!w.sleep&&!w.job&&(!w.live||dist(p,...w.pos)>18&&!seen(w))&&w.kind!=='M05'&&
         !list.some(o=>o!==w&&o.live&&o.kind===w.kind&&dist(o.pos,job.x,job.z)<25)
       // Every spot draws its own people, or the same four stand at each temple.
       const from=Math.abs(Math.round(job.x*7.3+job.z*13.7))%list.length,others=list.slice(from).concat(list.slice(0,from))
       const w=(job.kind&&others.find(w=>free(w)&&w.kind===job.kind))||
-        others.find(w=>free(w)&&(!job.seat||/^M(?!14|15)/.test(w.kind))&&(job.route||w.kind!=='M14'))
+        others.find(w=>free(w)&&!(w.kind==='M08'&&/sort|call|offer/.test(job.type))&&(!job.seat||/^M(?!14|15)/.test(w.kind))&&(job.route||w.kind!=='M14'))
       if(!w)continue
       w.live=w.newPose=true;w.still=!job.route;w.job=job;w.prayerDelay=0
       w.paved=false;w.cross=null;w.kerb=w.jump=w.twist=w.hop=0;w.off2=[0,0]
@@ -189,7 +189,8 @@ export function streetLife(scene,uniforms,index,list,open,play){
     for(const w of list)if(w.job)reserved.push(w)
   }
   let vendors=[]
-  function prepare(p,dt,first,hour,goods){
+  function prepare(p,dt,first,hour,goods,seen=()=>false){
+    const gone=w=>first||!seen(w)
     t+=dt;refresh-=dt;vendors=goods
     const dark=hour<5||hour>=20,early=hour>=5&&hour<8.25
     rain=uniforms.wet?.value>.33
@@ -197,13 +198,13 @@ export function streetLife(scene,uniforms,index,list,open,play){
       night=dark;dawn=early;refresh=first?.5:4;last=[...p]
       for(const w of list){
         // A lower level keeps every so many-th place in the crowd empty, once nobody would see them go.
-        const porter=w.kind==='M05'&&!goods.some(s=>near(p,s)<32)&&(first||!w.live||dist(p,...w.pos)>30)
-        const few=share('people',small),spare=porter||few<1&&(w.rank??w.id)*.618034%1>=few&&(w.sleep||first||!w.live||dist(p,...w.pos)>25)
-        w.sleep=!w.entry&&!w.dead&&!w.fight&&(spare||night&&(w.rank??w.id)%5<2&&w.kind!=='F05'&&w.kind!=='M14')
+        const porter=w.kind==='M05'&&!goods.some(s=>near(p,s)<32)&&(first||!w.live||dist(p,...w.pos)>30&&gone(w))
+        const few=share('people',small),spare=porter||few<1&&(w.rank??w.id)*.618034%1>=few&&(w.sleep||first||!w.live||dist(p,...w.pos)>25&&gone(w))
+        w.sleep=!w.entry&&!w.dead&&!w.fight&&(spare||night&&(w.sleep||gone(w))&&(w.rank??w.id)%5<2&&w.kind!=='F05'&&w.kind!=='M14')
         if(w.sleep)w.live=w.root.visible=false
       }
-      plan(p,first)
-      for(const w of list)if(w.kind==='M14'&&!w.job&&!w.entry&&!w.fight&&!w.dead&&(first||!w.live||dist(p,...w.pos)>30)){
+      plan(p,first,seen)
+      for(const w of list)if(w.kind==='M14'&&!w.job&&!w.entry&&!w.fight&&!w.dead&&(first||!w.live||dist(p,...w.pos)>30&&gone(w))){
         w.sleep=true;w.live=w.root.visible=false
       }
     }

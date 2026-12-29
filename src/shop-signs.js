@@ -1,7 +1,7 @@
 import {Q} from './quality.js'
 import * as T from 'three'
 import {base,shops,title} from './shop-data.js'
-import {frontage,stupaInfo,stupaShops} from './shop-bays.js'
+import {frontage,stupaInfo,stupaShops,overPassage} from './shop-bays.js'
 import {houses} from './places/boudhanath.js'
 import {ringPoints} from './batch.js'
 import {plan} from './houses-plan.js'
@@ -37,8 +37,12 @@ export function atShop([x,z]){
 
 // One layer per sign. Three uploads only the dirty layers, so a new storefront
 // never forces a full atlas transfer. Slot numbers stay fixed until eviction.
-export function shopSigns(scene,data,lit,small){
+export function shopSigns(scene,data,lit,small,index){
   const limit=small?32:64,reach=small?32:48
+  const hung=n=>{
+    const arch=n<base&&index?.opening(data.building(n)),all=boards(data,n)
+    return arch?all.filter(p=>!overPassage(p,arch)):all
+  }
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H
   const c=canvas.getContext('2d',{willReadFrequently:true})
   const tex=new T.DataArrayTexture(new Uint8Array(W*H*4*limit),W,H,limit)
@@ -123,7 +127,7 @@ export function shopSigns(scene,data,lit,small){
       const keep=new Map(),list=[],range=reach*Q.signs
       function add(n){
         if(!shops.has(n))return
-        const set=cache.get(n)??boards(data,n)
+        const set=cache.get(n)??hung(n)
         keep.set(n,set)
         for(const p of set){
           p.dist=(p.x-x)**2+(p.z-z)**2

@@ -186,6 +186,7 @@
     <label class="forMouse">Mouse turns the view<input id="mouseLook" type="checkbox" checked></label>
     <label class="forMouse">Mouse speed<input id="mouseSpeed" type="range" min="30" max="250" value="100"></label>
   </details>
+  <button id="lobbyFeedback" type="button" hidden>Send feedback</button>
   <p id="deviceNote" aria-live="polite"></p>
   </div>
   <p class="keycaps"><span><kbd>W A S D</kbd>walk</span><span><kbd>Shift</kbd>sprint</span><span><kbd>Space</kbd>jump</span><span><kbd>E</kbd>ride</span><span><kbd>M</kbd>map</span><span><kbd>C</kbd>camera</span></p>
@@ -232,6 +233,7 @@
   <button id="flyBtn" hidden><svg><use href="#view"/></svg>Test flight (X)</button>
   <button id="controlsBtn" aria-expanded="false" aria-controls="controls"><svg><use href="#help"/></svg>Controls</button>
  </div>
+ <button id="pauseFeedback" hidden>Send feedback or an idea</button>
  <div id="pauseSettings"></div>
  <section id="controls" hidden>
   <table class="keys" aria-label="Keyboard and touch controls">
@@ -254,6 +256,7 @@
     <tr><th>Map</th><td>M or Esc to close · drag or arrows to pan · scroll or + / − to zoom</td><td>Map · drag · pinch</td></tr>
     <tr><th>Auto-run</th><td>T</td><td>Auto</td></tr>
     <tr><th>Pause / mute</th><td>Esc / N</td><td>Pause / Sound</td></tr>
+    <tr id="feedbackKey" hidden><th>Send feedback</th><td>I</td><td>Pause, then Send feedback</td></tr>
     <tr><th>Other</th><td>R restart · P performance · G radio</td><td>Reset · Meter · Radio</td></tr>
    </tbody>
   </table>

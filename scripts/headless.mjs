@@ -17,7 +17,7 @@ export async function openBrowser(headless=true){
 export async function capturePage(browser,w=1440,h=900,opening=false){
  const p=await browser.newPage({viewport:{width:w,height:h},deviceScaleFactor:1})
  // A machine without a graphics chip draws the first pictures very slowly.
- if(process.env.GALLI_GPU==='software')p.setDefaultTimeout(240000)
+ if(process.env.GALLI_GPU==='software')p.setDefaultTimeout(Math.max(240,.8*(process.env.GALLI_LIMIT||0))*1000)
  p.on('console',msg=>{if(['warning','error'].includes(msg.type()))console.log(msg.text().slice(0,1200))})
  p.on('pageerror',e=>console.error(e))
  // Pictures and checks compare one level; the automatic one follows the load of this machine.
@@ -27,6 +27,14 @@ export async function capturePage(browser,w=1440,h=900,opening=false){
  await p.evaluate(()=>document.fonts.ready)
  if(!opening)await p.evaluate(()=>document.getElementById('loading').remove())
  return p
+}
+// For rules, not pictures, on a machine without a graphics chip: the game runs in full, but
+// nothing is drawn until `renderScene` is set. Add it before the page opens.
+export function undrawn(){
+  for(const name of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){
+    const draw=WebGL2RenderingContext.prototype[name]
+    WebGL2RenderingContext.prototype[name]=function(...a){if(window.renderScene)return draw.apply(this,a)}
+  }
 }
 // No headless browser hands over the mouse, so the page gets a stand-in that keeps the same
 // rules: ask with a recent click, wait a second after Escape, movement goes to the element.

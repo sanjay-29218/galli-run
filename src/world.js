@@ -1,3 +1,5 @@
+import {mapUniforms,paintMap} from './far-map.js'
+import {airfield} from './land-verge.js'
 import {Q,recipe,choose,room,furnished,gpuName} from './quality.js'
 import {depthFirst,paysOff} from './depth-first.js'
 import {cityMaterial,citySurface} from './quality-shaders.js'
@@ -77,7 +79,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
   const shadow=sunlight(renderer,small),contact=occlusion(data,index,small)
   const uniforms={...terrainUniforms,...shadow.uniforms,...beams.uniforms,...pools.uniforms,
     living:{value:textures.living},shops:{value:textures.shops},lanes:{value:textures.lanes},
-    heritage:{value:textures.heritage},materials:{value:textures.materials},scans:{value:textures.ground},relief:{value:textures.relief},time:{value:0},density:{value:contact.tex},patchAt:{value:contact.at},
+    heritage:{value:textures.heritage},materials:{value:textures.materials},scans:{value:textures.ground},relief:{value:textures.relief},time:{value:0},...mapUniforms(textures.ground.userData.spare),density:{value:contact.tex},patchAt:{value:contact.at},
     hero:{value:new T.Vector2()},lens:{value:new T.Vector4()},sunPower:{value:1},
     fogColor:{value:new T.Color()},wet:{value:0},night,sight:{value:230}}
   const ambient=new T.HemisphereLight(0xdfe9f7,0x9a8674,2.1)
@@ -116,8 +118,8 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
   const crowdList=[]
   let furnish=null,green=null,forest=null,crowd=null,silhouettes=null,traffic=null,air=null,animals=null,signs=null,famous=null,markers=null,rain=null,glows=null,wares=null
   index.airspace=airspace(()=>green?.source,()=>air?.parked??[],()=>planes)
-  let dirtyBuildings=false,crowdFirst=true,initialDraw=true
-  const crowdApi={all:()=>crowdList,near:(x,z,out=[])=>crowd?crowd.near(x,z,out):out,busy:(x,z)=>crowd?crowd.busy(x,z):0,play:(...a)=>crowd?.play(...a)}
+  let furnishedAt=[1e9,1e9],dirtyBuildings=false,crowdFirst=true,initialDraw=true
+  const crowdApi={all:()=>crowdList,near:(x,z,out=[])=>crowd?crowd.near(x,z,out):out,busy:(x,z)=>crowd?crowd.busy(x,z):0,play:(...a)=>crowd?.play(...a),rejoin:w=>crowd?.rejoin(w)}
   // The hills belong to the first picture; their shapes were begun on the way here.
   await sky.ready
   const warmup=warmGraphics(renderer,scene,camera,[mat,hazy,crops,...water.materials],textures,()=>Promise.all([post.warm(),water.warm(),Q.depth&&solid.warm(camera)]),()=>shadow.warm(buildings,people),art.preupload)
@@ -163,6 +165,8 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       const {part,here,names,run}=inParts(nextFrame),glb=names=>names.map(n=>n+'.glb')
       let cabin=null
       // 0. Finish full 640 m ambient-occlusion patch in tiny slices.
+      // land: the city from above, for every flight (far-map.js), once the street has its people and cars.
+      part('map',{after:['traffic','crowd'],later:true},()=>paintMap({renderer,texture:textures.ground,uniforms,data,small,pause:nextFrame,extra:airfield}))
       part('ground',{},()=>contact.finishWarm(initial.state.pos,pace))
       if(!small)part('courier',{needs:['heroHD.glb']},()=>warmCourier(art,renderer,nextFrame))
       // 1. Props & bikes around Kasthamandap first.
@@ -192,7 +196,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       }
       madeFurnish.update(focus(),0)
       await warm(propGroup,g=>shadow.warm(g,null))
-      buildings.add(propGroup);furnish=madeFurnish;dirtyBuildings=true
+      buildings.add(propGroup);furnish=madeFurnish;furnishedAt=[...focus()];dirtyBuildings=true
       })
       // The goods of the old lanes stand between what is there already.
       if(!small)part('lanes',{needs:['bazaar'],after:['props']},async()=>{
@@ -218,7 +222,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       })
       // 3. Pedestrians & batched depth shadows.
       const avatars=['C01','C02','C03','C04','F02','F03','F05','F06','F08','F14','M02','M03','M05','M07','M08','M14','M15','M17']
-      part('crowd',{needs:glb(['male','female',...avatars]),extra:small?[]:glb(avatars.map(n=>n+'HD'))},async()=>{
+      part('crowd',{needs:glb(['male','female',...avatars]),fetch:3.9,extra:small?[]:glb(avatars.map(n=>n+'HD'))},async()=>{
       await loadBatch(['male','female',...avatars])
       if(!small)await loadBatch(avatars.map(name=>name+'HD').filter(n=>here(n+'.glb')))
       await warmWeaves(pace)
@@ -304,7 +308,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       })
       part('signs',{},async()=>{
       const signsGroup=new T.Group();signsGroup.matrixAutoUpdate=signsGroup.matrixWorldAutoUpdate=false
-      const madeSigns=shopSigns(signsGroup,data,lit,small)
+      const madeSigns=shopSigns(signsGroup,data,lit,small,index)
       await warm(signsGroup)
       scene.add(signsGroup);signs=madeSigns
       })
@@ -673,6 +677,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       smashed+=furnish.smash(p[0]+Math.sin(heading)*.6,p[1]-Math.cos(heading)*.6,vx,vz)
     }
     const m0=mine(0)&&furnish?.update(focus,dt),m1=mine(1)&&famous?.(focus,first||jumped&&whole,false,soon?10:3),m2=mine(2)&&forest?.update(focus,camera,dt,green.source)
+    if(m0)furnishedAt=[focus[0],focus[1]]
     green?.verge(camera.position,altitude)
     const m3=mine(3)&&wares?.(focus,hold?.eye?6:1.6,first&&!initialDraw&&Boolean(hold?.eye))
     const moved=Boolean(m0||m1||m2||m3||dirtyBuildings)
@@ -782,6 +787,8 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     get calm(){return calm||reduced.matches},
     toggleCalm(){calm=!calm;try{localStorage.setItem('galli-calm',calm?'1':'0')}catch{}return calm||reduced.matches},
     view(i){mode=i;orbit=0;pitch=0;zoom=1;reach=1;resize(width,height,ratio);try{localStorage.setItem('galli-view',i)}catch{}},
+    // Whether the parked vehicles and stalls of a place stand by now.
+    arrived:p=>!!furnish&&!!traffic&&Math.hypot(p[0]-furnishedAt[0],p[1]-furnishedAt[1])<8,
     contact:(ride,pos,h,result)=>traffic?.contact(ride,pos,h,result),
     obstacles(x,z,riding){
       const hits=furnish?furnish.near(x,z,riding):[]

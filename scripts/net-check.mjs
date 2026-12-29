@@ -131,7 +131,7 @@ async function rules(){
   }
   delete globalThis.location
   const path='/room/abcdefghij'
-  for(const origin of [null,'https://localhost:80','http://localhost.example','http://127.0.0.1:8888.attacker','https://sanjay-29218.github.io.example']){
+  for(const origin of [null,'https://localhost:80','http://localhost.example','http://127.0.0.1:8888.attacker','https://sanjay-29218.github.io.example','https://x.gallirun.pages.dev','https://gallirun.pages.dev.example']){
     const ws=new WS(server+path,{origin:origin??undefined})
     ws.on('error',()=>{})
     const [,response]=await once(ws,'unexpected-response')

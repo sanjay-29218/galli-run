@@ -11,8 +11,12 @@ export function clear(index,[x,z],r,ignore){
   })&&!index.inside(x,z,r)
 }
 const solids=new Map()
+// The build notes what a ready-made block puts in the way (src/blocks.js).
+let noted=null
+export const note=list=>{noted=list}
 const key=(i,j)=>i*8192+j
 export function solid([x,z],r){
+  noted?.push([x,z,r])
   const k=key(Math.floor(x/8),Math.floor(z/8))
   let list=solids.get(k)
   if(!list)solids.set(k,list=[])

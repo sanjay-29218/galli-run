@@ -1,5 +1,5 @@
 import {riverMask} from './streets-water.js'
-import {landShader} from './land-shader.js'
+import {landShader,lawnShader} from './land-shader.js'
 import {cropShader,pathDust} from './ground-near.js'
 import {CanvasTexture,LinearMipmapLinearFilter,Vector2} from 'three'
 import {TILE} from './valley.js'
@@ -153,7 +153,6 @@ export const fragment=`
   uniform sampler2D heritage;
   uniform sampler2D materials;
   uniform sampler2D density;
-  uniform highp sampler2DArray scans;
   uniform sampler2D streetAtlas;
   uniform highp sampler2DArray relief;
   uniform float time;
@@ -172,6 +171,11 @@ export const fragment=`
   varying vec2 vUV;
   varying float vTile;
   ${shadows}
+  // land: the last tiles turn into the map of the city (far-map.js), which lies in `scans`.
+  #define PLAN
+  #if LEVEL == 0
+  #define FLATREAD
+  #endif
   ${lighting}
   ${floodShader}
   ${cloudDeck}
@@ -391,13 +395,13 @@ export const fragment=`
     // At the far edge aerial() returns only the valley. Skip lighting,
     // facade and surface reads once the blend has reached exactly one.
     #ifndef CROPS
-    if(dist>=.94*sight){
+    if(dist>=(LEVEL==0?.86:.94)*sight){
       gl_FragColor=vec4(valley(vec3(vP.x,groundRise,vP.z),vec3(0.,1.,0.),fogColor,dist),1.);
       return;
     }
     #endif
     float above=vP.y-groundRise;
-    bool ground=above<.115 && face.y>.8;
+    bool ground=above<.115 && face.y>.8 || (id==45.||id==46.)&&above<.6&&face.y>.45; // land: earth banks too
     float shine=0.,rough=1.;
     bool shop=(id>=9.&&id<24.);
     bool wall=id<9.||(id>=24.&&id<=26.);
@@ -439,29 +443,22 @@ export const fragment=`
       if(id==65.||id==113.){
         ${landShader}
       }else{
-        tex=textureGrad(scans,vec3(vUV,layer),ux,uy).rgb;
+        // land: lawns take their own colour below.
+        bool sward=(id==45.||id==63.)&&face.y>.45;
+        if(!sward)tex=textureGrad(scans,vec3(vUV,layer),ux,uy).rgb;
         // Skip the relief map once its normal contribution has faded.
         detail=vec3(.5,.5,1.);
         if(closeDetail>0.)detail=textureGrad(relief,vec3(vUV,layer),ux,uy).rgb;
         // Break up the repeat on lawns and fields.
-        if(LEVEL==2&&closeDetail>0.&&(id==45.||id==62.||id==63.)){
+        if(LEVEL==2&&closeDetail>0.&&!sward&&(id==45.||id==62.||id==63.)){
           vec3 again=textureGrad(scans,vec3(vUV.yx*.37+.31,layer),uy*.37,ux*.37).rgb;
           tex=mix(tex,again,.45*closeDetail)*(1.+.36*closeDetail*(noise(vP.xz*.21)-.5));
         }
       }
-      if(LEVEL==2&&id==45.&&face.y>.7&&dist<125.){
-        vec2 g=vP.xz;
-        float dry=noise(g*.055)*.55+noise(g*.32)*.28+noise(g*2.1)*.17;
-        vec3 straw=textureGrad(scans,vec3(g/2.6,18.),px.xz/2.6,py.xz/2.6).rgb;
-        vec3 soil=textureGrad(scans,vec3(g/2.9,1.),px.xz/2.9,py.xz/2.9).rgb;
-        vec2 path=(g-patchAt)/640.;
-        float worn=textureLod(density,path,.8).g*(1.-smoothstep(.38,.49,max(abs(path.x-.5),abs(path.y-.5))));
-        tex=mix(tex*vec3(1.06,.92,.89),straw*vec3(1.06,.91,.87),smoothstep(.21,.68,dry));
-        tex=mix(tex,soil*.85,smoothstep(.49,.75,dry+.34*worn));
-      }
+      ${lawnShader}
       // Bumps from the scan, on whatever axes the texture runs along.
       vec2 tx=id==65.||id==113.?dFdx(vP.xz):ux,ty=id==65.||id==113.?dFdy(vP.xz):uy;
-      n=reliefNormal(n,px,py,tx,ty,(detail.xy-.5)*2.*closeDetail);
+      n=reliefNormal(n,px,py,tx,ty,(detail.xy-.5)*(id==45.||id==63.?3.2:2.)*closeDetail); // land: turf stands higher
       rough=detail.z;
       if(id==56.)shine=1.;
       else if(id==52.)shine=.22;

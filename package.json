@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/check.mjs"
+    "test": "node scripts/test-all.mjs fast"
   },
   "dependencies": {
     "fflate": "0.8.4",

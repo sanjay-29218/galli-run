@@ -51,11 +51,15 @@ function walk(s,from,to){
   }
   return leg(s,a,b)
 }
+// --part 1/3 takes every third lane, so three runs side by side cover them all.
+const [part,parts]=(process.argv[process.argv.indexOf('--part')+1]?.match(/^(\d+)\/(\d+)$/)?.slice(1)??[1,1]).map(Number)
+if(process.argv.includes('--part')&&!(part>=1&&part<=parts&&parts>1))throw new Error('--part needs something like 1/3')
 for(const p of places){
   const found=[],r=p.radius
   for(let i=Math.floor((p.at[0]-r)/64);i<=Math.floor((p.at[0]+r)/64);i++)for(let j=Math.floor((p.at[1]-r)/64);j<=Math.floor((p.at[1]+r)/64);j++)for(const l of index.lanesIn(i,j)){
     if(tested.has(l.id))continue
     tested.add(l.id)
+    if(tested.size%parts!==part-1)continue
     const len=Math.sqrt(l.d2),n=Math.ceil(len/.1);let last=null;seen++
     for(let k=0;k<=n;k++){
       const x=l.a[0]+l.dx*k/n,z=l.a[1]+l.dz*k/n,h=index.raised(x,z)??0
@@ -77,6 +81,7 @@ for(const p of places){
   }
   if(found.length){bad+=found.length;console.log(p.name,found.length);for(const f of found.slice(0,40))console.log('  ',JSON.stringify(f))}
 }
+if(!seen){console.log('No lanes were checked');process.exit(1)}
 console.log(seen,'lanes checked both ways,',bad,'blocked by places')
 console.log(external,'directions also blocked without places,',connected,'on the connected network (--all for details)')
 process.exit(bad?1:0)

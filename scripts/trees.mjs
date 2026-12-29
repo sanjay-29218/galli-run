@@ -59,9 +59,20 @@ function flower(p,t,r){
     }
   }
 }
+// A leafless winter spray: forked twigs, a few dead leaves left on them.
+function twigs(){
+  const grow=(p,a,l,w,n)=>{
+    const m=move(p,a+between(-.12,.12),l*.5),q=move(m,a+between(-.25,.25),l*.5),c=shade([112,96,80],between(.72,1.22))
+    line(p,m,w,c);line(m,q,w*.8,c)
+    if(!n){if(rnd()<.10)leaf(q,a+between(-1,1),between(15,25),between(4,7),[136,103,56]);return}
+    for(let i=0;i<3;i++)grow(i===1?m:q,a+(i-1)*between(.28,.62)+between(-.12,.12),l*between(.58,.84),w*.62,n-1)
+  }
+  for(const a of [-.62,-.2,.22,.6])grow([251+a*20,500],a,between(120,150),6.5,4)
+}
 function spray(t){
   const col=[[91,130,50],[76,105,58],[78,108,62],[96,125,66],[65,98,55],[103,133,58],[119,150,58],[85,121,42],
     [90,131,53],[78,116,45],[90,131,45],[55,107,46],[102,144,50],[72,113,53]][t]
+  if(t===12)return twigs()
   const stem=[101,83,49]
   if(t===5){
     // Rachis and alternating tapered palm pinnae, increasingly erect at the tip.
@@ -131,7 +142,7 @@ for(let t=0;t<16;t++){
 // Orthographic software rasterizer. Store neutral sky fill and local occlusion,
 // leaving directional light, time of day and haze to the runtime shader.
 const B=await sharp(bark).removeAlpha().raw().toBuffer()
-function bake({faces,width,height},angle){
+function bake({faces,width,height},angle,kind){
   const N=256,out=Buffer.alloc(N*N*4),depth=new Float32Array(N*N).fill(-Infinity)
   const C=cos(angle),S=sin(angle)
   for(const face of faces){
@@ -151,8 +162,9 @@ function bake({faces,width,height},angle){
         const tex=t<0?B:pixels,j=t<0?3*((~~(s*512)&511)+(~~(r*512)&511)*512):4*(ox+~~(d*s)+(oy+~~(d*r))*W)
         if(t>=0&&tex[j+3]<95)continue
         depth[i]=z
-        const k=(w*a[3]+u*b[3]+v*c[3])*(t<0?.65:1)
-        for(let l=0;l<3;l++)out[i*4+l]=Math.min(255,tex[j+l]*k)
+        const k=(w*a[3]+u*b[3]+v*c[3])*(t<0?.72:1),grey=t<0?.62*(tex[j]*.35+tex[j+1]*.5+tex[j+2]*.15):0
+        const tint=t!==-1?[1,1,1]:kind===13?[1.55,1.5,1.38]:kind===4?[1.06,.86,.72]:kind===8?[.92,1.12,.62]:[.94,.9,.86]
+        for(let l=0;l<3;l++)out[i*4+l]=Math.min(255,(t<0?tex[j+l]*.38+grey:tex[j+l])*tint[l]*k)
         out[i*4+3]=255
       }
     }
@@ -161,8 +173,8 @@ function bake({faces,width,height},angle){
 }
 for(const [i,{name,full,light}] of treeModels().entries()){
   console.log(name,full.faces.length*2,light.faces.length*2)
-  if(full.faces.length>1250||light.faces.length>=175)throw Error('Triangle budget exceeded')
-  for(let j=0;j<8;j++)paste(await bake(full,j*PI/4),i*128,1280+j*128,128)
+  if(full.faces.length>1225||light.faces.length>=170)throw Error('Triangle budget exceeded')
+  for(let j=0;j<8;j++)paste(await bake(full,j*PI/4,i),i*128,1280+j*128,128)
 }
 await sharp(pixels,{raw:{width:W,height:H,channels:4}}).webp({quality:82,alphaQuality:61,effort:4}).toFile(atlas)
 const sizes=[statSync(atlas).size,statSync(bark).size]

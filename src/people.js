@@ -7,6 +7,7 @@ import {rise,terrainUniforms,terrainVertex} from './terrain.js'
 import {elbow,TOUCH} from './elbow.js'
 import {impact} from './bump.js'
 import {avoid} from './footwork.js'
+import {footpath} from './navigation.js'
 import {streetLife} from './life.js'
 import {local,respondToGesture,expression as gestureFace} from './emotes.js'
 import {expressivePose,gestures,strapGesture,pilgrim,actions} from './life-pose.js'
@@ -16,6 +17,7 @@ import {rider,transfer} from './rider.js'
 import {streetObstacles,streetObstacleHit} from './streets-edge.js'
 import {helmet} from './runner-seats.js'
 import {dress,wardrobe,packCloth} from './skin.js'
+import {gait} from './gait.js'
 
 const TAU=Math.PI*2,PELVIS='Bip01_Pelvis'
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp
@@ -637,7 +639,7 @@ function createClipPlayer(rig,compiledClips){
     for(let i=0;i<c.constQuat.length;i+=5){const target=byName.get(c.constQuat[i]);if(target)constQuat.push({target,x:c.constQuat[i+1],y:c.constQuat[i+2],z:c.constQuat[i+3],w:c.constQuat[i+4]})}
     for(const tr of c.dynPos){const target=byName.get(tr.bone);if(target)dynPos.push({...tr,target})}
     for(const tr of c.dynQuat){const target=byName.get(tr.bone);if(target)dynQuat.push({...tr,target})}
-    bound[name]={duration:c.duration,constPos,constQuat,dynPos,dynQuat}
+    bound[name]={name,duration:c.duration,constPos,constQuat,dynPos,dynQuat}
   }
   let curr=null,currT=0,currScale=1,prev=null,prevT=0,prevScale=1,fadeT=0,fadeDur=0,switched=false
   return {
@@ -645,6 +647,7 @@ function createClipPlayer(rig,compiledClips){
       if(curr!==bound[name])this.crossFade(name,.105,rate)
       else currScale=rate
     },
+    get clip(){return curr?.name}, // (gait.js)
     get time(){return currT},
     set time(v){if(curr)currT=((v%curr.duration)+curr.duration)%curr.duration},
     play(name,scale=1,randomTime=true){
@@ -739,7 +742,7 @@ export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
     }
   }
   const head=rig.getObjectByName('Bip01_Head'),spine=rig.getObjectByName('Bip01_Spine2')
-  const headBase=quat(),chestBase=quat()
+  const headBase=quat(),chestBase=quat(),habit=player&&gait(rig,kind,compiledClips) // own posture, gait and things to carry (gait.js)
   let emote=hd?expression(head,null,variant*3+kinds.indexOf(kind)+1):null
   let looking=false,look=0,clock=0
   const high=meshes.filter(o=>o.userData.levels?.[3])
@@ -754,6 +757,7 @@ export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
     combat?.restore()
     actor?.restore()
     if(looking){head.quaternion.copy(headBase);spine.quaternion.copy(chestBase);looking=false}
+    habit?.restore()
     // The shader drapes all vertices onto the terrain. Three still tests
     // the unprojected local sphere before it submits a skinned draw.
     const y=.93+rise(root.position.x,root.position.z)/root.scale.y
@@ -789,6 +793,7 @@ export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
       arm.parent.getWorldQuaternion(parent)
       arm.quaternion.premultiply(turn.copy(parent).invert().multiply(tilt).multiply(parent))
     }
+    habit?.apply(w,dt,lod,player.clip,player.time,task)
     clock+=dt
     rig.userData.expressive=!!head&&(hd&&!lod||cues.has(pose))
     if(rig.userData.expressive){
@@ -827,6 +832,7 @@ export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
       plant(null,0,dt,0,false,w.pivot)
     }else if(plant)plant(null,0,dt,0,true)
     rig.updateMatrixWorld(true)
+    if(w)habit?.carry(w,(...item)=>(w.items??=[]).push(item))
   }
   detail.shoes=soles(name=>rig.getObjectByName('Bip01_'+name))
   return {root,mixer,player,pose,detail}
@@ -1100,7 +1106,7 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
       const s=spot(w,w.off)
       if(!open(s[0],s[1])||list.some(o=>o!==w&&o.live&&Math.hypot(o.pos[0]-s[0],o.pos[1]-s[1])<(o.kind===w.kind?25:1.3)))continue
       if(Math.hypot(s[0]-p[0],s[1]-p[1])<3)continue
-      w.pos=[s[0],s[1]];w.off2=[0,0];w.jump=0;w.live=true;w.outfit=1+Math.floor(Math.random()*9999);w.newPose=true;w.held=-1;w.waiting=w.stuck=false;w.turns=0
+      w.pos=[s[0],s[1]];w.off2=[0,0];w.jump=0;w.live=true;w.outfit=1+Math.floor(Math.random()*9999);w.newPose=true;w.held=-1;w.waiting=w.stuck=false;w.turns=0;w.aside=null
       w.cross=null;w.until=4+Math.random()*40;w.twist=0
       if(w.still){w.yaw=s[2]-w.bias*Math.PI/2+(Math.random()-.5);play(w,pick(['idle','talk','idle_look_around']))}
       else{w.yaw=s[2];w.speed=w.natural*(w.child?1+Math.random()*.22:.9+Math.random()*.3);play(w,'walk',w.speed/w.natural)}
@@ -1171,9 +1177,113 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     return null
   }
   const life=streetLife(scene,uniforms,index,adults,open,play)
+  // Stepping aside. A door can stop closer to someone than they would ever choose to stand,
+  // and a driver is pulled out into the middle of the road. They walk to the closest good
+  // place, or wait where they are: nobody is taken away while the player looks on.
+  const rolling=(x,z)=>passing(x,z)?.speed>.8
+  // How little room there is: 0 for enough, 5 for inside something.
+  function squeeze(x,z){
+    let n=0
+    for(const r of [.27,.2,.13,.06,.01]){
+      if(!streetObstacleHit(x,z,r)&&!trees?.hit?.(x,z,r))break
+      n++
+    }
+    return n
+  }
+  // Out of a tight spot any step will do that does not make it tighter.
+  const passable=(x,z,from,worst)=>!index.inside(x,z,.2)&&!index.wet(x,z)&&
+    squeeze(x,z)<=(Math.hypot(x-from[0],z-from[1])<.6?worst:Math.max(1,Math.min(3,worst)))
+  function wayOut(w){
+    const from=w.pos.slice(),worst=squeeze(...from),step=(x,z)=>passable(x,z,from,worst)
+    const good=(x,z)=>free(x,z)&&!life.occupied(x,z)&&!list.some(o=>o!==w&&o.live&&o.at&&(o.at[0]-x)**2+(o.at[1]-z)**2<.36)
+    if(good(...from))return {from,worst,path:[]}
+    for(let d=.3;d<=2.4;d+=.3)for(let k=0;k<12;k++){
+      const a=k*TAU/12,u=Math.sin(a),v=Math.cos(a)
+      if(!good(from[0]+u*d,from[1]+v*d))continue
+      let r=.15
+      while(r<d&&step(from[0]+u*r,from[1]+v*r))r+=.15
+      if(r>=d)return {from,worst,path:[[from[0]+u*d,from[1]+v*d]]}
+    }
+    const path=footpath(from,step,q=>good(...q),undefined,900,.5)
+    return path&&{from,worst,path}
+  }
+  // From where someone stands onto the nearest lane, without a hop.
+  function join(w){
+    const [x,z]=w.pos,hit=index.nearest(x,z,l=>l.w>=1.6&&edges[l.from].has(l.to))
+    if(!hit||hit.d>9)return false
+    const {from,to,dx,dz}=hit.lane,on=dx*Math.sin(w.yaw)-dz*Math.cos(w.yaw)>=0
+    const [a,b]=on?[from,to]:[to,from],k=on?1:-1,d=Math.hypot(dx,dz)
+    w.off=((z-nodes[a][1])*dx-(x-nodes[a][0])*dz)*k/d
+    w.bias=w.off<0?-1:1
+    edge(w,a,b)
+    w.t=(on?hit.t:1-hit.t)*w.d
+    w.still=w.stuck=false;w.speed=w.natural*(.9+Math.random()*.3);w.until=8+Math.random()*30
+    play(w,'walk',w.speed/w.natural)
+    return true
+  }
+  // Too far from a street to join one: the way there on foot.
+  function toStreet(w){
+    const from=w.pos.slice(),hit=index.nearest(...from,l=>l.w>=1.6&&edges[l.from].has(l.to))
+    if(!hit||hit.d>32)return
+    const {lane:l,t}=hit,to=[l.a[0]+l.dx*t,l.a[1]+l.dz*t],gap=q=>Math.hypot(q[0]-to[0],q[1]-to[1])
+    return footpath(from,(x,z)=>free(x,z),q=>gap(q)<Math.max(1.5,l.w*.5+.6),gap,1600,.7)
+  }
+  // Steps of a hand's breadth are made from the hips; anything longer is walked.
+  function stroll(w,on){
+    const a=w.aside
+    if(!!a.going===on)return
+    a.going=on;play(w,on?'walk':'idle',on?1.15/w.natural:1)
+  }
+  function stepAside(w,dt){
+    const a=w.aside
+    if(!a.path){
+      if((a.wait-=dt)>0)return
+      // The place they really stand at, whatever pushed them there, is where they start.
+      for(const k of [0,1])w.pos[k]=w.at?.[k]??w.pos[k]
+      w.shove=[0,0];w.base=[...w.pos];w.off2=[0,0];w.rest=w.jump=0;w.cross=w.escape=null
+      const way=wayOut(w)
+      if(!way){a.wait=2+w.id%5*.3;return}
+      Object.assign(a,way,{blocked:0})
+    }
+    stroll(w,a.path.length>1||a.path.length===1&&Math.hypot(a.path[0][0]-w.pos[0],a.path[0][1]-w.pos[1])>(a.going?.02:.9))
+    let left=1.15*dt
+    while(a.path.length&&left>0){
+      const [x,z]=a.path[0],dx=x-w.pos[0],dz=z-w.pos[1],d=Math.hypot(dx,dz),k=Math.min(1,left/(d||1))
+      const u=w.pos[0]+dx*k,v=w.pos[1]+dz*k
+      if(!passable(u,v,a.from,a.worst)||rolling(u,v)){
+        stroll(w,false)
+        if((a.blocked+=dt)>.8){a.path=null;a.wait=.5}
+        return
+      }
+      w.pos[0]=u;w.pos[1]=v;left-=d
+      if(a.going&&d>.02)w.yaw+=clamp(angleTo(Math.atan2(dx,-dz),w.yaw),-dt*5,dt*5)
+      if(k<1)return
+      a.path.shift()
+    }
+    if(a.walk&&!a.far&&!join(w)){
+      const path=toStreet(w)
+      if(path?.length){w.aside={walk:true,far:true,from:w.pos.slice(),worst:1,path,blocked:0,going:a.going};return}
+    }else if(a.walk&&a.far)join(w)
+    if(w.still)stroll(w,false)
+    w.aside=null
+  }
+  // A fighter, a driver or a passenger goes back to ordinary life from where they stand.
+  function rejoin(w){
+    Object.assign(w,{entry:null,fight:null,job:null,live:true,still:true,stuck:false,sleep:false,newPose:false,stale:false,
+      pos:[...w.at],at:[...w.at],off2:[0,0],shove:[0,0],base:[...w.at],cross:null,escape:null,sees:null,reaction:null,task:null,
+      jump:0,hop:0,twist:0,rest:0,held:-1,turns:0,waiting:false,companion:null,beside:0,kerb:0,paved:false,contact:false,
+      outfit:w.outfit??1+w.id*37,aside:{walk:true,wait:0}})
+    play(w,'idle')
+  }
   const safeStep=(x,z)=>free(x,z)&&!passing(x,z)
   const safeCross=(x,z)=>openRoad(x,z)&&!passing(x,z)
-  let clock=0
+  let clock=0,sight=null
+  // Whether the player could see someone go. Without a camera: anybody not behind the player.
+  function seen(w){
+    if(!w.live)return false
+    const [x,z]=w.at??w.pos
+    return sight?sight([x,z],index.level(x,z)+.7):(x-last[0])*ahead[0]+(z-last[1])*ahead[1]>-3
+  }
   function witnesses(w,p,combat){
     let count=0,voice
     for(const o of near)if(o.reaction?.watch)count++
@@ -1264,15 +1374,15 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     if(dynamic==='late')first='late'
     // After a jump, fill the street at once instead of letting people trickle in.
     if(Math.hypot(p[0]-last[0],p[1]-last[1])>15){first=true;for(const w of list)if(!w.entry&&!w.fight&&!w.dead)w.live=false}
-    last[0]=p[0];last[1]=p[1]
+    last[0]=p[0];last[1]=p[1];sight=combat?.inView;ahead[0]=Math.sin(yaw);ahead[1]=-Math.cos(yaw)
     const allCars=traffic?.()??[]
     cars.length=0
     for(let i=0;i<allCars.length;i++){const c=allCars[i];if(!c.parked&&Math.abs(c.x-p[0])<60&&Math.abs(c.z-p[1])<60)cars.push(c)}
-    life.prepare(p,dt,first,hour,goods)
+    life.prepare(p,dt,first,hour,goods,seen)
     // The player's own velocity decides which way people step aside.
     if(dt>0){stride[0]=first?0:(courier[0]-was[0])/dt;stride[1]=first?0:(courier[1]-was[1])/dt}
     was[0]=courier[0];was[1]=courier[1]
-    near.length=0;ahead[0]=Math.sin(yaw);ahead[1]=-Math.cos(yaw)
+    near.length=0
     for(const w of list)if(w.live&&w.at&&Math.abs(w.at[0]-p[0])<56&&Math.abs(w.at[1]-p[1])<56)near.push(w)
     const schoolRun=childActivity(hour)
     let lateBudget=first==='late'?5:Infinity
@@ -1307,8 +1417,8 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
       }
       if(w.sleep)continue
       let away=Math.hypot(w.pos[0]-p[0],w.pos[1]-p[1])
-      if(!w.job&&(!w.live||away>54)){
-        w.live=false;w.root.visible=false
+      if(!w.job&&(!w.live||away>54&&(away>85||!seen(w)))){
+        w.live=false;w.root.visible=false;w.aside=null
         if(lateBudget<=0){remainingLate=true;continue}
         lateBudget--
         spawn(w,p,yaw,first)
@@ -1325,8 +1435,13 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
         if(waiting!==!!w.waiting){w.waiting=waiting;play(w,waiting?'idle':'walk',waiting?1:w.speed/w.natural)}
         if(!held&&!(w.jump>0))walk(w,courier,rider,dt,manual)
       }
-      // A newly streamed lamp or tree can invalidate an idle spot.
-      if(!w.job&&w.still&&!(w.stuck&&away<20)&&w.beat%30===0&&!open(...w.pos)){w.live=w.root.visible=false;continue}
+      // A newly streamed lamp or tree can invalidate an idle spot, and so can a vehicle that
+      // stops beside it. Out of sight the place in the crowd is given to someone else.
+      if(!w.job&&w.still&&!w.aside&&w.beat%30===0&&!open(...w.pos)){
+        if(away>12&&!seen(w)){w.live=w.root.visible=false;continue}
+        w.aside={walk:w.stuck,wait:0}
+      }
+      if(w.aside&&!w.reaction&&dt>0)if(w.job)w.aside=null;else stepAside(w,dt)
       // Walkers on a kerb can be in a vehicle’s path just like those in a
       // lane. Let them step aside on the pavement without entering traffic.
       if(w.cross||w.job?.seat){
@@ -1335,7 +1450,8 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
       const at=w.at
       if(state&&(w.reaction||w.contact||manual&&away<5))respond(w,state,combat,dt,manual)
       if(w.fight)continue
-      const canStep=w.reaction||w.contact?w.cross?safeCross:safeStep:w.cross?openRoad:rider?escape:open
+      const {from,worst,path}=w.aside??{}
+      const canStep=path?(x,z)=>passable(x,z,from,worst):w.reaction||w.contact?w.cross?safeCross:safeStep:w.cross?openRoad:rider?escape:open
       if(away<55)elbow(w,near,courier,rider?null:stride,dt,canStep,manual);else w.shove=null
       // Drawn sidewalk slabs have a 156 mm top. Raised sites take priority.
       let level=w.job?.level??index.level(...at)
@@ -1408,7 +1524,7 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     return out
   }
   return {update,near:around,honk(){honked=clock},
-    all:()=>list,play,
+    all:()=>list,play,rejoin,
     // How busy it is here, 0 to 1.
     busy:(x,z)=>Math.min(1,list.reduce((n,w)=>n+(w.live?Math.max(0,1-Math.hypot(w.pos[0]-x,w.pos[1]-z)/26):0),0)/7)}
 }

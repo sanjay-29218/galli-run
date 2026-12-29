@@ -161,10 +161,8 @@ function* pondBank(b,index,data,s,{ring,area,level},t,span){
         b.quad([[B,-.02],[A,-.02],[A,top],[B,top]],0xdad4cc,53,(v-u)/2,.2)
         b.flat([A,B,C,D],top,0xc6b8a2,48)
       }else{
-        const wide=q=>Math.min(most,.7-1.1*down(q)),C=at(v,wide(B)),D=at(u,wide(A))
-        const lip=q=>.05+.12*hash(Math.round(q[0]*3)*31+Math.round(q[1]*3)),E=at(u,.3),F=at(v,.3)
-        b.quad([[A,.004],[B,.004],[F,lip(B)],[E,lip(A)]],0xd2f0b6,45,(v-u)/2.5,.2)
-        b.quad([[E,lip(A)],[F,lip(B)],[C,down(C)],[D,down(D)]],0xc4e4ac,45,(v-u)/2.5,.5)
+        for(const o of brink(b,at,u,v,{tall:.10,reach:Math.min(most,.7-1.1*down(p)),foot:down}))
+          if(hash(k*97+Math.round(o*9))<.5)sedge(b,...at(o,.25),.05,k*97+Math.round(o*9),0)
       }
     }
   }
@@ -173,7 +171,36 @@ function* pondBank(b,index,data,s,{ring,area,level},t,span){
 // walkable and the actual wet/dry boundary exactly where OSM puts it.
 // Artificial joins between polygons, bridges and Pashupati ghats stay clear.
 // Built-up reaches have a stone revetment, open country a grassy earth lip.
-const REED=[.55,1,.62]
+// land: the lip of a bank in open country. A low back of earth and grass that wanders,
+// swells and sinks, its foot running out unevenly over the soil and the gravel.
+const REED=[.62,.86,1.1]
+const sway=(x,z)=>Math.sin(x*.83+z*.57)*.45+Math.sin(z*1.61-x*.79+2)*.33+Math.sin(x*2.9+z*2.3)*.22
+function* brink(b,at,u,v,{tall,reach,foot}){
+  const n=Math.max(1,Math.round((v-u)/2)),cut=m=>{
+    const p=at(m,0),w=sway(...p),o=sway(p[0]*1.9+7,p[1]*1.9),e=sway(p[1]*2.3,p[0]*1.7+3),h=tall*(1+.55*w)
+    // Foot on the land, shoulder, crown, broken edge, foot by the water.
+    return [[at(m,-.50-.30*o),-.025],[at(m,-.06+.10*e),h*.62],[at(m,.30+.13*o),h],[at(m,.60+.17*e),h*(.70+.2*o)],[at(m,reach+.34*w+.2*o),foot(at(m,reach+.34*w+.2*o))]]
+  }
+  let last=cut(u)
+  for(let k=1;k<=n;k++){
+    const m=u+(v-u)*k/n,now=cut(m)
+    const tone=q=>[0xcfd061,0xcfd098,0xcfd0c2,0xcfd088,0xcfd0a8][q]
+    for(let q=0;q<4;q++)for(const [p,e,w] of [[last,q,0],[now,q,1],[now,q+1,1],[last,q,0],[now,q+1,1],[last,q+1,0]])
+      b.vert(p[e][0],p[e][1],tone(e),45,(m-(1-w)*(v-u)/n)/2.4,e*.24)
+    last=now
+    yield m
+  }
+}
+// Tussocks along a lip, and stands of reed where the ground stays wet.
+function sedge(b,x,z,y,seed,k){
+  const dry=hash(seed)<.62,n=k?4:2
+  const tall=k?.75+hash(seed+1)*.95:.20+hash(seed+1)*.18
+  for(let c=0;c<n;c++){
+    const turn=hash(seed+2)*6.283+c*2.4,off=k?.16:.07,first=3+(seed+c*13)%150,l=tall*(.72+.4*hash(seed+c+3))
+    const leaf=k&&c%3===1?!dry:dry
+    card(b,x+Math.sin(turn)*off,z+Math.cos(turn)*off,y,turn,k?.07+.10*hash(seed+c+9):.24,l,k?.46:.34,l*(k?.05:.12),l*(k?.13:.22),first,first+(k?13:11),k?2:1,k?REED:[.8,1.1],leaf?0xc4ae78:0x7f8e54,110,.4)
+  }
+}
 // Broken water behind a stone, laid a finger's width over the stream.
 function trailing(b,[x,z],rad,[u,w]){
   const long=1.2+rad*7,half=rad*2.6,at=(a,o)=>[x+u*a-w*o,z+w*a+u*o]
@@ -203,7 +230,6 @@ export function* riverBanks(b,index,data,s,t,span){
     const x=r[j]*.1,z=r[j+1]*.1,dx=r[k]*.1-x,dz=r[k+1]*.1-z,d=Math.hypot(dx,dz)
     if(d<.5||Math.abs(x-(t.i+.5)*span)>span*.5+Math.abs(dx)||Math.abs(z-(t.j+.5)*span)>span*.5+Math.abs(dz))continue
     const n=Math.ceil(d/4),at=(m,h)=>[x+(dx*m-dz*h*side)/d,z+(dz*m+dx*h*side)/d]
-    const lip=h=>.13+.24*hash(Math.round(h[0]*3)*31+Math.round(h[1]*3))
     for(let a=0;a<n;a++){
       const u=d*a/n,v=d*(a+1)/n,m=(u+v)*.5,p=at(m,0)
       if(Math.floor(p[0]/span)!==t.i||Math.floor(p[1]/span)!==t.j)continue
@@ -220,9 +246,10 @@ export function* riverBanks(b,index,data,s,t,span){
         b.flat([A,B,C,D],.92,0xc6b8a2,48)
         for(const h of [u,v])b.wall(at(h,.11),at(h,1.04),.01,.92,0xe4dbca,53,.5,.54,at(h,.11),at(h,.64))
       }else{
-        const A=at(u,.05),B=at(v,.05),E=at(u,.62),F=at(v,.62),h=lip(at(u,0)),H=lip(at(v,0))
-        b.quad([[A,.004],[B,.004],[F,H],[E,h]],0xd2f0b6,45,(v-u)/2.5,.3)
-        b.quad([[E,h],[F,H],[at(v,1.7),.034],[at(u,1.7),.034]],0xc4e4ac,45,(v-u)/2.5,.5)
+        for(const o of brink(b,at,u,v,{tall:.21,reach:1.75,foot:()=>-.01})){
+          const g=seed+Math.round(o*11)
+          if(hash(g+3)<.7)sedge(b,...at(o-hash(g+5),.05+.6*hash(g+6)),.13,g,0)
+        }
       }
       for(let j=0;j<(gorge?3:2);j++){
         const key=seed+7*j,rad=(gorge?.16:.1)+(gorge?.62:.34)*hash(key+1)**(gorge?3:2)
@@ -239,11 +266,9 @@ export function* riverBanks(b,index,data,s,t,span){
           b.blob(...rock,.0,rad,rad*.7,rad*.82,0x6f675c,42,8,hash(seed+44)*6.)
         }
       }
-      if(hash(seed+26)<.62)for(let h=0;h<3;h++){
-        const root=at(u+hash(seed+h+4)*(v-u),.9+hash(seed+h+9)*.9),dry=hash(seed+h+14)<.45
-        const tall=.55+hash(seed+h+19)*.95,turn=hash(seed+h+24)*6.283,first=3+(seed+h*11)%150
-        for(let c=0;c<2;c++)card(b,...root,.02,turn+c*1.7,.1,tall,.85,.05,.16,first,first+8,2,REED,dry?0xcdb985:0x86994f,dry?112:110,.3)
-      }
+      for(let h=0;h<2;h++)if(hash(seed+h+61)<.7)sedge(b,...at(u+hash(seed+h+64)*(v-u),1.7+hash(seed+h+67)**2*3.4),.02,seed+h*17+5,0)
+      const stand=sway(p[0]*.13,p[1]*.13)+.5*(hash(seed+26)-.5)
+      if(stand>.02)for(let h=0;h<(stand>.3?4:2);h++)sedge(b,...at(u+hash(seed+h+4)*(v-u),1.25+hash(seed+h+9)*1.5),-.01,seed+h*31,1)
       if(hash(seed+28)<.12){
         const h=1.5+hash(seed+22)
         b.quad([[at(m-.13,h),.04],[at(m+.1,h-.1),.08],[at(m+.14,h+.1),.052],[at(m-.12,h+.15),.11]],

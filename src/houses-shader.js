@@ -107,7 +107,8 @@ export const facadeShader=`
         float opening=min(e.x,e.y);
         vec2 uv=(vec2(mod(choice,2.),floor(choice*.5))+clamp(back,.01,.99))*.5;
         vec2 k=inset?vec2(.5):.5/size;
-        vec3 sash=textureGrad(scans,vec3(uv,float(textureSize(scans,0).z)-4.+style),ux*k,uy*k).rgb;
+        // land: planOf.x is the number of pictures in `scans`; the map of the city lies behind them.
+        vec3 sash=textureGrad(scans,vec3(uv,planOf.x-4.+style),ux*k,uy*k).rgb;
         float glass=smoothstep(.038,.053,opening)*(1.-smoothstep(.30,.55,sash.r));
         #if LEVEL >= 1
         sash*=.79+.35*hash(floor(vUV));
@@ -203,7 +204,7 @@ export const facadeShader=`
       if(!gl_FrontFacing)st.x=1.-st.x;
       if(st.y<.31&&board!=49.){
         vec2 uv=vec2(st.x,(mod(board,4.)+clamp((st.y-.04)*3.7,.04,.96))*.25);
-        col=board==48.?vTint:textureGrad(scans,vec3(uv,float(textureSize(scans,0).z)-16.+floor(board*.25)),ux,uy).rgb;
+        col=board==48.?vTint:textureGrad(scans,vec3(uv,planOf.x-16.+floor(board*.25)),ux,uy).rgb;
       }else if(bay==10.||bay==15.)col=bay==10.?vec3(.42,.51,.48):vec3(.30,.35,.39);
       else{
         vec2 uv=vec2(st.x,.18+.82*st.y);
@@ -214,7 +215,7 @@ export const facadeShader=`
       float signNo=floor(vUV.x);
       if(signNo>=48.)signNo-=72.;
       vec2 uv=vec2(gl_FrontFacing?st.x:1.-st.x,(mod(signNo,4.)+.035+.93*st.y)*.25);
-      col=textureGrad(scans,vec3(uv,float(textureSize(scans,0).z)-16.+floor(signNo*.25)),ux*vec2(1.,.23),uy*vec2(1.,.23)).rgb*vTint;
+      col=textureGrad(scans,vec3(uv,planOf.x-16.+floor(signNo*.25)),ux*vec2(1.,.23),uy*vec2(1.,.23)).rgb*vTint;
       tex=col*.38;shop=true;
     }else if(id==80.){
       float rib=fract(st.y*6.);

@@ -75,7 +75,8 @@ function borrow(world,c,back){
   for(const w of world.people()){
     if(!vulnerable(w)||w.fight||w.entry||w.reaction||w.social)continue
     const d=w.live&&w.at?distance(w.at,[c.x,c.z]):100
-    if(d<8&&w.root.visible)continue
+    // Nobody in the street may vanish to appear in the seat.
+    if(d<100&&w.root.visible&&(d<8||world.combat.inView?.(w.at,.7)))continue
     const value=(w.kind===kind?200:w.kind[0]===kind[0]?30:0)+d
     if(value>score){best=w;score=value}
   }
@@ -101,15 +102,25 @@ function alarm(world,c,p,audio){
 export function takeovers({world,session,index,audio,notify,getOff,board,jobs}){
   let active=null
   const actors=new Set(),scene=world.combat
+  // Broken off halfway: whoever is on the way out climbs back in, and the vehicle waits for them.
+  let closing=[]
   function cancel(){
     if(!active)return
-    const {c,owner,back}=active
+    scene.entry=null
+    closing.push(active);active=null
+    if(!settle(closing.at(-1),0))closing.pop()
+  }
+  function settle(a,dt){
+    const {c,owner,back}=a
+    a.t-=dt*1.4
+    if(a.t>a.end*.2&&(owner||back)&&world.cars().includes(c)){cast(a,late(a,Math.min(1,a.t/a.end)));return true}
     for(const w of [owner,back])if(w)release(w)
-    c.taking=c.door=scene.entry=null
-    active=null
+    c.taking=c.door=null
   }
   function reset(){
     cancel()
+    for(const a of closing){a.t=0;settle(a,0)}
+    closing=[]
     for(const w of actors)release(w)
     actors.clear()
   }
@@ -124,7 +135,7 @@ export function takeovers({world,session,index,audio,notify,getOff,board,jobs}){
     }
   }
   function take(c,duty=false){
-    if(active||!world.cars().includes(c)||!slowEnough(c))return
+    if(active||c.taking||!world.cars().includes(c)||!slowEnough(c))return
     const why=refusal(c)
     if(why){notify(why,1700);return}
     if(c.parked){if(board(c)&&duty)jobs.begin('taxi');return}
@@ -142,14 +153,17 @@ export function takeovers({world,session,index,audio,notify,getOff,board,jobs}){
     c.taking=true;c.speed=0;c.braking=true;session.stop()
     pose(active,0)
   }
+  // A longer walk to the door stretches the first part only.
+  function late(a,t){
+    const approachEnd=a.c.bike?.17:.2
+    return t<approachEnd+a.extra?t*approachEnd/(approachEnd+a.extra):1-(1-t)*(1-approachEnd)/(1-approachEnd-a.extra)
+  }
   function pose(a,t){
     const {c,seat:k,owner,back,side}=a,b=c.bike,h=c.heading
     const approachEnd=b?.17:.2
-    t=t<approachEnd+a.extra?t*approachEnd/(approachEnd+a.extra):1-(1-t)*(1-approachEnd)/(1-approachEnd-a.extra)
+    t=late(a,t)
     const pull=ease(t,b?.18:.29,.61),sit=ease(t,.61,.94),reach=ease(t,0,approachEnd)
-    const swing=ease(t,.13,.31)*(1-ease(t,.82,.99))
     const step=Math.sin(sit*Math.PI),out=c.w+(b?.28:.37)
-    if(!b)c.door={...k,angle:swing*1.14}
     const drag=Math.sin(pull*Math.PI)
     const path=a.path,walk=path.at(-1)[2]*reach
     let j=1
@@ -169,6 +183,19 @@ export function takeovers({world,session,index,audio,notify,getOff,board,jobs}){
       stride:run?Math.sin(walk*4.3):0,
       hip:mix(.87-.1*drag,k.hip,sit)+step*(k.tall?.32:.07),lean:.32*reach+.23*drag,
       grip:mix(b?1.29:k.belt-.06,b?1.21:Math.min(1.48,k.hip+.58),ease(t,.21,.34)),pull}
+    cast(a,t)
+    if(t>.19&&!a.alarm){
+      a.alarm=true
+      audio.play(b?'dismount':'doorOpen')
+      if(owner)scene.say?.(owner,'angry',a.p)
+      alarm(world,c,a.p,audio)
+    }
+  }
+  // The door, the driver and the passenger at one moment of the scene.
+  function cast(a,t){
+    const {c,seat:k,owner,back,side}=a,b=c.bike,h=c.heading
+    const pull=ease(t,b?.18:.29,.61),drag=Math.sin(pull*Math.PI)
+    if(!b)c.door={...k,angle:ease(t,.13,.31)*(1-ease(t,.82,.99))*1.14}
     if(owner){
       owner.at=owner.pos=point(c,mix(b?0:side*c.w*.48,a.frontExit[0],pull),mix(k.seat,a.frontExit[1],pull))
       owner.yaw=h-side*pull*1.34
@@ -183,26 +210,27 @@ export function takeovers({world,session,index,audio,notify,getOff,board,jobs}){
       back.entry={transfer:true,bike:b,owner:true,side:-side,reach:1,sit:1-hop,step:Math.sin(hop*Math.PI),
         hip:mix(b?.93:k.hip,.84,hop)+.16*Math.sin(hop*Math.PI),lean:.23,grip:1.09,pull:hop}
     }
-    if(t>.19&&!a.alarm){
-      a.alarm=true
-      audio.play(b?'dismount':'doorOpen')
-      if(owner)scene.say?.(owner,'angry',a.p)
-      alarm(world,c,a.p,audio)
-    }
   }
   function react(w,c,back){
     if(!w)return
     const temper=back?0:c.id%4
     w.entry={age:0,temper,kind:c.kind,away:w.yaw+(back?0:Math.PI),delay:back?0:.36}
     actors.add(w)
-    world.crowd.play(w,'run')
+    stride(w,back?'run':'idle')
+  }
+  const stride=(w,clip)=>{if(w.entry.clip!==clip){w.entry.clip=clip;world.crowd.play(w,clip)}}
+  // The scene is over for them: back to walking the streets from right here.
+  function rejoin(w){
+    actors.delete(w)
+    if(world.crowd.rejoin&&scene.inView?.(w.at,index.level(...w.at)+.7))world.crowd.rejoin(w)
+    else release(w)
   }
   function follow(w,s,dt){
     const e=w.entry
     if(w.fight||w.dead||!e){actors.delete(w);w.entry=null;return}
     e.age+=dt
-    if((e.age>7||distance(w.at,s.pos)>24)&&!scene.inView?.(w.at,index.level(...w.at)+.7)){actors.delete(w);release(w);return}
-    if(e.age<e.delay)return
+    if(e.age>7||distance(w.at,s.pos)>24){rejoin(w);return}
+    if(e.age<e.delay){stride(w,'idle');return}
     const ride=s.ride,angry=e.temper&&e.age<5
     let target=s.pos
     if(ride?.type==='car'){
@@ -216,24 +244,28 @@ export function takeovers({world,session,index,audio,notify,getOff,board,jobs}){
       actors.delete(w);w.entry=null;return
     }
     if(angry&&ride?.kind===e.kind&&d<reach+.35&&s.speed<1.45&&e.temper===3&&!jobs.state()){
-      e.grab=(e.grab||0)+dt
+      e.grab=(e.grab||0)+dt;stride(w,'idle')
       w.yaw=bearing(w.at,s.pos)
       if(e.grab>.68){getOff();e.temper=2}
       return
     }
     e.grab=0
-    if(angry&&d<reach)return
+    if(angry&&d<reach){stride(w,'idle');return}
     const h=angry?bearing(w.at,target):e.away
     for(const turn of [0,.85,-.85,1.55,-1.55]){
       const yaw=h+turn,step=dt*(angry?3.74:3.18)
       const q=[w.at[0]+Math.sin(yaw)*step,w.at[1]-Math.cos(yaw)*step]
       if(index.inside(...q,.26)||index.wet(...q)||Math.abs(index.level(...q)-index.level(...w.at))>.34)continue
       if(world.cars().some(o=>Math.abs((q[0]-o.x)*o.fx+(q[1]-o.z)*o.fz)<o.l+.18&&Math.abs((q[1]-o.z)*o.fx-(q[0]-o.x)*o.fz)<o.w+.18))continue
-      w.at=w.pos=q;w.yaw=yaw;break
+      w.at=w.pos=q;w.yaw=yaw;e.blocked=0;stride(w,'run');return
     }
+    // Hemmed in: stand instead of running on the spot, then look for a way round on foot.
+    stride(w,'idle')
+    if((e.blocked=(e.blocked??0)+dt)>.5)rejoin(w)
   }
   function tick(dt,s,dir){
     for(const w of actors)follow(w,s,dt)
+    if(closing.length)closing=closing.filter(a=>settle(a,dt))
     if(!active)return dir
     const a=active,{c,p,u,v}=a
     const across=Math.sign(u)*Math.max(0,Math.abs(u)-c.w),along=Math.sign(v)*Math.max(0,Math.abs(v)-c.l)

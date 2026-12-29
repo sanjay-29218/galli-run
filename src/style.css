@@ -221,8 +221,9 @@ pre{white-space:pre-wrap;font-size:11px;word-break:break-word}
  .go{align-self:stretch;flex-direction:row;flex-wrap:wrap;gap:8px 10px}
  #play{min-height:74px;font-size:40px}
  .go>:is(#playFriends,#options){flex:1;width:auto;min-width:0;margin:0}
- .go>#playFriends{flex:1.5}
- .go>#deviceNote{flex-basis:100%}
+ .go>#playFriends{flex:1.5 1 45%}
+ .go>#options{flex-basis:30%}
+ .go>:is(#lobbyFeedback,#deviceNote){flex:1 1 45%}
  .keycaps{display:none}
  .sceneInfo{margin-top:auto}
  #welcome.wait .go{order:2}
@@ -335,6 +336,8 @@ pre{white-space:pre-wrap;font-size:11px;word-break:break-word}
 #playFriends,#pauseFriends,#friends button{min-height:44px;padding:6px 12px;border-radius:4px;background:var(--lac);color:var(--chuna);font-size:15px}
 #playFriends{box-shadow:var(--plate);font-family:var(--sign);font-size:18px}
 #pauseFriends{width:100%;margin-bottom:10px;background:var(--leaf)}
+#lobbyFeedback{min-height:44px;color:var(--chuna);font:700 15px DM,sans-serif;text-decoration:underline;text-underline-offset:4px;text-shadow:0 2px 4px #000}
+#pauseFeedback{width:100%;min-height:44px;margin:-8px 0 18px;padding:6px 12px;border-radius:4px;background:var(--sindoor-deep);color:var(--chuna);font-size:15px}
 #friends h2{font:400 clamp(25px,6.2vw,38px)/1.25 var(--sign);text-shadow:none}
 #friends #friendsBack{float:right;position:sticky;top:0;z-index:1;margin:-13px -9px 0 0}
 #friends :is(#connectRoom,#enterRoom,#wave){background:var(--sindoor-deep);width:100%;min-height:48px}

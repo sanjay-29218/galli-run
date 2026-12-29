@@ -16,7 +16,7 @@ Open-world browser game set in the real Kathmandu Valley. Moved from
 
 ## Where things are
 
-`npm run build` writes `dist/Galli-Run.html`, one offline file. It also writes `dist/site/`, the same game in pieces for the internet (`GALLI_SITE=1` for a build with `GALLI_OUT`). `npm test` checks data, routes, movement, walls, riding and the hand-built places without a browser (about 8 s).
+`npm run build` writes `dist/Galli-Run.html`, one offline file. It also writes `dist/site/`, the same game in pieces for the internet (`GALLI_SITE=1` for a build with `GALLI_OUT`). `npm test` runs every check that needs no browser (see Tests); `node scripts/check.mjs` alone covers data, routes, movement, walls, riding and the hand-built places.
 
 `ENGINE.md` explains every module, the coordinates, the texture ids, the budgets and the rules for several people working at once. Read it first. `src/places/CONTRACT.md` and `src/landmarks/CONTRACT.md` explain how a famous place is built.
 
@@ -43,6 +43,57 @@ Up to eight people share a private `#room=` link: they see each other walk, ride
 In a local copy (or online with `#fly` at the end of the address) X, or Pause and then "Test flight", frees the camera: a list of places, hours, rain, "From above", "Walk here", and "Copy this spot" for reporting a fault. `src/fly.js`.
 
 ## Tests
+
+### All checks at once
+
+`npm test` is `node scripts/test-all.mjs fast`. `node scripts/test-all.mjs [fast|page|all] [--jobs n] [--only a,b] [--list]` runs the checks side by side, longest first, at most `n` at a time (3 unless told otherwise), each with its own log in `checks/test/` and its own time limit, longer when other work keeps the machine busy. A check with helpers of its own counts as that many. One line per check, the last lines of every failure, then PASSED or NOT PASSED; the exit code says the same. `fast` needs no browser, `page` opens the build named in `GALLI_OUT` (else `dist/Galli-Run.html`), `all` is both, and the long part of `jobs-play-check` (three scripted people; `fast` plays only Auto). What cannot run on this machine says "skipped, because …" and is counted apart. A new `*-check.mjs` that is not in the table of `test-all.mjs` fails the run.
+
+What each one proves, without a browser:
+
+| Check | Proves |
+|---|---|
+| `check` | The map unpacks; walking, riding, routes, walls and hand-built places keep their rules. |
+| `air`, `flight-check`, `landing-check` | Random flights enter no building; take-off, stall and landing work; nobody is set down inside a house. |
+| `airspace-check` | Every pole and cable of the ready-made start blocks and of blocks built on the spot stops a rotor; monuments and trees too. |
+| `animals-check` | Animal models load, walk and keep out of walls and vehicles. |
+| `arrival-check` | Fast travel, hospital, parked vehicles' own places and random streets: nobody ends inside a vehicle, stall or wall, on foot or riding. |
+| `bump-check`, `elbow-check` | Bump rules; nobody walks through the player, another person or a wall. |
+| `death-check`, `fight-check`, `fight-play-check` | Who can be killed and how bodies are handled; health, fees, thrown riders, aircraft of a dead pilot; thinking beats mashing. |
+| `dodge-check`, `ends-check`, `traffic-check`, `traffic-hours-check` | Traffic gets round a stopped player, does not end in sight, keeps apart and fills the roads by the hour. |
+| `drive`, `parked-check`, `trapped-check`, `solid-check` | Every vehicle can be driven, parked and left; parked things are as solid as they look; one can walk out of what one stands in. |
+| `driver-check`, `feel-check`, `skin-check`, `hair-check` | Wheels turn as far as they roll; handling stays as tuned; skin and hair follow the body. |
+| `glide-check` | People who swerve, back off, dodge or merge neither slide nor touch a wall or a vehicle. |
+| `duty-check`, `jobs-play-check`, `missions-check` | Taxi duty; every job can be played to its end; stops lie on real streets. |
+| `east-check`, `passages-check`, `lanes-check` | The eastern map joins; archways and streets near famous places stay open. |
+| `emotes-check`, `pointer-check`, `mouse-race-check`, `mouse-release-check` | Gestures; touch and mouse take turns without flicker; the cursor is caught and freed in the right order. |
+| `flight-stream-check`, `places-check`, `packs-check` | Tiles, famous places and packs arrive in order and none is waited for in vain. |
+| `gpu-unit`, `quality-check`, `terrain-check` | Rules of the renderer, the automatic level and the ground, by sums alone. |
+| `houses-check`, `plants-check`, `shops-check` | Houses differ and stay on their plots; plants stand off the road; shop signs match the table. |
+| `monkey-check` | Random keys never break the rules; every fourth session is played in a living street with traffic, stalls and a crowd in which nobody jumps, vanishes or traps the player. |
+| `range-check`, `range-worker-check` | The mountains unpack, famous summits stand at their true place and height, the meshes stay within budget; when their helper thread dies the page finishes the work itself. |
+| `buried-lanes-check` | Where a mapped lane runs through a wall, a two-wheeler never rides into the wall or stays in it. |
+| `overlap-check` | Traffic, people and animals at many places do not overlap. |
+| `saves-check` | Old and broken saves open; money and medals stay; a chapter goes on after a reload or a knockout. |
+| `stand-check` | People beside a stopping vehicle step aside or stay; drivers pulled out never run on the spot, vanish or pass a wall. |
+| `takeover-check` | Taking a vehicle, breaking off, protected people, taxi duty. |
+
+In the page:
+
+| Check | Proves |
+|---|---|
+| `crash-check`, `run-over-check` | Crashes with moving traffic leave nothing inside anything; who is hit and who gets away. |
+| `quality-race-check` | After quick changes of the picture level while the mountains load, the last level chosen is drawn. |
+| `drawn-check`, `light-check`, `traffic-view-check` | Things are drawn where the game has them; sun, clock and weather agree with the picture; enough vehicles are in view. |
+| `early-check`, `fallback-check`, `stream-check`, `site-check` | Play at once, without workers, on slow lines and from the online folder. |
+| `emotes-check:page`, `feel-check:page`, `quality-check:page`, `monkey-check:page`, `pointer-check:page` | The page half of the checks above. |
+| `input-states`, `mouse-check`, `pause-check`, `page-check`, `newcomer-check` | Keys, mouse, pause, dialogs, a lost picture; a first visit on laptop, phone and sharp screen. |
+| `jobs-page-check`, `play-jobs`, `play-air`, `play-fly`, `play-takeover`, `play-fight`, `play-bump`, `play-death`, `people-check` | The same systems with real keys, traffic and people. |
+| `report-check`, `sound-check` | The tester's buttons; the mix has every voice and no silence or clipping. |
+| Skipped without a graphics chip: `cpu-check`, `gpu-check`, `long-check`, `open-check`, `perf`, `hitch`, `soak` | Speed, memory and opening time. |
+| Always skipped: `arrive-check` (needs an older build), `live-check` (opens the public address), `tiles-check` (a fingerprint to compare by hand) | Run them by hand. |
+| Skipped without `npm ci --prefix server`: `net-check`, `play-friends` | Rooms, limits, messages; two players in the page. |
+
+Single commands, with their arguments:
 
 | Command | What it does |
 |---|---|
@@ -84,6 +135,8 @@ In a local copy (or online with `#fly` at the end of the address) X, or Pause an
 | `node scripts/long-check.mjs [seconds] [ms] [route…]` | The slowest pictures of a ride and the functions they were spent in. Build with `GALLI_PLAIN=1` for readable names. Start here when something stutters. |
 | `node scripts/tiles-check.mjs [out.json]` | A hash of every tile's geometry at seven places and the time tile building takes. The hash must not change when only speed was the aim. |
 | `node scripts/houses-check.mjs` | Neighbouring houses differ, setbacks stay inside their plots, commercial fronts fit. |
+| `node scripts/land-views.mjs out [names] [--hour 17.4] [--sky rain]` | Pictures of the open land from fixed places, for comparing two builds; `GALLI_QUALITY=low` for another level. |
+| `node scripts/kiln-check.mjs` | Brick kilns are solid and clear of walls, roads, water and public ground. |
 | `node scripts/compare-builds.mjs a.html b.html …` | Milliseconds per picture of several builds, measured in turn in one browser. `QUALITY`, `VIEWS`, `ROUNDS`. Run it on a quiet machine after every change to a shader. |
 | `node scripts/nan-find.mjs eye at [hour]` | Watches one view for invalid (black) pixels and names the mesh that draws them. |
 | `node scripts/gpu-check.mjs`, `gpu-pictures.mjs`, `cpu-check.mjs` | Graphics and processor cost of fixed scenes, old and new build in turn. |
