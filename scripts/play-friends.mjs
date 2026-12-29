@@ -87,7 +87,15 @@ async function page(phone){
   })
   return p
 }
-async function joinPage(p,name,key){
+async function joinPage(p,name,key,typed){
+  if(typed){
+    await p.click('#info');await p.click('#pauseFriends');await p.fill('#friendName',name)
+    await p.fill('#friendCode',` ${key.slice(0,5).toUpperCase()} - ${key.slice(5)}`);await p.click('#connectCode')
+    await ready(p,()=>__probe.friends().online)
+    assert.equal(await p.textContent('#roomCode'),(key.slice(0,5)+'-'+key.slice(5)).toUpperCase())
+    await p.click('#enterRoom');await ready(p,()=>!document.querySelector('dialog[open]'))
+    return
+  }
   if(key){
     await p.evaluate(id=>history.replaceState(null,'','#room='+id),key)
     if(!await p.locator('#guide').isVisible())await p.click('#info')
@@ -318,7 +326,9 @@ async function leave(){
     await p.click('#leaveRoom')
     await ready(other,()=>!partner()&&!__probe.scene().getObjectByName('friend-person'))
     await p.click('#friendsBack')
-    await joinPage(p,name,room)
+    // Back in by the code, typed the way people write it.
+    if(await p.locator('#guide').isVisible())await p.keyboard.press('Escape')
+    await joinPage(p,name,room,true)
     await both(p=>ready(p,()=>partner()?.shown?.visible))
   }
   console.log('Both left and returned')

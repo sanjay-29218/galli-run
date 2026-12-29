@@ -33,7 +33,7 @@ const pages=[
   ['people-check',90,'checks/people'],['play-air',60,'checks/play-air'],['play-bump',120],['play-death',120],['play-fight',120],
   ['play-fly',90,'checks/fly'],['play-jobs',150,'checks/jobs'],['play-takeover',90,'day'],['pointer-check:page',40,'--page'],
   ['quality-check:page',40],['quality-race-check',90],['report-check',40,'checks/report-check'],['run-over-check',90],['sound-check',90],
-  ['stream-check',90],['traffic-view-check',60,'Kalanki','checks/traffic-view'],
+  ['stream-check',90],['menus-online',60],['traffic-view-check',60,'Kalanki','checks/traffic-view'],
   ['site-check',150,'faults']
 ].map(([name,time,...args])=>({name,file:name.split(':')[0],time,args,page:true,limit:900,places:1}))
 const room='the room server\'s package is not installed (npm ci --prefix server)'

@@ -19,6 +19,14 @@ function invite(){
   const id=new URLSearchParams(location.hash.slice(1)).get('room')
   return validRoom(id)?id:null
 }
+// What a friend sent, however it was typed or pasted: the whole link, or the code in either case,
+// with or without its dash.
+export function roomFrom(words){
+  const link=/[#&]room=([^&\s]+)/i.exec(words)?.[1]
+  const id=(link??words).toLowerCase().replace(/[^a-z0-9]/g,'')
+  return validRoom(id)?id:null
+}
+export const spoken=id=>(id.slice(0,5)+'-'+id.slice(5)).toUpperCase()
 
 export function friendsMenu({server,world,map,notify,weather,selectWeather,pause,resume}){
   const dialog=document.createElement('dialog')
@@ -33,16 +41,24 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
         <input id="friendName" dir="auto" autocomplete="off" spellcheck="false" placeholder="1–16 characters" required>
         <button id="connectRoom"></button>
       </form>
+      <form id="joinCode">
+        <h3>Join a friend’s room</h3>
+        <label for="friendCode">Room code or link</label>
+        <input id="friendCode" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="ABCDE-FGHJK">
+        <button id="connectCode">Join room</button>
+      </form>
       <p id="netStatus" role="status"></p>
       <section id="roster" hidden>
-        <button id="copyRoom">Copy private link</button>
+        <p>Friends join with this code, or with the link.</p>
+        <output id="roomCode" aria-label="Room code"></output>
+        <button id="copyRoom">Copy link for a friend</button>
         <input id="roomLink" aria-label="Private room link" readonly hidden>
         <h3>Who’s here <span id="headcount"></span></h3>
         <ul id="friendsHere"></ul>
         <button id="enterRoom">Play</button>
       </section>
       <button id="leaveRoom" hidden>Leave room</button>
-      <p>Only people with the link can join. People and traffic are your own. Jobs are separate too.</p>
+      <p>Only people with the code or link can join. People and traffic are your own. Jobs are separate too.</p>
     </section>
     <section id="quickChat" hidden>
       <button id="wave"><span lang="ne">हात हल्लाऊ</span> Wave</button>
@@ -50,7 +66,7 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
     </section>`
   document.body.append(dialog)
   const name=$('friendName'),status=$('netStatus'),chatBtn=$('chatBtn')
-  let client,view,room,connected=false,offs=[],lastSky=-Infinity
+  let client,view,room,typed=false,connected=false,offs=[],lastSky=-Infinity
   const online=()=>client?.status==='on'
   function open(chat){
     pause()
@@ -65,7 +81,8 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
   function show(){
     if(!client){
       room=invite()
-      $('connectRoom').textContent=room?'Join room':'Create room'
+      $('connectRoom').textContent=room?'Join room':'Create a new room'
+      $('joinCode').hidden=!!room;typed=false
       status.textContent=room?'You’ve been invited to a private room.':''
     }
     open(false)
@@ -81,6 +98,8 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
     $('friendsHere').replaceChildren(...people.map(n=>{
       const li=document.createElement('li');li.dir='auto';li.textContent=n;return li
     }))
+    // A wrong letter leads to an empty room, not to an error.
+    if(online())status.textContent=typed&&people.length===1?'You are the only one here. If your friend is already in, check the code.':messages.on
   }
   function update(state){
     const on=state==='on',failed=state==='full'||state==='failed'
@@ -89,7 +108,8 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
     status.textContent=message
     if(!dialog.open)notify(message)
     else if(!on&&$('lobby').hidden)open(false)
-    $('joinRoom').hidden=!failed
+    $('joinRoom').hidden=!failed;$('joinCode').hidden=true
+    $('roomCode').textContent=spoken(room)
     $('roster').hidden=chatBtn.hidden=!on
     $('leaveRoom').hidden=false
     $('leaveRoom').textContent=on?'Leave room':failed?'Start over':'Cancel'
@@ -106,23 +126,30 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
     view?.dispose();view=null;connected=false
     $('friendsHere').replaceChildren();$('roomLink').value=''
     $('roomLink').hidden=chatBtn.hidden=$('roster').hidden=$('leaveRoom').hidden=true
-    $('joinRoom').hidden=false
+    $('joinRoom').hidden=$('joinCode').hidden=false
     for(const b of $('portraits').children)b.disabled=false
   }
   $('leaveRoom').onclick=()=>{
     disconnect()
-    name.value=''
+    room=null;$('friendCode').value=''
     if(invite())history.replaceState(null,'',location.pathname+location.search)
     show()
   }
-  $('joinRoom').onsubmit=e=>{
+  $('joinRoom').onsubmit=e=>{e.preventDefault();connect()}
+  $('joinCode').onsubmit=e=>{
     e.preventDefault()
+    const id=roomFrom($('friendCode').value)
+    if(!id){status.textContent='That is not a room code. It has 10 letters and digits, like ABCDE-FGHJK.';$('friendCode').focus();return}
+    connect(id)
+  }
+  function connect(code){
     name.value=name.value.trim().normalize()
     if(!validName(name.value)){
       status.textContent='Use 1–16 letters, digits, spaces, dots, underscores or hyphens.'
       name.focus();return
     }
     if(client)disconnect()
+    if(code){room=code;typed=true}
     room??=newRoom()
     client=createNet({server,name:name.value,look:world?.character??'hero'})
     for(const b of $('portraits').children)b.disabled=true
@@ -144,11 +171,11 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
     url.hash='room='+room;url.search=''
     try{
       await navigator.clipboard.writeText(url.href)
-      status.textContent='Private link copied.'
+      status.textContent='Link copied. Send it to your friend.'
     }catch{
       const link=$('roomLink')
       link.value=url.href;link.hidden=false;link.select()
-      status.textContent='Select and copy this private link.'
+      status.textContent='Select and copy this link.'
     }
   }
   phrases.forEach(([ne,en],n)=>{

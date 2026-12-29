@@ -16,7 +16,7 @@ const URGENT=0,STALL=15000,WAITS=[1,2,4,8,15,30,60]
 const early=/^lobby-/
 // What a name is worth when the caller does not say.
 export function rank(name){
-  if(/^lobby-(card|hour|sky|face)/.test(name))return 1
+  if(name==='feedback'||/^lobby-(card|hour|sky|face)/.test(name))return 1
   if(/^(map-book|place-small)/.test(name))return 2
   if(/^(foley|voices)/.test(name))return 5
   if(name==='sounds-town')return 4.25

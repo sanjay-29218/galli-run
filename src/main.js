@@ -931,7 +931,10 @@ if(NET_SERVER){
     friends.show()
   }
   for(const id of ['playFriends','pauseFriends']){$(id).hidden=false;$(id).onclick=open}
-  if(location.hash.startsWith('#room='))open()
+  const invited=()=>location.hash.startsWith('#room=')
+  if(invited())open()
+  // A link pasted into a page that is already open changes only the part after the #.
+  addEventListener('hashchange',()=>{if(invited()&&!friends?.active)open()})
 }
 // The picture is copied at once, because WebGL keeps it only until the end of this frame.
 function copyPicture(most,c){
@@ -947,8 +950,13 @@ function copyPicture(most,c){
 }
 async function tellUs(){
   if(feedback?.stop())return
-  const still=world&&!welcoming?copyPicture(1600):null
+  const buttons=['lobbyFeedback','pauseFeedback'].map($),words=buttons.map(b=>b.textContent)
+  if(!feedback){
+    if(buttons[0].ariaBusy)return
+    buttons.forEach(b=>{b.ariaBusy='true';b.textContent='Opening…'})
+  }
   try{
+    const still=world&&!welcoming?copyPicture(1600):null
     feedback??=await openFeedback({server:FEEDBACK,copyPicture,notify,
       film(each){film=each;needsDraw=true},
       facts(){const s=session.state(),[x,z]=s.pos;return welcoming?{place:'Title screen',level:Q.name}:{place:map.location(s),x,z,level:Q.name}},
@@ -957,10 +965,13 @@ async function tellUs(){
       resume(){needsDraw=true;lastPaint=0;if(!guide.open)mouse?.capture()}})
     feedback.show(still)
   }catch(error){console.error(error);notify('The feedback page could not be loaded. Try again.')}
+  finally{if(buttons[0].ariaBusy)buttons.forEach((b,i)=>{b.ariaBusy=null;b.textContent=words[i]})}
 }
 if(FEEDBACK){
   for(const id of ['lobbyFeedback','pauseFeedback']){$(id).hidden=false;$(id).onclick=tellUs}
   $('feedbackKey').hidden=false
+  // Four kilobytes, so they never wait behind the city's own files when the button is pressed.
+  globalThis.galliPacks?.ahead(['feedback'],1)
 }
 // Phones paint the portraits when Settings are opened: that takes every outfit's model.
 // Whatever is missing, the picture is measured from here on.
