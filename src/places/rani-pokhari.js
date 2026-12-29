@@ -27,7 +27,7 @@ for(let i=0;i<4;i++){
   const b=banks[i],prev=banks[(i+3)%4],a=prev.p(prev.l,-prev.strip),c=b.p(0,-b.strip)
   solids.push(rect(frame((a[0]+c[0])/2,(a[1]+c[1])/2,Math.atan2(c[1]-a[1],c[0]-a[0])),Math.hypot(c[0]-a[0],c[1]-a[1]),.22))
 }
-for(const s of [-1,1])solids.push(rect(bridge,72,.32,36,s*1.68))
+for(const s of [-1,1])solids.push(Object.assign(rect(bridge,72,.32,36,s*1.68),{rail:true}))
 for(const b of banks)for(const [a,c] of [[0,b.gate-2.6],[b.gate+2.6,b.l]])
   solids.push(rect(b,c-a,.21,(a+c)/2,-b.strip))
 function floor(x,z){

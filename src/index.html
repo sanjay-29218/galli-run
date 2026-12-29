@@ -96,7 +96,8 @@
  <div id="taskTrack"><div id="taskBar"></div></div>
 </section>
 <div id="speed" hidden><b>0</b><span>km/h</span><div id="altimeter" hidden><span id="altitude"></span><span id="heading"></span></div></div>
-<button class="tool" id="jumpBtn" aria-label="Jump"><svg><use href="#arrow"/></svg></button>
+<button class="tool" id="jumpBtn" aria-label="Jump"><svg><use href="#arrow"/></svg><span id="swimButton"></span></button>
+<button class="tool" id="bankBtn" hidden>Bank</button>
 <button id="gestureBtn" class="tool" aria-label="Gestures" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 10v1m8-1v1m-8 3q4 5 8 0"/></svg></button>
 <div class="scold" id="greeting" hidden><span lang="ne">नमस्ते</span><small>Namaste</small></div>
 <div id="handBtns" hidden>
@@ -107,6 +108,7 @@
 </div>
 <div id="hurtEdge"></div>
 <div id="lower">
+ <div id="breath" role="meter" aria-label="Breath" aria-valuemin="0" aria-valuemax="100" hidden>Breath <i><b id="airFill"></b></i></div>
 <div id="speech" role="status"></div>
 <div id="toast" role="status" hidden></div>
 <div id="actions">
@@ -172,6 +174,9 @@
      <div class="parts"></div><div class="looks"></div>
      <button id="plainGraphics" type="button">Back to normal</button>
     </details>
+    <label><span>Steering sensitivity<small></small></span><input id="steering" type="range" min="40" max="250" step="5" value="100"></label>
+    <label class="forMouse">Mouse turns the view<input id="mouseLook" type="checkbox" checked></label>
+    <label class="forMouse"><span>Mouse sensitivity<small></small></span><input id="mouseSpeed" type="range" min="20" max="400" step="5" value="100"></label>
     <label>Frame counter<input id="showFps" type="checkbox"></label>
     <label>Sound<input id="soundOn" type="checkbox" checked></label>
     <label>Music<input id="music" type="range" min="0" max="100" value="100"></label>
@@ -182,9 +187,6 @@
     <label>Place signs in the street<input id="placeSigns" type="checkbox" checked></label>
     <label>Small map turns with you<input id="turnMap" type="checkbox" checked></label>
     <label>Calm camera<input id="calmView" type="checkbox"></label>
-    <label><span>Steering sensitivity<small></small></span><input id="steering" type="range" min="40" max="250" step="5" value="100"></label>
-    <label class="forMouse">Mouse turns the view<input id="mouseLook" type="checkbox" checked></label>
-    <label class="forMouse"><span>Mouse sensitivity<small></small></span><input id="mouseSpeed" type="range" min="20" max="400" step="5" value="100"></label>
   </details>
   <button id="lobbyFeedback" type="button" hidden>Send feedback</button>
   <p id="deviceNote" aria-live="polite"></p>
@@ -229,6 +231,7 @@
  <h2 id="pauseTitle">Paused <span id="pauseMoney"></span></h2>
  <button id="pauseFriends" hidden>Play with friends</button>
  <div id="pauseTools">
+  <button id="settingsBtn" aria-expanded="false" aria-controls="options"><svg><use href="#gear"/></svg>Settings</button>
   <button id="photoBtn"><svg><use href="#cam"/></svg>Photo mode</button>
   <button id="flyBtn" hidden><svg><use href="#view"/></svg>Test flight (X)</button>
   <button id="controlsBtn" aria-expanded="false" aria-controls="controls"><svg><use href="#help"/></svg>Controls</button>
@@ -243,6 +246,7 @@
     <tr><th>Move</th><td>WASD or arrows</td><td>Left stick or tap a spot</td></tr>
     <tr><th>Gestures</th><td>Tap Y for Namaste · Hold Y for gestures · Arrows and Enter · Move to stop</td><td>Smile button</td></tr>
     <tr><th>On foot</th><td>Shift sprint · Space jump</td><td>Push past ring · Jump</td></tr>
+    <tr><th>Swimming</th><td>Shift crawl · Space dive / surface · T return to bank</td><td>Push past ring · Dive / Surface · Bank</td></tr>
     <tr><th>Fight</th><td>Left click or J ×3 for jab, cross, kick · K kick, opens a guard</td><td>Tap fist three times · Boot kicks, opens a guard</td></tr>
     <tr><th>Defend</th><td>Hold right mouse or L to block · Q to dodge</td><td>Hold shield · Arrows to dodge</td></tr>
     <tr><th>Enter / exit</th><td>E</td><td>Ride, Drive, Fly or Exit</td></tr>
@@ -253,7 +257,7 @@
     <tr><th>Job</th><td>F to start</td><td>Tap job title</td></tr>
     <tr><th>Camera</th><td>C switch · Shift+C calm first person · O photo</td><td>Tap View · Hold View for calm</td></tr>
     <tr><th>Photo</th><td>Drag to orbit · Shift-drag to pan · scroll to zoom</td><td>Drag to orbit · two fingers to pan or pinch</td></tr>
-    <tr><th>Map</th><td>M or Esc to close · drag or arrows to pan · scroll or + / − to zoom</td><td>Map · drag · pinch</td></tr>
+    <tr><th>Map</th><td>M or Esc closes · drag or arrows to pan · scroll or + / − to zoom</td><td>Map · drag · pinch</td></tr>
     <tr><th>Auto-run</th><td>T</td><td>Auto</td></tr>
     <tr><th>Pause / mute</th><td>Esc / N</td><td>Pause / Sound</td></tr>
     <tr id="feedbackKey" hidden><th>Send feedback</th><td>I</td><td>Pause, then Send feedback</td></tr>

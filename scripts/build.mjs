@@ -86,7 +86,7 @@ const js=await build({
 })
 // The symbols the page itself shows, under the names it has always used for them.
 const {sheet}=await import('../src/symbols.js')
-const symbols=sheet({pin:'marker',map:'map',view:'view',cam:'view',reset:'reset',pause:'pause',stats:'stats',help:'help',live:'live',
+const symbols=sheet({pin:'marker',map:'map',view:'view',cam:'view',reset:'reset',pause:'pause',stats:'stats',help:'help',gear:'gear',live:'live',
   close:'close',box:'delivery',check:'check','horn-i':'horn',noise:'noise',quiet:'quiet',arrow:'arrow',
   's-temple':'temple','s-palace':'palace','s-market':'market','s-viewpoint':'viewpoint','s-delivery':'delivery','s-heli':'heli','s-friend':'friend'})
 const css=(read('src/style.css')+read('src/hud.css'))
@@ -109,6 +109,8 @@ const tier1=[
   zipped('start-tiles',squeezeTiles(startTilesBuf))
 ]
 const tier2=[zipped('trees',await bundle('src/open-tree.js'))]
+const swimming=await build({entryPoints:['src/swim-view.js'],write:false,bundle:true,format:'esm',minify:true,target:['es2022']})
+tier2.push(zipped('swimming',swimming.outputFiles[0].contents))
 const garden=await build({entryPoints:['src/land-garden.js'],write:false,bundle:true,format:'esm',minify:true,target:['es2022']})
 tier2.push(zipped('garden',garden.outputFiles[0].contents))
 const courtyards=await build({entryPoints:['src/places/ktm-courts.js'],write:false,bundle:true,format:'esm',minify:true,target:['es2022']})

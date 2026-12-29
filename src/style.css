@@ -261,7 +261,8 @@ pre{white-space:pre-wrap;font-size:11px;word-break:break-word}
 
 /* A second colour of enamel distinguishes work from places. */
 
-#pauseTools{display:flex;gap:10px;margin-bottom:18px}
+#pauseTools{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;margin-bottom:18px}
+#guide #options{scroll-margin-top:12px}
 @media(max-height:509px){
  #guide:has(#controlsBtn[aria-expanded=true]) :is(#pauseFriends,#jobsOpen){width:calc(100% - 50px)}
 }

@@ -278,11 +278,11 @@ export function placeGuide({data,session,rides,jobs,visited,paint,choose,go,mark
   search.addEventListener('focus',()=>{if(narrow()&&!expanded)show()})
   search.addEventListener('input',()=>{expanded=true;render();layout();rows.scrollTop=0})
   search.addEventListener('keydown',e=>{
-    // Letters belong to the box. Escape empties it first and then closes the map.
+    // Letters belong to the box. Escape empties it and closes the map.
     if(e.isComposing){e.stopPropagation();return}
     if(e.key==='Escape'){
-      if(!search.value){search.blur();return}
-      search.value='';render();layout()
+      if(search.value){search.value='';render();layout()}
+      search.blur();return
     }else if(e.key==='Enter')rows.querySelector('button')?.click()
     else if(e.key==='ArrowDown')rows.querySelector('button')?.focus()
     else {e.stopPropagation();return} // Keep native editing, selection and Tab.
@@ -297,7 +297,7 @@ export function placeGuide({data,session,rides,jobs,visited,paint,choose,go,mark
     refresh(){if(open&&!selected)render()},
     has:name=>visited.has(name),
     get selected(){return selected},
-    // Something is over the map that Escape or a tap should put away first.
+    // Something is over the map that a tap should put away first.
     get blocking(){return !!selected||open&&narrow()&&expanded||open&&!!search.value},
     get open(){return open}}
 }

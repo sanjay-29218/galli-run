@@ -162,8 +162,10 @@ const lake=court(10988.6,3775.38,-.029)
 // and water collision. The two roofs are 341481895 and 341481947.
 for(const a of signs){
   lake.block(0,a*37.71,176,.51)
+  lake.solids.at(-1).bankHeight=.84
   for(const k of signs){
     lake.block(a*89,k*21.1,1.05,33)
+    lake.solids.at(-1).bankHeight=.99
     lake.block(a*92,k*4.54,5.3,5.86)
   }
 }

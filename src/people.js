@@ -1,3 +1,4 @@
+import {poseInWater} from './swim-pack.js'
 import {Q} from './quality.js'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -350,8 +351,9 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
   let blend=0,fast=0,rush=0,phase=0,yaw=null,look=0,prev=0,lean=0,clock=0,blink=2.4
   let idle=0,lastX,lastZ,turnStep=0,pivotTime=1,lead=1,strapWeight=0,stairY
   const perform=expressivePose(model,bone,female,undefined,choice)
-  let combat
-  const update=(p,level,heading,speed,dt,ride,cameraYaw=heading,ground,airborne,fight,shoulder,gesture=local)=>{
+  let combat,stroke,below=false
+  const update=(p,level,heading,speed,dt,ride,cameraYaw=heading,ground,airborne,fight,shoulder,gesture=local,bath)=>{
+    if(bath?.water){ground=null;gesture=null}
     if(typeof level==='function'){ground=level;level=ground(...p)}
     if(portrait&&models.courierDetail){
       const {map,coat}=models.courierDetail
@@ -362,7 +364,7 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
     if(fight?.dead?.frozen===model)return
     shadows([],0)
     perform(null)
-    const transferPose=boarding(p,level,heading,ride,dt),move=fight?null:transferPose,taxi=(ride??move?.r)?.kind==='taxi'
+    const transferPose=boarding(p,level,heading,ride,dt),move=fight||bath?.water?null:transferPose,taxi=(ride??move?.r)?.kind==='taxi'
     if(taxi&&!move){root.visible=false;lastX=p[0];lastZ=p[1];return}
     if(ride){speed=0;blend=fast=rush=turnStep=strapWeight=0;yaw=heading}
     // Use actual travel at a wall or on stairs. A studio can also play the
@@ -455,6 +457,16 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
     const bike=!taxi&&(ride||move?.r)
     if(shell)shell.visible=!!bike&&Q.rich&&!mount.inside&&(bike.family??bike.kind)!=='cycle'&&!head.children.some(o=>o!==shell&&o.isMesh&&o.visible)
     mount(bike,dt,move)
+    if(bath?.water&&poseInWater&&!stroke)stroke=poseInWater(model,bone,meshes)
+    if(stroke){
+      const visible=!!bath?.water&&bath.below!==false
+      if(visible!==below){
+        below=visible
+        model.traverse(o=>{if(o.isMesh)below?o.layers.enable(17):o.layers.disable(17)})
+      }
+      if(stroke(bath,dt)&&!ride)return
+    }
+    if(bath?.water)return
     if(fight&&!ride){
       root.rotation.y=facing(yaw=heading)
       combat??=fightingPose(model,female)

@@ -5,7 +5,7 @@
 const TURN=.0023,TILT=.0021
 export function mouseLook({overlay,stage,world,fight,keys,riding,busy,pause,changed,notify,enabled,speed}){
   let worked=false,refused=false,asked=false,leaving=false,told=false,edge=0,again=0
-  let recapture=false,pending=false
+  let recapture=false,pending=false,escape=false,escaped=-1e9,later=0
   const locked=()=>document.pointerLockElement===overlay
   const wanted=()=>enabled()&&!busy()
   function turn(dx,dy){
@@ -24,6 +24,9 @@ export function mouseLook({overlay,stage,world,fight,keys,riding,busy,pause,chan
   }
   function capture(click=false){
     if(!wanted()||!overlay.requestPointerLock||refused)return
+    // The Escape that closed the map or a menu is still down. A browser takes the mouse away
+    // again on that same press, which would look like the pause key: wait for its release.
+    if(!click&&escape&&performance.now()-escaped<1500){clearTimeout(later);later=setTimeout(capture,1500);return}
     // Closing the map can beat the browser's unlock event. Finish that
     // release before asking again, or it looks like a second Escape.
     if(leaving){recapture=true;return}
@@ -34,10 +37,17 @@ export function mouseLook({overlay,stage,world,fight,keys,riding,busy,pause,chan
     try{overlay.requestPointerLock()?.catch?.(failed)}catch{failed()}
   }
   function free(){
-    edge=0;recapture=false
+    edge=0;recapture=false;clearTimeout(later);later=0
     if(!locked())return
     leaving=true;document.exitPointerLock()
   }
+  // Heard only while the cursor is free: a held mouse is let go by the browser itself.
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!locked()){escape=true;escaped=performance.now()}},true)
+  document.addEventListener('keyup',e=>{
+    if(e.key!=='Escape')return
+    escape=false
+    if(later){clearTimeout(later);later=0;capture()}
+  },true)
   document.addEventListener('pointerlockerror',failed)
   document.addEventListener('pointerlockchange',()=>{
     stage.classList.toggle('looking',locked());world.steady=locked()
@@ -49,7 +59,7 @@ export function mouseLook({overlay,stage,world,fight,keys,riding,busy,pause,chan
     }
     keys.delete('mouseGuard')
     // Escape frees the mouse before the page hears of it, so that is the pause key here.
-    if(!leaving&&document.hasFocus()&&!busy())pause()
+    if(!leaving&&document.hasFocus()&&!busy()&&performance.now()-escaped>600)pause()
     leaving=false
     if(recapture){recapture=false;capture()}
   })

@@ -262,9 +262,9 @@ function drive(){
       jump=Math.max(jump,q.y-prev.y)
       if(index.wet(...q.pos)&&q.y<.3){
         const hit=index.nearest(...q.pos)
-        if(!hit||hit.d>hit.lane.w/2)water++
+        if((!hit||hit.d>hit.lane.w/2)&&!q.water&&!q.airborne&&!q.ride?.flooding&&!q.ride?.wading)water++
       }
-      for(const [x,z,r] of points(q)){
+      for(const [x,z,r] of !foot&&!q.ride?[[...q.pos,.4]]:points(q)){
         if(!index.inside(x,z,Math.max(0,r-.025)))continue
         let lo=0,hi=r
         for(let n=0;n<6;n++){
@@ -308,7 +308,8 @@ function drive(){
         note('stuck',far<1?1:0,prev.pos)
       }
     }
-    if(!foot){
+    if(!foot&&!prev.ride)assert(s.events.some(([kind])=>kind==='flooded'),'driver lost vehicle without flooding')
+    if(!foot&&prev.ride){
       prev.ride.v=0
       if(s.dismount()){
         exits++
@@ -393,7 +394,7 @@ function drive(){
   }
   if(!focus)assert(trials>1000&&attempts>5)
   assert(!totals.penetration,'over 25 mm inside a wall beyond mapped clearance')
-  assert(!totals.wet,'entered water outside a crossing')
+  assert(!totals.wet,'entered open water without wading, swimming or flooding')
   assert(!totals.stuck,'unable to steer or walk out after straight reverse failed')
   assert(!totals.badExit&&!totals.crossing&&!totals.rise,'unsafe exit, crossing or vertical snap')
   assert.equal(missed.length,0,'missing landmark collision')

@@ -5,12 +5,12 @@ import {limbs} from '../life-pose.js'
 import {fighter,strikes} from '../fight.js'
 import {spec,typeOf} from '../vehicles.js'
 import {sprung} from '../crash.js'
-import {ACTIONS,LOOKS} from './wire.js'
+import {ACTIONS,LOOKS,waterAction} from './wire.js'
 
 const smooth=MathUtils.smoothstep
 export function movement(s,fight,waving){
   const r=sprung(s.ride),bike=r?.type==='bike',a=fight?.action
-  const action=r?'idle':a==='left'?'punch':a&&ACTIONS.includes(a)?a:
+  const action=r?'idle':s.water?s.water.action:a==='left'?'punch':a&&ACTIONS.includes(a)?a:
     fight?.guard?'block':s.airborne?'jump':waving?'wave':local&&!local.fade?local.name:s.speed>2?'run':s.speed>.1?'walk':'idle'
   return {x:s.pos[0],z:s.pos[1],y:s.y,heading:s.heading,speed:r?.v??s.speed,action,ride:r?.kind??null,
     pitch:bike?r.lift+r.slope:r?.pitch??0,roll:bike?r.lean:r?.roll??0}
@@ -213,12 +213,14 @@ export function players(net,world,map){
         const elapsed=Math.min(.15,(now-f.poseTime)/1000)||dt
         f.poseTime=now;f.poseX=x;f.poseZ=z;f.yaw=heading
         const ride=kind?{kind,family:k.family,wheel:k.wheel,heading,v:speed,steer,lift:pitch,lean:roll,roll:f.spin,throttle:speed>.2?1:0}:null
-        const level=Math.max(y,env.level(x,z))
+        const wet=!ride&&waterAction(action),level=wet?y:Math.max(y,env.level(x,z))
+        f.wet=wet?1:Math.max(0,(f.wet||0)-elapsed/24)
+        const bath=wet?{water:{action,under:action==='dive',swimming:action!=='wade'},wet:1,below:d<7}:f.wet?{wet:f.wet}:null
         const gesture=sample(action,t)
         if(!gesture){if(f.gesture&&(ride||!fade(f.gesture,elapsed)))f.gesture=null}
         else if(f.gesture?.name===action&&!f.gesture.fade)Object.assign(f.gesture,gesture)
         else f.gesture=gesture
-        actor.pose(f.at,level,heading,Math.abs(speed),elapsed,ride,heading,env.level,action==='jump',ride?null:poseFight(f.fight,action,t,speed),null,f.gesture)
+        actor.pose(f.at,level,heading,Math.abs(speed),elapsed,ride,heading,env.level,action==='jump',ride?null:poseFight(f.fight,action,t,speed),null,f.gesture,bath)
       }
       root.updateMatrixWorld()
     }
@@ -244,7 +246,7 @@ export function players(net,world,map){
     tick(s,paused){
       const now=performance.now()
       localAction=movement(s,world?.combat.hero,now-localWave<1600)
-      if(paused){localAction.speed=0;if(localAction.action!=='wave')localAction.action='idle'}
+      if(paused){localAction.speed=0;if(s.water?.swimming)localAction.action=s.water.under?'dive':'tread';else if(!s.water&&localAction.action!=='wave')localAction.action='idle'}
       net.send(localAction);sync(now)
     },
     dispose(){

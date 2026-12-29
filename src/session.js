@@ -4,14 +4,17 @@ import {begin,advance,outline,doors,typeOf} from './vehicles.js'
 import {CARS} from './car.js'
 import {handling} from './handling.js'
 import {limitWing,margin,within} from './survey.js'
-import {roofStep} from './flight.js'
+import {swimmer,swimPace} from './swim.js'
+import {bank,roofStep} from './flight.js'
 import {rise} from './terrain.js'
 // Metres per second. An easy run leaves time to see the street.
 export const PACE=4.2,WALK=1.5,SPRINT=7
 // STEP is the highest edge one can step onto; anything taller is a wall.
 const BODY=.4,EDGE=30,STEP=.42,JUMP=4.3,GRAVITY=13.5
+// Deepest bed a vehicle can ford, in metres, and the speed at which it runs off a bank.
+const FORD=.48,PLUNGE=8
 const PLACES=['Kasthamandap','Indra Chowk','Asan']
-// The player walks freely; walls, ponds and street furniture are solid. The lane
+// The player walks freely; walls and street furniture are solid. The lane
 // network guides: it gives the distance, the arrows and the optional auto-run.
 export function newSession(data,index=cityIndex(data),graph=network(data.nodes,data.roads,within(data)),fields) {
   const [start,shop,end]=data.stops
@@ -26,7 +29,8 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
   let pos=data.nodes[start].slice(),heading=-.592,speed=0,travel=0,lead=[],errand=false,ride=null
   // Height above the street, for stairs, terraces and hills.
   let y=0,vy=0,onRoof=false
-  const events=[]
+  const events=[],swim=swimmer(events)
+  let flood=0
   // Obstacles near a point, as [x, z, radius]. The scene fills this in; a rider
   // knocks over the light ones, so it is told who is asking.
   let contact,obstacles=(x,z,riding)=>[]
@@ -53,6 +57,7 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     return false
   }
   function reset(){
+    swim.reset();flood=0
     onRoof=false;phase=0;time=0;travel=0;ride=null;y=vy=0;guide=walker(graph,start);pos=data.nodes[start].slice();heading=-.592
     goal=pickup;loose=new Set(stamps);events.length=0;stop()
   }
@@ -98,14 +103,14 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     return true
   }
   function run(){
-    if(ride||onRoof)return false
+    if(ride||swim.water||onRoof)return false
     if(phase===2){reset();return true}
     if(auto){stop();follow();return true}
     if(!join())return false
     goal=normal();auto=true;return true
   }
   function go(id){
-    if(ride||onRoof||!Number.isInteger(id)||!Number.isFinite(pickup.cost[id]))return false
+    if(ride||swim.water||onRoof||!Number.isInteger(id)||!Number.isFinite(pickup.cost[id]))return false
     if (id===guide.a&&length(pos,data.nodes[id])<.02)return false
     if(!join())return false
     goal=id===normal().goal?normal():field(graph,id)
@@ -113,7 +118,7 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
   }
   // Walk straight to an open spot nearby, off the lanes if need be.
   function walkTo(target){
-    if(ride||onRoof||length(pos,target)>60)return false
+    if(ride||swim.water||onRoof||length(pos,target)>60)return false
     let spot=null
     for(let r=0;r<4&&!spot;r+=.5)for(let a=0;a<6.28;a+=r?.8:7){
       const x=target[0]+Math.sin(a)*r,z=target[1]+Math.cos(a)*r
@@ -125,24 +130,64 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     goal=normal();lead=[...path,spot];errand=true;auto=true
     return true
   }
-  const ground=(x,z)=>onRoof?index.roof(x,z)??0:index.raised(x,z)??0
+  const ground=(x,z)=>onRoof?index.roof(x,z)??0:(!ride?index.bankWall(x,z):null)??index.raised(x,z)??0
   // Too tall to step onto, or a slope steeper than one can walk up.
   function steep(x,z,dx,dz){
     const h=ground(x,z)
+    if(swim.wet&&h>STEP&&index.bankWall(x,z))return false
+    if(swim.water||swim.pull)return h>Math.max(1.15,y+STEP)&&!index.column(x,z)
     if(h-y>STEP)return true
     const d=Math.hypot(dx,dz)
     return h>y+.02&&d>0&&ground(x+dx/d*1.2,z+dz/d*1.2)-y>1.5
   }
   // Settle onto the ground: up steps smoothly, off edges with gravity.
   function settle(dt){
+    const col=onRoof||auto?null:index.column(...pos)
+    if(ride){
+      if(col){
+        // Losing a vehicle to a puddle is no fun: over a shallow bed it ploughs on, slower.
+        const bed=col.surface-col.depth
+        if(ride.type!=='air'&&!flood&&bed>-FORD){
+          if(!ride.wading)events.push(['splash',.5])
+          ride.wading=true
+          ride.v*=Math.exp(-dt*col.depth*2.4);speed=Math.abs(ride.v)
+          vy=0;y+=(bed-y)*(1-Math.exp(-dt*16))
+          return
+        }
+        if(!flood)events.push(['splash',.9])
+        flood+=dt;ride.flooding=true
+        ride.v*=Math.exp(-dt*(1.6+col.depth*3));speed=Math.abs(ride.v)
+        // From a ford it follows the bed down; off a bank it sinks from the surface.
+        if(ride.wading)y+=(bed-y)*(1-Math.exp(-dt*16))
+        else y=col.surface-Math.min(col.depth,flood*1.6)
+        if(flood>.65||col.depth>1.25)flooded()
+        return
+      }
+      if(flood)ride.flooding=false
+      ride.wading=false
+      flood=0
+    }
     const h=ground(...pos)
+    if(col&&!ride){
+      if(vy||!swim.water&&y>col.surface+.45){
+        vy-=GRAVITY*dt;y+=vy*dt
+        if(y>col.surface){swim.tick(dt,null,0);return}
+        if(vy<-7&&col.depth<1.15)events.push(['land',-vy*(1-col.depth/1.15)])
+      }
+      const w=swim.tick(dt,col,speed,-vy)
+      vy=0;y+=(w.y-y)*(1-Math.exp(-dt*24))
+      if(Math.abs(y-w.y)<.003)y=w.y
+      return
+    }
+    if(!vy&&!swim.pull&&swim.wet&&h>y+STEP)swim.climb()
+    swim.tick(dt,null,0)
     if(vy||y>h+.45){
       vy-=GRAVITY*dt;y+=vy*dt
       if(y<=h){if(vy<-7)events.push(['land',-vy]);y=h;vy=0}
     }
     else{vy=0;y+=(h-y)*(1-Math.exp(-dt*16));if(Math.abs(h-y)<.002)y=h}
   }
-  function jump(){if(ride||vy||y>ground(...pos)+.1)return false;if(auto){stop();follow()}vy=JUMP;y+=.01;return true}
+  function jump(){if(swim.water?.swimming)return swim.dive();if(swim.water&&swim.water.depth>.45)return false;if(ride||vy||swim.pull||y>ground(...pos)+.1)return false;if(auto){stop();follow()}vy=JUMP;y+=.01;return true}
   // Keep full clearance unless the mapped centre itself lacks room.
   // Derive the available radius from the wall at the projected centre.
   // At a pinched corner slide back towards the centre, never through
@@ -193,8 +238,9 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     const ds=Math.hypot(dx,dz),from=pos
     let [x,z]=clamp(from[0]+dx,from[1]+dz)
     if(onRoof){
-      if(!roofStep(index,x,z,ground(...pos)))return 0
-      pos=[x,z];return length(from,pos)
+      if(roofStep(index,x,z,ground(...pos))){pos=[x,z];return length(from,pos)}
+      if(!vy||!index.column(x,z)||index.inside(x,z,BODY))return 0
+      onRoof=false
     }
     let met=obstacles(x,z)
     // A solid reports the point of itself closest to the walker, so from inside it that is
@@ -228,7 +274,8 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     // Squeeze only where the actual centre line needs it. A walker
     // crossing the lane cannot use its entire width to bypass a fence.
     if(!lane||index.inside(x,z,BODY)){
-      const out=squeeze(x,z,BODY,lane)??index.push(x,z,BODY)
+      const mode=vy&&y>STEP||swim.water||swim.pull?'vault':swim.wet||y>STEP?'climb':'walk'
+      const out=squeeze(x,z,BODY,lane)??index.push(x,z,BODY,mode)
       if(out&&Math.hypot(out[0]-from[0],out[1]-from[1])<=ds*1.6+.02)[x,z]=out
       else{
         const hit=onLane(...from)
@@ -267,6 +314,7 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
   function manual(dt,[dx,dz,wanted=PACE]){
     if(auto){stop();speed=PACE}
     goal=normal()
+    wanted=swim.pull?Math.min(1.3,wanted):swimPace(wanted,swim.water)
     if(recover>0){
       recover=Math.max(0,recover-dt/(.13+.61*(1-retained)))
       wanted*=1-(1-retained)*recover
@@ -326,10 +374,11 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     }
     // Mapped archways are already cut out of the wall polygons.
     // A lane centre can pass close enough to a wall to hide a bumper.
-    let out=index.push(x,z,r)
+    // The water's edge stops a slow vehicle like a kerb. Only one at speed, or already in, goes on.
+    let out=index.push(x,z,r,ride&&(Math.abs(ride.v)>PLUNGE||ride.wading||ride.flooding)?'drive':null)
     if(ride?.type==='bike'&&r<=.38&&(!out||out[0]!==x||out[1]!==z))
       out=squeeze(x,z,r,onLane(x,z,.3))??out
-    return out&&ground(...out)-y>STEP+.1?null:out
+    return out&&!ride?.flooding&&ground(...out)-y>STEP+.1?null:out
   }
   // Hands off the bars, the bike settles along the street and round its bends.
   function assist(dt,input){
@@ -355,7 +404,7 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
       if(++trips%12===0)follow()
       return
     }
-    input=assist(dt,input)??input
+    input=ride.flooding?{throttle:0}:assist(dt,input)??input
     if((grace.size||Math.abs(ride.v)<.3)&&++trips%10===0){
       const now=overlaps()
       grace=Math.abs(ride.v)<.3?now:new Set([...grace].filter(k=>now.has(k)))
@@ -414,6 +463,7 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
       const q=spot(kind,clamp(...at),facing)
       at=q.at;facing=q.heading
     }
+    swim.reset();flood=0
     onRoof=false;stop();goal=normal();ride=begin(kind,at,facing,height??ground(...at))
     y=ground(...at)
     if(body)ride.fleet=body
@@ -436,12 +486,14 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
   let onVisit
   function visit(at,facing=heading,roofY){
     onVisit?.()
+    swim.reset();flood=0
     onRoof=!ride&&roofY!=null&&roofStep(index,...at,roofY)
     stop();goal=normal();vy=0
-    pos=onRoof?at.slice():index.push(at[0],at[1],BODY)
+    pos=onRoof?at.slice():index.push(at[0],at[1],BODY,ride?null:'walk')
     // No room there at all, deep inside a block of houses: the closest street.
     if(!pos){const {lane,t}=index.closest(at[0],at[1],linked);pos=[lane.a[0]+lane.dx*t,lane.a[1]+lane.dz*t]}
     heading=facing;y=ground(...pos)
+    if(!ride&&!onRoof)y=swim.tick(0,index.column(...pos),0)?.y??y
     if(ride){
       const q=spot(ride.kind,pos,facing)
       pos=q.at;heading=q.heading;y=ground(...pos)
@@ -486,6 +538,24 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     const {kind,type,heading}=ride,left={kind,type,fleet:ride.fleet,pos:pos.slice(),heading,y,aloft:!leavable()&&type==='air'}
     ride=null;speed=0;grace.clear()
     return left
+  }
+  // A flooded vehicle cannot be boarded again. Aircraft go home through
+  // the existing pad logic. The driver stays where the vehicle sank.
+  function flooded(){
+    if(!ride||!(ride.ditched||flood))return
+    const left=abandon()
+    flood=vy=0;stop()
+    y=swim.tick(0,index.column(...pos),0,9)?.y??ground(...pos)
+    events.push(['flooded',left])
+    follow()
+  }
+  // Last resort for a blocked bank, e.g. a vehicle or a crowd fills a gate.
+  function ashore(){
+    if(!swim.water||swim.water.under)return false
+    const q=bank(index,{free},pos)
+    if(!q)return false
+    pos=q;y=ground(...pos);vy=0;swim.tick(0,null,0);stop();follow()
+    return true
   }
   // A plane that has come to rest against the roofs has no runway left to use.
   let hung=0
@@ -546,7 +616,7 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
       }
     }
     // `rail` is where the arrows start; `lane` is the distance left from there.
-    return {pos,y,onRoof,airborne:vy!==0,ride,rail:w.point(),front,field:goal,goal:goal.goal,heading,dir,speed,approach,moving,auto,phase,lane,
+    return {...swim.state(),pos,y,onRoof,airborne:vy!==0,ride,rail:w.point(),front,field:goal,goal:goal.goal,heading,dir,speed,approach,moving,auto,phase,lane,
       stamps:loose,progress,detour,label,street:street||'Old Kathmandu',travel,time,distance:lane+length(pos,w.point())}
   }
   function nudge(dx,dz,h=heading){
@@ -555,7 +625,7 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     heading=h
     if((dx||dz)&&stride(dx,dz))follow()
   }
-  return {set onVisit(fn){onVisit=fn},step,state,nudge,slow,go,walkTo,visit,jump,mount,dismount,leavable,abandon,spot,stop(){stop();goal=normal();follow()},run,reset,events,stamps,graph,free,standingSpot,
+  return {set onVisit(fn){onVisit=fn},step,state,nudge,slow,go,walkTo,visit,jump,ashore,flooded,mount,dismount,leavable,abandon,spot,stop(){stop();goal=normal();follow()},run,reset,events,stamps,graph,free,standingSpot,
     get walkingPosition(){return ride?null:pos},
     set obstacles(fn){obstacles=fn},set contact(fn){contact=fn},
     nearest:(p,r)=>nearest(graph,p,pickup,r),

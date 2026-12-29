@@ -157,6 +157,12 @@ header{position:absolute;right:var(--right);top:var(--top);z-index:1}
 .touch :is(#jumpBtn,#brake,#flightControls #ascend){right:var(--right);bottom:var(--foot)}
 .touch :is(#jumpBtn,#ascend) svg{width:32px;height:32px}
 #descend svg{rotate:180deg}
+#bankBtn,.swimming #jumpBtn svg,#stage.swimming #gestureBtn,#stage:has(#bankBtn:not([hidden])) #gestureBtn,#swimButton:empty{display:none}
+.touch:not(.atlas,.unconscious) #bankBtn:not([hidden]){display:grid;place-items:center;position:absolute;right:calc(var(--right) + 4px);bottom:calc(var(--foot) + 86px);width:54px;height:54px;padding:0;border-radius:50%;font-size:13px}
+#breath{padding:7px 12px;border:1px solid var(--brass);border-radius:4px;color:var(--chuna);background:var(--press);font:16px var(--sign);text-shadow:none}
+#breath i{display:inline-block;vertical-align:middle;width:clamp(76px,10vw,146px);height:6px;margin-left:6px;background:#f4ead233;border-radius:4px;overflow:hidden}
+#airFill{display:block;height:100%;background:#8edce4;transform-origin:left}
+#breath.low #airFill{background:var(--haldi)}
 .touch :is(#gestureBtn,#horn){right:calc(var(--right) + 4px);bottom:calc(var(--foot) + 86px)}
 .touch #radioBtn{right:calc(var(--right) + 70px);bottom:calc(var(--foot) + 66px)}
 .touch #flightControls,.touch #handBtns:not([hidden]){display:contents}

@@ -4,12 +4,8 @@ import {ShapeUtils,Vector2} from 'three'
 import {rise,terrainOn} from './terrain.js'
 import {body} from './water-body.js'
 import {downstream} from './water-shore.js'
-// OSM water=river/canal and waterway=riverbank outlines, matched against
-// the simplified shapes in valley.bin by scripts/surfaces.mjs --water.
-// Include two untyped channels (507 and 1745). After the polygons prepare.mjs
-// appends the ribbon quads of the river/stream/canal centre lines.
-const outlines=new Set([33,73,129,255,260,262,276,277,430,507,580,655,742,743,801,828,836,1207,1209,1313,1364,1607,1608,1609,1610,1649,1745])
-export const channel=i=>i>=1808||outlines.has(i)
+import {channel,pondLevel,crossed,outlines} from './water-depth.js'
+export {channel}
 
 // Share the existing near-field mask. Blue carries the river bed. Two
 // mip levels let the shader pick out shoals and eroded verges in metres.
@@ -36,24 +32,23 @@ export function* riverMask(ctx,data,x,z,span){
 // heights. Returns the way to draw one piece of a mapped shape.
 // The blocks stored for the start stay as they are, to spare bytes before
 // Play: two garden ponds. Three ponds are crossed by a mapped path and keep to the ground.
-const crossed=new Set([476,494,1698]),walled=new Set([8,1714]),pools=new Map()
+const walled=new Set([8,1714]),pools=new Map()
 function pool(data,s){
   let p=pools.get(s)
   if(p)return p
   const ring=[],r=data.shapes[s][1]
   for(let k=0;k<r.length;k+=2)ring.push([r[k]*.1,r[k+1]*.1])
-  let lo=Infinity,hi=-Infinity,area=0
+  let area=0
   ring.forEach(([x,z],k)=>{
-    const [u,v]=ring[(k+1)%ring.length],n=Math.ceil(Math.hypot(u-x,v-z)/4)||1
+    const [u,v]=ring[(k+1)%ring.length]
     area+=(x*v-u*z)/2
-    for(let a=0;a<n;a++){const h=rise(x+(u-x)*a/n,z+(v-z)*a/n);lo=Math.min(lo,h);hi=Math.max(hi,h)}
   })
   const tris=ShapeUtils.triangulateShape(ring.map(q=>new Vector2(...q)),[]).map(f=>{
     const t=f.map(i=>ring[i]),[a,b,c]=t
     if((b[0]-a[0])*(c[1]-a[1])<(b[1]-a[1])*(c[0]-a[0]))t.reverse()
     return {t,box:box(t)}
   })
-  pools.set(s,p={ring,area,tris,box:box(ring),level:hi-lo>.02?lo-.12:null})
+  pools.set(s,p={ring,area,tris,box:box(ring),level:pondLevel(ring)})
   return p
 }
 function box(ps){

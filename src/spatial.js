@@ -1,3 +1,4 @@
+import {waterColumn} from './water-depth.js'
 import {compoundSolids} from './compounds.js'
 import {passages as crossings} from './houses-crossings.js'
 import {passage} from './houses-passages.js'
@@ -110,8 +111,21 @@ export function cityIndex(data,places=[],compounds=true,prepared){
     }
     return openings.get(n)
   }
-  // Water stops the walker but not the camera.
-  for(const [kind,ring] of data.shapes)if(kind===1)block(outline(ring),{water:true})
+  // The dry route planner, crowds and traffic still treat water as solid.
+  data.shapes.forEach(([kind,ring],shape)=>{if(kind===1)block(outline(ring),{water:true,shape})})
+  function addSurface(ring,body){
+    const poly=Array.from({length:ring.length/2},(_,i)=>[ring[i*2],ring[i*2+1]])
+    block(poly,{water:true,body});cells.clear()
+    return ()=>{
+      for(const [k,list] of solid)if(list.some(w=>w.poly===poly))solid.set(k,list.filter(w=>w.poly!==poly))
+      cells.clear()
+    }
+  }
+  const bankWall=(x,z,c=here(x,z))=>c.coping?.find(w=>within(w.poly,x,z))?.poly.bankHeight
+  function column(x,z){
+    const c=here(x,z)
+    return bankWall(x,z,c)?null:waterColumn(c,x,z,bridge,raised)
+  }
   for(const p of places)for(const poly of p.solids??[])block(poly,{b:p})
   for(const b of data.extras())block(outline(b[0]),{b})
   if(compounds)compoundSolids(block)
@@ -133,7 +147,10 @@ export function cityIndex(data,places=[],compounds=true,prepared){
         c.walls.push(wall)
       }
     }
-    for(const w of solid.get(key(ti,tj))??[])if(w.box[0]<bx&&w.box[2]>ax&&w.box[1]<bz&&w.box[3]>az)c.walls.push(w)
+    for(const w of solid.get(key(ti,tj))??[])if(w.box[0]<bx&&w.box[2]>ax&&w.box[1]<bz&&w.box[3]>az){
+      c.walls.push(w)
+      if(w.poly.bankHeight)(c.coping??=[]).push(w)
+    }
     for(const n of ways(ti,tj)){
       const s=lane(n),r=REACH+s.w/2
       if(Math.min(s.a[0],s.b[0])-r<bx&&Math.max(s.a[0],s.b[0])+r>ax&&Math.min(s.a[1],s.b[1])-r<bz&&Math.max(s.a[1],s.b[1])+r>az)c.lanes.push(s)
@@ -146,13 +163,13 @@ export function cityIndex(data,places=[],compounds=true,prepared){
   // House bounds come from the cell scan. Solids already include a
   // 1.7 m margin. Cut-throughs have independent edges, so test in full.
   const outside=(w,x,z,r)=>!w.arch&&(x+r<w.l||x-r>w.r||z+r<w.t||z-r>w.u||w.poly.enabled&&!w.poly.enabled())
-  function inside(x,z,r=0,exclude=null){
+  function inside(x,z,r=0,exclude=null,player=false){
     const walls=here(x,z).walls
     for(let k=0;k<walls.length;k++){
       const wall=walls[k]
       if(outside(wall,x,z,r))continue
       const {poly:ring,b,water,arch}=wall
-      if(water||b===exclude||exclude&&b[6]===exclude[6]&&b[6]!==undefined)continue
+      if(water||player&&ring.channelOnly||b===exclude||exclude&&b[6]===exclude[6]&&b[6]!==undefined)continue
       const poly=arch?arch.edges:ring
       let inPoly=false
       for(let i=0,j=poly.length-1;i<poly.length;j=i,i+=arch?2:1){
@@ -234,11 +251,15 @@ export function cityIndex(data,places=[],compounds=true,prepared){
     return up===null?h:Math.max(h,up)
   }
   // Move a circle out of every wall it overlaps. Null when there is no room.
-  function push(x,z,r){
+  // Only the player can wade or drive into open water. On foot, treat
+  // retaining walls as steps and allow jumping over marked parapets.
+  function push(x,z,r,player=null){
     for(let pass=0;pass<5;pass++){
       let worst=1e-6,mx=0,mz=0,dry
       for(const wall of here(x,z).walls){
         if(outside(wall,x,z,r))continue
+        if(player&&(wall.water||wall.poly.channelOnly))continue
+        if(player==='vault'&&(wall.poly.rail||wall.poly.bankHeight)||player==='climb'&&wall.poly.bankHeight)continue
         const {poly:ring,water,arch}=wall
         const poly=arch?arch.edges:ring
         let inPoly=false,best=Infinity,px=0,pz=0
@@ -358,7 +379,7 @@ export function cityIndex(data,places=[],compounds=true,prepared){
     return false
   }
   const wet=(x,z)=>here(x,z).walls.some(w=>w.water&&within(w.poly,x,z))
-  return {nearest,closest,onRoad,inside,push,level,raised,opening,nearOpening,ceiling,places,roof,hit,shapeOf,wet,
+  return {column,bankWall,addSurface,nearest,closest,onRoad,inside,push,level,raised,opening,nearOpening,ceiling,places,roof,hit,shapeOf,wet,
     // Roads whose middle lies in a 64 m tile.
     lanesIn:(i,j)=>Array.from(homes(i,j),lane),laneCount:total,lane,
     closedIn:(i,j)=>closed.get(key(i,j))??[]}

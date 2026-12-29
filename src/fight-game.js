@@ -33,7 +33,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     talk?.say(w,b.mood,p)
   }
   scene.provoke=(w,s)=>{
-    if(foes.length||job||jobs.state()||s.ride||s.auto||s.airborne||incapacitated()||
+    if(foes.length||job||jobs.state()||s.ride||s.water||s.auto||s.airborne||incapacitated()||
       distance(w.at,s.pos)>3.8||!clear(w.at,s.pos))return false
     return !!enroll(w,w.at)
   }
@@ -109,7 +109,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     scene.takeover?.cancel()
     healthBar()
     hurtSound(world.character==='heroHood',!!life.down)
-    if(from||life.down){
+    if((from||life.down)&&!session.state().water){
       const s=session.state(),h=from?bearing(from,s.pos):s.heading
       blood?.hit(s.pos,h,kick?1.04:1.4,life.down?3:kick?2:1)
     }
@@ -124,9 +124,11 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     session.stop();release();fee=jobs.knockout();way.clear()
     react(hero,'down',6);scene.hero=hero;hero.weight=1
     const s=session.state()
-    scene.surface?.prepare(...s.pos)
-    hero.dead=landing(index,s.pos,s.heading,from?bearing(from,s.pos):s.heading,0,scene.surface?.ground)
-    blood?.pool(hero.dead)
+    if(!s.water){
+      scene.surface?.prepare(...s.pos)
+      hero.dead=landing(index,s.pos,s.heading,from?bearing(from,s.pos):s.heading,0,scene.surface?.ground)
+      blood?.pool(hero.dead)
+    }
     play('knockout');$('stage').classList.add('unconscious')
   }
   function wake(p){
@@ -176,7 +178,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
   }
   function input(key){
     const s=session.state()
-    if(incapacitated()||s.ride||s.airborne)return
+    if(incapacitated()||s.ride||s.water||s.airborne)return
     if(s.auto)session.stop()
     if(key!=='guard'){
       const idle=!hero.action
@@ -459,6 +461,11 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
         }
       }
     }
+    if(s.water){
+      if(scene.hero||foes.length){for(const w of [...foes])leave(w);end()}
+      if(touch){$('handBtns').hidden=true;$('stage').classList.remove('fighting')}
+      return dir
+    }
     const mission=jobs.state()
     if(mission?.fight&&mission!==job){end();job=mission;session.stop()}
     if(job&&job!==mission)job=null
@@ -538,5 +545,5 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     const pose=f=>({action:f.action,t:f.t,hp:f.hp,guard:f.guard})
     return {hp:life.hp,down:life.down,hero:pose(hero),bodies:bodies.map(w=>({id:w.id,at:w.at,t:w.dead.t,rest:!!w.dead.rest})),blood:blood?.inspect(),foes:foes.map(w=>({...pose(w.fight),kind:w.kind,at:w.at})),rocks:rocks.length}
   }
-  return {input,crash,land,tick,bars,reset,incapacitated,inspect,spawn,get down(){return life.down}}
+  return {input,crash,land,drown:amount=>hurt(amount),tick,bars,reset,incapacitated,inspect,spawn,get down(){return life.down}}
 }

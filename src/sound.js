@@ -45,7 +45,7 @@ export function sound({context,bankData,unlocked,fields=fieldLibrary(matchMedia(
     if(clips&&!paused)shot('static',.17,0)
     return stations[station]
   }
-  let under,dry,roomSend,reflection,ctx,clips,bus,master,timer,paused=false,muted=false,last='moto',ride=null
+  let submerged=false,muffle,under,dry,roomSend,reflection,ctx,clips,bus,master,timer,paused=false,muted=false,last='moto',ride=null
   let stride=0,side=1,gear=0,shift=0,street=.45,bird=rnd(1,6),bell=1,brake=false
   const loops={},shots=new Set()
   // The samples take about a second to make, so a worker does it while the game loads.
@@ -151,7 +151,8 @@ export function sound({context,bankData,unlocked,fields=fieldLibrary(matchMedia(
       comp.attack.value=.003;comp.release.value=.17
       limit.curve=Float32Array.from({length:2049},(_,i)=>.94*Math.tanh(i/1024-1))
       under.connect(send).connect(room).connect(comp)
-      under.connect(comp).connect(limit).connect(master).connect(ctx.destination)
+      muffle=ctx.createBiquadFilter();muffle.frequency.value=ctx.sampleRate/2;muffle.Q.value=-3
+      under.connect(comp).connect(limit).connect(master).connect(muffle).connect(ctx.destination)
       fm=receiver(ctx,clips,channels.music)
       fields.ahead?.()
     }
@@ -429,10 +430,14 @@ export function sound({context,bankData,unlocked,fields=fieldLibrary(matchMedia(
     pitch*=1+.022*Math.sin(ctx.currentTime*.083+clip.charCodeAt(0))
     faint('bed'+clip,clip==='voices'?'market':clip,gain,pitch,hz,pan,.38)
   }
-  function update({stepPhase,airborne=false,dt=0,pos=[0,0],yaw=0,speed=0,ride:next=null,throttle=0,braking=0,wet=0,rain=wet,night=0,crowd=0,temples=[],
+  function update({bathing,stepPhase,airborne=false,dt=0,pos=[0,0],yaw=0,speed=0,ride:next=null,throttle=0,braking=0,wet=0,rain=wet,night=0,crowd=0,temples=[],
     ground='stone',rotor,airspeed=Math.abs(speed),altitude=0,y=altitude,stall=false,traffic=[],aircraft=[],water=0,
     grade=0,signals=[],tihar=false,flash=0,indoors=0,place='',hour=night>.5?23:12,enclosed=0,menu=false,radio,blocked,mainRoad=false,old=false}){
     if(!clips||paused)return
+    if(!!bathing?.under!==submerged){
+      submerged=!!bathing?.under
+      target(muffle.frequency,submerged?460:ctx.sampleRate/2,.065)
+    }
     const v=Math.abs(speed),cycle=next&&family(next)==='cycle',heli=next==='heli',plane=next==='plane',flying=heli||plane
     const engine=next&&!cycle&&!flying?family(next):null,up=clamp(grade*10),down=clamp(-grade*10)
     const load=clamp(throttle*(1+.55*up))*(1-clamp(braking))
@@ -463,7 +468,8 @@ export function sound({context,bankData,unlocked,fields=fieldLibrary(matchMedia(
       // Changing gait can briefly move the blended contact phase backwards.
       const crossed=Math.floor(nextStride)!==Math.floor(stride)&&(nextStride-stride+2)%2<1
       if(inAir||(v>.15&&crossed&&ctx.currentTime-lastStep>.14)){
-        foot(ground,inAir?7:v,wet,inAir?1.07:1)
+        if(bathing)shot(variant('splash',2),bathing.swimming?.24:.15,0,rnd(.78,1.2))
+        else foot(ground,inAir?7:v,wet,inAir?1.07:1)
         lastStep=ctx.currentTime
       }
     }

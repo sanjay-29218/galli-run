@@ -70,6 +70,15 @@ export function preferences(world,audio,setMute){
     $('controlsBtn').setAttribute('aria-expanded',String(open))
     $('pauseSettings').hidden=open;$('controls').hidden=!open
   }
+  // The settings themselves are the lobby's own list, moved here; the button brings them into view.
+  const settings=$('options'),settingsBtn=$('settingsBtn')
+  settings.addEventListener('toggle',()=>settingsBtn.setAttribute('aria-expanded',String(settings.open)))
+  settingsBtn.onclick=()=>{
+    if(!$('controls').hidden)controls(false)
+    settings.open=!settings.open
+    if(settings.open)requestAnimationFrame(()=>settings.scrollIntoView({block:'start'}))
+    else $('guide').scrollTop=0
+  }
   $('controlsBtn').onclick=()=>{
     const open=$('controls').hidden,guide=$('guide')
     controls(open)

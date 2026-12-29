@@ -80,7 +80,7 @@ block(-39.5,-15.5,3,21)
 block(-39.5,14.5,3,19)
 for(const [u,v,end,k,w] of bridges)for(const s of [-1,1]){
   const z=v+s*(w-.1)
-  solids.push([P(u,z-.1),P(end,z+k*(end-u)-.1),P(end,z+k*(end-u)+.1),P(u,z+.1)])
+  solids.push(Object.assign([P(u,z-.1),P(end,z+k*(end-u)-.1),P(end,z+k*(end-u)+.1),P(u,z+.1)],{rail:true}))
 }
 // The shared walker placer tests solids, but excludes the OSM water
 // polygon. Clip the open channel against each parapet, keeping the
@@ -103,7 +103,7 @@ function dryBanks(){
     const bank=v=>[[edge(west,v)+l,v],[edge(east,v)-r,v]]
     const strip=[...bank(a),...bank(b).reverse()]
     for(const part of [clip(strip,bridges[0],-1),clip(clip(strip,bridges[0],1),bridges[1],-1),clip(strip,bridges[1],1)])
-      if(part.length>=3)solids.push(part.map(([u,v])=>P(u,v)))
+      if(part.length>=3)solids.push(Object.assign(part.map(([u,v])=>P(u,v)),{channelOnly:true}))
   }
 }
 dryBanks()

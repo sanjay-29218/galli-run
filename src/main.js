@@ -1,4 +1,3 @@
-import {bank} from './flight.js'
 import {atShop,shopFile} from './shop-signs.js'
 import {initShopData} from './shop-data.js'
 import { createWorld } from './world.js'
@@ -319,6 +318,16 @@ function restart(){
   session.reset();world?.reset();map.way.clear();map.reset();release();hint=true;showHint()
   $('toast').hidden=true;needsDraw=true
 }
+function autoOrBank(){
+  const {water,ride}=session.state()
+  if(water){
+    if(fight?.incapacitated())return
+    if(water.under){if(water.dive)session.jump()}
+    else if(session.ashore()){release();needsDraw=true}
+    return
+  }
+  if(ride||!jobs.book?.auto())run()
+}
 function run(){
   if(fight?.incapacitated())return
   hint=false;showHint()
@@ -380,15 +389,33 @@ function updateClock(){
 const last={}
 function text(id,str){if(last[id]!==str){$(id).textContent=str;last[id]=str}}
 function hud(s){
+  const swim=s.water?.swimming,buttonText=swim?(s.water.dive?'Surface':'Dive'):'Jump'
+  if(last.jump!==buttonText){
+    last.jump=buttonText
+    $('jumpBtn').setAttribute('aria-label',buttonText)
+    text('swimButton',swim?buttonText:'')
+    stage.classList.toggle('swimming',!!swim)
+  }
+  const air=Math.ceil(s.breath*100)
+  if(last.air!==air){
+    last.air=air
+    $('breath').hidden=air===100
+    $('breath').setAttribute('aria-valuenow',air)
+    $('airFill').style.transform='scaleX('+s.breath+')'
+    $('breath').classList.toggle('low',air<25)
+  }
+  const bank=!!s.water&&!s.water.under
+  if(last.bank!==bank){last.bank=bank;$('bankBtn').hidden=!bank}
   text('step',s.waypoint?'WAYPOINT':s.phase===2?'COMPLETED':s.detour?'DETOUR':s.phase===0?'PICKUP · 1 / 2':'DELIVERY · 2 / 2')
   text('distance',s.routing?'Routing…':!s.waypoint&&s.phase===2?Math.round(s.time)+' sec · '+(3-s.stamps.size)+'/3 ★':metres(s.distance))
   text('target',s.label)
   const street=map.location(s)
   text('streetName',(!s.ride&&atShop(s.pos))||street)
-  const button=s.ride?s.ride.type==='bike'?'Get off':'Exit':s.phase===2&&!s.waypoint?'Again':s.auto?'Stop':'Auto'
+  const button=s.water?.under?'Surface':s.water?'Bank':s.ride?s.ride.type==='bike'?'Get off':'Exit':s.phase===2&&!s.waypoint?'Again':s.auto?'Stop':'Auto'
   if(button!==last.button){
     $('action').querySelector('span').textContent=button
     icon('action',s.ride?'arrow':s.phase===2&&!s.waypoint?'reset':s.auto?'pause':'go')
+    $('action').title=s.water?.under?'Surface (Space)':s.water?'Return to bank (T)':'Auto-run (T)'
     last.button=button
   }
   if(last.stamps!==s.stamps.size){
@@ -403,7 +430,7 @@ $('where').querySelector('span').id='streetName'
 let takeover
 function getOn(){
   const s=session.state()
-  if(!world||topView||s.ride||s.auto||s.airborne||fight?.incapacitated()||takeover?.active)return
+  if(!world||topView||s.ride||s.water||s.auto||s.airborne||fight?.incapacitated()||takeover?.active)return
   const item=world.bike(...s.pos,s.onRoof?s.y:undefined)
   if(!item)return
   if(item.k)takeover.take(item)
@@ -461,7 +488,7 @@ function honk(){
   if(r&&r.type!=='air'){audio.play(medic?'siren':(r.family??r.kind)==='cycle'?'bell':'horn',{kind:r.kind});world?.shoo?.(...session.state().pos,session.state().heading);world?.honk()}
 }
 function vehicles(s){
-  beside=world&&!topView&&!s.ride&&!s.airborne&&!s.auto&&!fight?.incapacitated()&&!takeover?.active?world.bike(...s.pos,s.onRoof?s.y:undefined):null
+  beside=world&&!topView&&!s.water&&!s.ride&&!s.airborne&&!s.auto&&!fight?.incapacitated()&&!takeover?.active?world.bike(...s.pos,s.onRoof?s.y:undefined):null
   jobs.taxi=beside?.kind==='taxi'&&!refusal(beside)&&!jobs.state()?()=>takeover.take(beside,true):null
   const name=beside?.name??''
   const prompt=beside?.k?takePrompt(beside):''
@@ -521,7 +548,7 @@ function listen(s,dt){
   }
   const [x,z]=s.pos,dx=2.5*Math.sin(s.heading),dz=-2.5*Math.cos(s.heading)
   const grade=r&&r.type!=='air'?(rise(x+dx,z+dz)-rise(x-dx,z-dz))/5:0
-  audio.update({dt,grade,stepPhase:world?.stepPhase,airborne:s.airborne,pos:s.pos,y:s.y,yaw:world?.yaw??0,speed:s.speed,ride:r?.kind,throttle:r?.throttle??0,braking:!!r?.braking,rotor:r?.rotor,airspeed:r?.v,altitude:r?.agl??0,stall:r?.stall??0,
+  audio.update({dt,grade,bathing:s.water,stepPhase:world?.stepPhase,airborne:s.airborne,pos:s.pos,y:s.y,yaw:world?.yaw??0,speed:s.speed,ride:r?.kind,throttle:r?.throttle??0,braking:!!r?.braking,rotor:r?.rotor,airspeed:r?.v,altitude:r?.agl??0,stall:r?.stall??0,
     wet,rain:wet,night:nightNow,hour:world?.clock().hour,crowd:world?.busy(...s.pos)??0,temples:sites,...near,...surroundings(s.pos),menu:welcoming,radio:!topView})
 }
 function setMute(){
@@ -537,6 +564,13 @@ function events(){
     if(kind==='stranded')rescue()
     if(kind==='bump'){jobs.crash(value);fight?.crash(value)}
     if(kind==='land')fight?.land(value)
+    if(kind==='splash')audio.play('splash',{gain:value})
+    if(kind==='drown')fight?.drown(value)
+    if(kind==='flooded'){
+      release();jobs.quit();map.way.clear()
+      if(value.type==='air')goHome(value)
+      notify(value.type==='air'?'Water landing · Aircraft returned to base':'Flooded · Engine stopped',2400)
+    }
     if(kind==='stamp'||kind==='pickup'||kind==='done')audio.play(kind)
     if(kind==='stamp')notify('Gold stamp collected · '+value+' / 3',1600)
     if(kind==='pickup')notify('Parcel collected! Take it to Asan. Follow the gold arrows.',4800)
@@ -563,7 +597,7 @@ $('download').onclick=()=>{
 $('info').onclick=$('credits').onclick=openGuide
 $('dismiss').onclick=()=>guide.close()
 guide.addEventListener('close',()=>{needsDraw=true})
-$('action').onclick=()=>!session.state().ride&&jobs.book?.auto()||run();$('resetBtn').onclick=restart
+$('action').onclick=$('bankBtn').onclick=autoOrBank;$('resetBtn').onclick=restart
 $('ride').onclick=getOn;$('horn').onclick=honk;$('mute').onclick=setMute
 function tuneRadio(){
   if(topView||session.state().ride?.type!=='car')return
@@ -636,7 +670,7 @@ window.addEventListener('keydown',e=>{
   }
   if(fight?.incapacitated()&&['KeyE','KeyF','KeyT','Space'].includes(e.code))return
   if(e.code==='Space'&&session.state().ride){sliding=true;e.preventDefault();return}
-  const action={KeyE:()=>session.state().ride?getOff():getOn(),KeyF:()=>{if(!topView)jobs.begin()},KeyH:honk,KeyG:tuneRadio,KeyN:setMute,KeyP:perf,KeyX:()=>{if(!fight?.incapacitated())fly?.start()},KeyM:()=>setMap(!topView),KeyV:()=>mouse?.toggle(),KeyC:view,KeyR:restart,KeyT:()=>jobs.book?.auto()||run(),Space:()=>{if(!topView&&session.jump()){hint=false;showHint();needsDraw=true}},Escape:()=>{if(topView&&map.panel){map.close();overlay.focus()}else if(topView&&world)setMap(false);else openGuide();needsDraw=true}}[e.code]
+  const action={KeyE:()=>session.state().ride?getOff():getOn(),KeyF:()=>{if(!topView)jobs.begin()},KeyH:honk,KeyG:tuneRadio,KeyN:setMute,KeyP:perf,KeyX:()=>{if(!fight?.incapacitated())fly?.start()},KeyM:()=>setMap(!topView),KeyV:()=>mouse?.toggle(),KeyC:view,KeyR:restart,KeyT:autoOrBank,Space:()=>{if(!topView&&session.jump()){hint=false;showHint();needsDraw=true}},Escape:()=>{if(topView&&world)setMap(false);else if(topView&&map.panel){map.close();overlay.focus()}else openGuide();needsDraw=true}}[e.code]
   if(action){action();e.preventDefault()}
 })
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.key==='Shift')sprinting=false;if(e.code==='Space')sliding=false;needsDraw=true})
@@ -788,7 +822,7 @@ if(world&&fight){
   guide.addEventListener('close',()=>mouse.capture())
   $('mouseLook').addEventListener('change',mouse.chosen);mouse.chosen()
 }
-const gestures=wheel({mouse,world,release,notify,canUse:()=>world&&!welcoming&&!travelling&&!topView&&!guide.open&&!photo?.active&&!fly?.active&&!friends?.open&&!world.combat.hero&&!session.state().ride&&!session.state().airborne})
+const gestures=wheel({mouse,world,release,notify,canUse:()=>world&&!welcoming&&!travelling&&!topView&&!guide.open&&!photo?.active&&!fly?.active&&!friends?.open&&!world.combat.hero&&!session.state().water&&!session.state().ride&&!session.state().airborne})
 $('photoBtn').disabled=!world
 $('photoBtn').onclick=()=>photo?.open()
 if(world&&flying){
@@ -851,21 +885,7 @@ function frame(now,skipDraw=false){
     const n=Math.max(1,Math.ceil(dt/step-.1))
     for(let i=0;i<n;i++)session.step(dt/n,dir,bars)
   }
-  const sinking=before.ride
-  // Knocked out in the water: the hospital has them now.
-  if(sinking?.ditched&&session.state().ride){
-    if(!sinking.splashed){
-      sinking.splashed=true;release();audio.play('splash');notify('Water landing! Getting to shore…')
-    }
-    if(sinking.ditched>=1.6){
-      const shore=bank(index,session,sinking.pos),left=session.abandon()
-      jobs.quit();goHome(left);map.way.clear()
-      if(shore)session.visit(shore)
-      else session.reset()
-      world.recenter(session.state().heading)
-      notify('Back on dry land. Look for another aircraft on the map.',5000)
-    }
-  }
+  if(before.ride?.ditched>=.85)session.flooded()
   events()
   if(arrival.pending&&!fight?.incapacitated())arrival.tick()
   const s=session.state();s.map=topView
@@ -1033,7 +1053,7 @@ if(location.hash==='#qa')window.__probe={
   setTime:(...args)=>world.setTime(...args),setWeather:(...args)=>world.setWeather(...args),clock:()=>world.clock(),
   setHeadlights:list=>world.setHeadlights(list),
   inspectLight:(measure=false)=>world.inspectLight(()=>world.draw(session.state(),1/60),measure),
-  pose:()=>{const s=session.state();return {pos:s.pos,y:s.y,heading:s.heading,yaw:world?.yaw,moving:s.moving,speed:s.speed,auto:s.auto,ride:s.ride&&{...s.ride},beside:beside?.name??null,audio:audio.state,heard:audio.ready}},
+  pose:()=>{const s=session.state();return {pos:s.pos,y:s.y,water:s.water,wet:s.wet,breath:s.breath,heading:s.heading,yaw:world?.yaw,moving:s.moving,speed:s.speed,auto:s.auto,ride:s.ride&&{...s.ride},beside:beside?.name??null,audio:audio.state,heard:audio.ready}},
   // For the chauffeur: set a goal, and look some metres ahead along the route.
   way:(pos,name)=>map.way.mark(pos,name),
   around:(x,z)=>world.obstacles(x,z,true),

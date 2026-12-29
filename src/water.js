@@ -26,7 +26,7 @@ function spectrum(n,low,high,metres,spread,seed){
   return {value,tick(t){for(let i=0;i<n;i++)value[i].w=(list[i].phase-list[i].speed*t)%TAU}}
 }
 
-export function createWater({renderer,uniforms,data,small,vertex,sky}){
+export function createWater({renderer,uniforms,data,small,vertex,sky,index}){
   const float=!!renderer.getContext().getExtension('EXT_color_buffer_float'),type=float?T.HalfFloatType:T.UnsignedByteType
   const size=small?128:256
   const waves=new T.WebGLRenderTarget(size,size,{type,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,anisotropy:small?2:6})
@@ -125,7 +125,8 @@ export function createWater({renderer,uniforms,data,small,vertex,sky}){
       g.setIndex(T.ShapeUtils.triangulateShape(points,[]).flat())
       const mesh=dress(new T.Mesh(g,wide)),away=shore.add(ring,Math.hypot(...b.flow)?b.flow:null)
       mesh.matrixAutoUpdate=false
-      g.addEventListener('dispose',away)
+      const remove=index?.addSurface(ring,b)
+      g.addEventListener('dispose',()=>{away();remove?.()})
       return mesh
     },
     // Before the picture. `whole`: a still is taken, nothing may be missing.

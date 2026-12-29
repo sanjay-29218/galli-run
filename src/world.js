@@ -24,6 +24,7 @@ import {atmosphere,headlights} from './light.js'
 import {sunlight,receiveCityShadows} from './sunlight.js'
 import {crowdDepthAsync} from './shadow-crowd.js'
 import {createCity} from './blocks.js'
+import {loadSwimming} from './swim-pack.js'
 import {createWater} from './water.js'
 import {streetLights,occlusion,vertex,fragment} from './surfaces.js'
 import {skyline} from './sky.js'
@@ -89,7 +90,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
   const solid=depthFirst(renderer,[buildings,distant]);solid.share(uniforms)
   Q.depth??=paysOff(gpuName(renderer.getContext()))
   const sky=skyline(scene,profiles,uniforms,undefined,Math.min(4,renderer.capabilities.getMaxAnisotropy()))
-  const water=createWater({renderer,uniforms,data,small,vertex,sky})
+  const water=createWater({renderer,uniforms,data,small,vertex,sky,index})
   await breathe()
   // Lit models share the street's shadows and haze.
   const lit={...uniforms,cityFog:uniforms.fogColor}
@@ -113,7 +114,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
   const simCamera={position:new T.Vector3()}
   const guides=new T.Group();guides.matrixAutoUpdate=guides.matrixWorldAutoUpdate=false;scene.add(guides)
   const route=trail(guides,data.nodes,index)
-  let planes=[],jobs=null,friends
+  let planes=[],jobs=null,friends,swimming
   // Tier 2 actors arrive in small slices right after frame 1.
   const crowdList=[]
   let furnish=null,green=null,forest=null,crowd=null,silhouettes=null,traffic=null,air=null,animals=null,signs=null,famous=null,markers=null,rain=null,glows=null,wares=null
@@ -168,6 +169,10 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       // land: the city from above, for every flight (far-map.js), once the street has its people and cars.
       part('map',{after:['traffic','crowd'],later:true},()=>paintMap({renderer,texture:textures.ground,uniforms,data,small,pause:nextFrame,extra:airfield}))
       part('ground',{},()=>contact.finishWarm(initial.state.pos,pace))
+      part('swimming',{needs:['swimming']},async()=>{
+        swimming=await loadSwimming(scene,[ambient,sun],night)
+        await warm(swimming.group)
+      })
       if(!small)part('courier',{needs:['heroHD.glb']},()=>warmCourier(art,renderer,nextFrame))
       // 1. Props & bikes around Kasthamandap first.
       const rides=['moto','cycle','scooter','cargo'],goods=['cart','cloth','pottery','fruit','sack','pots','flowers']
@@ -428,7 +433,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     const steps=Math.ceil(dist/.2)
     for(let i=2;i<=steps;i++){
       const d=dist*i/steps
-      if(index.inside(p[0]-dx*d,p[1]-dz*d,wide))return Math.max(0,(d-.25)/dist)
+      if(index.inside(p[0]-dx*d,p[1]-dz*d,wide,null,true))return Math.max(0,(d-.25)/dist)
     }
     return 1
   }
@@ -509,6 +514,15 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       v=car
     }
     const high=type==='air'?clamp(ride.agl/40,0,1):0,dist=v.dist*zoom+(mode<2?rush*1.55:0)
+    if(state.water?.swimming&&(mode<2||state.water.under)&&swimming){
+      const {surface,under,down}=state.water,dx=Math.sin(yaw),dz=-Math.cos(yaw)
+      const y=surface+rise(...p),back=under?3.08:Math.min(4,dist)*clearance(p,dx,dz,dist)
+      const x=p[0]-dx*back,z=p[1]-dz*back
+      const up=under?Math.min(-.12,.22-down):Math.max(.48,back*.28+pitch*2.2,(index.raised(x,z)??0)+rise(x,z)-y+.38)
+      camera.position.set(x,y+up,z)
+      camera.lookAt(p[0]+dx*.54,y+(under?-down-.24:.18)-pitch*.85,p[1]+dz*.54)
+      return
+    }
     if(mode<2&&(type==='air'||state.onRoof)){
       swing=wish=0
       const dx=Math.sin(yaw),dz=-Math.cos(yaw),base=ride?.ditched?0:state.y
@@ -637,7 +651,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       else{
         const entry=combat.entry,at=entry?.pos??p
         const height=entry?entry.hip+.79-.14*entry.lean:1.66
-        camera.position.set(at[0],rise(...at)+Math.min(foot+height,(index.ceiling(...at)??Infinity)-.22),at[1])
+        camera.position.set(at[0],rise(...at)+Math.min(state.water?.swimming?state.water.surface+.16-state.water.down:foot+height,(index.ceiling(...at)??Infinity)-.22),at[1])
         const turn=entry?deltaAngle(entry.yaw,yaw)*entry.sit:0
         camera.rotation.set(clamp(-pitch-(entry?.lean??0)*.45,-1.45,1.45),-yaw-turn,0,'YXZ')
       }
@@ -690,7 +704,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     if(!aboard){
       const entry=ride?null:combat.entry,at=entry?.pos??p
       runner.root.userData.tyreLevel=index.tyreLevel
-      hero(at,Math.max(state.y,index.level(...at)),entry?.yaw??heading,speed,dt,sprung(ride),yaw,index.level,state.airborne,ride?null:entry??combat.hero,combat.shoulder)
+      hero(at,state.water||state.pull?state.y:Math.max(state.y,index.level(...at)),entry?.yaw??heading,speed,dt,sprung(ride),yaw,index.level,state.airborne,ride?null:entry??combat.hero,combat.shoulder,undefined,state)
       friends?.gesture(runner.root)
       runner.root.updateMatrixWorld()
       if(own&&inside)camera.rotation.x=Math.max(-1.45,camera.rotation.x-hero.eye(ride,camera.position,calm||reduced.matches))
@@ -735,6 +749,14 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     if(jobs&&!photo&&markers)markers.update(jobs.state(),jobs.list(),camera,dt,index.level)
     if(festival&&!festival.update(camera,dt))festival=null
     if(ride?.type==='air'&&ride.kind==='heli'&&ride.agl<26)water.stir(p[0],p[1],{radius:5+ride.agl*.35,power:.55*(1-ride.agl/26),spray:1})
+    const below=swimming?.update(state,elapsed,dt,camera,water)
+    if(below){
+      const mask=camera.layers.mask
+      camera.layers.set(17)
+      try{post.render(scene,null)}finally{camera.layers.mask=mask}
+      first=false;initialDraw=false
+      return
+    }
     water.before(camera,dt,focus,hour,whole)
     rain?.();city.cull(camera,crowdList);silhouettes?.beginColor?.(camera)
     try{post.render(scene,Q.depth&&solid,water.after)}finally{silhouettes?.endColor?.();city.restore()}
