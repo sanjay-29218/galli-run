@@ -12,7 +12,7 @@ const T=await import('three'),{pokharaLife}=await import('../../../src/pokhara/l
 const [out,...only]=process.argv.slice(2);mkdirSync(out,{recursive:true})
 const W=720,H=450,clock={hour:9,day:140,rain:0,cloud:.13,fog:0},lighting={clock:()=>clock,setWeather(v){Object.assign(clock,v)}}
 const u=()=>({value:new T.Color()}),uniforms={time:{value:0},fogColor:u(),night:{value:0},solarDir:{value:new T.Vector3()},direct:u()}
-const skin={uniforms,side:T.DoubleSide,defines:{},vertexShader:'attribute vec3 shade;\nvoid main(){vP=drape(vP);}',fragmentShader:'void main(){}'}
+const skin={uniforms,side:T.DoubleSide,defines:{},vertexShader:'attribute vec3 shade;\nvoid main(){vP=drape(vP);}',fragmentShader:'void main(){vP=cameraPosition+vRelative;}'}
 const camera=new T.PerspectiveCamera(50,W/H,.1,4000),lit=new Proxy({},{get:(o,k)=>typeof k==='string'?o[k]??={value:0}:undefined})
 Date.now=()=>41234567
 const began=performance.now(),life=await pokharaLife({scene:new T.Scene(),models:await cast(),lit,skin,index,data,small:false,camera,pace:async()=>{},warm:async()=>{}})

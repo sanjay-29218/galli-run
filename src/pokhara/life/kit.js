@@ -4,6 +4,7 @@
 import {BufferGeometry,InstancedBufferAttribute,InstancedMesh,InterleavedBuffer,InterleavedBufferAttribute,ShaderMaterial,DynamicDrawUsage} from 'three'
 import {cityMaterial} from '../../quality-shaders.js'
 import {Batch} from '../../batch.js'
+import {LENS} from '../../lens.js'
 import {canopy} from '../activity-models.js'
 import {frame,craft,signs,tau,hash,dim,rod,boat,board,stool,buffalo,catchOf,offering,clothes,bamboo,parasol} from '../places/lakeside-kit.js'
 const O=frame(0,0,0),{sin,cos,PI}=Math
@@ -150,15 +151,20 @@ export const things={
   }],
   beads:[6,4,b=>{b.box(0,1,1.7,.8,.012,.015,0x33475e,0,50,50);for(let i=0;i<13;i++)for(let k=0;k<9;k++){const a=k*tau/9;b.blob(-.72+.12*i+.045*cos(a),.95+.13*sin(a),.035,.012,.012,.012,[0x3f9a92,0xc2452f,0xe0a83a,0x6a3a22][i%4],50,4)}for(let i=0;i<4;i++)b.lathe(-.5+.32*i,1.26,[[.02,.02],[.05,.035],[.056,.07],[.045,.05],[0,.03]],0xc99038,56,8)}]
 }
+// Worn or held by someone: it clears the view of the player together with them (material() in troupe.js).
+const worn=new Set(['vest','shoreVest','plate','paddle','net','harness','helmet','pack','doko','guitar','apron','fan','beads'])
 // One material for all of them: the city's shader, placed by the instance and not bent by the hill.
 export function kit(group,skin,small){
   const vertexShader=skin.vertexShader.replace('vP=drape(vP);',`
     #ifdef USE_INSTANCING
-      vP=(instanceMatrix*vec4(vP,1.)).xyz;vN=normalize(mat3(instanceMatrix)*vN);vTint*=dye;
+      vP=(instanceMatrix*vec4(vP,1.)).xyz;vN=normalize(mat3(instanceMatrix)*vN);vTint*=dye.xyz;held=dye.w;
     #endif
-    groundRise=elevation(vP.xz);`).replace('attribute vec3 shade;','attribute vec3 shade;\nattribute vec3 dye;')
+    groundRise=elevation(vP.xz);`).replace('attribute vec3 shade;','attribute vec3 shade;\nattribute vec4 dye;\nvarying float held;')
+  const start='vP=cameraPosition+vRelative;',fragmentShader=skin.fragmentShader.replace('void main(){','varying float held;\n'+LENS+'\nvoid main(){')
+    .replace(start,start+'if(held>.5&&inWay(vP,fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))))discard;')
+  if(!fragmentShader.includes('inWay(vP,'))throw Error('The city shader finds its place another way now')
   if(!vertexShader.includes('instanceMatrix'))throw Error('The city shader places its points another way now')
-  const material=cityMaterial(new ShaderMaterial({uniforms:skin.uniforms,side:skin.side,defines:{...skin.defines},vertexShader,fragmentShader:skin.fragmentShader}))
+  const material=cityMaterial(new ShaderMaterial({uniforms:skin.uniforms,side:skin.side,defines:{...skin.defines},vertexShader,fragmentShader}))
   // Fire shines by itself, by day and by night, and keeps its colour (id 89 of the city is a white lamp).
   const burning=new ShaderMaterial({side:skin.side,vertexShader:'attribute vec3 shade;varying vec3 glow;void main(){glow=shade;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}',
     fragmentShader:'varying vec3 glow;void main(){gl_FragColor=vec4(glow*vec3(1.75,1.35,1.2),1.);}'})
@@ -168,7 +174,7 @@ export function kit(group,skin,small){
     draw(b)
     const {length,buffer}=b.data,data=new InterleavedBuffer(buffer.slice(0,length),10)
     for(const [key,size,at] of [['position',3,0],['shade',3,3],['tile',1,6],['uv',2,7],['bend',1,9]])g.setAttribute(key,new InterleavedBufferAttribute(data,size,at))
-    g.setAttribute('dye',new InstancedBufferAttribute(new Float32Array(n*3).fill(1),3).setUsage(DynamicDrawUsage))
+    g.setAttribute('dye',new InstancedBufferAttribute(new Float32Array(n*4).fill(1),4).setUsage(DynamicDrawUsage))
     const m=new InstancedMesh(g,name==='flame'?burning:material,n)
     m.name='pokhara-'+name;m.count=0;m.visible=false;m.frustumCulled=false;m.matrixAutoUpdate=false
     group.add(m);made.set(name,m);return m
@@ -179,7 +185,7 @@ export function kit(group,skin,small){
     put(name,matrix,r=1,g=1,b=1){
       const m=made.get(name),i=m?.count
       if(!m||i>=m.instanceMatrix.count)return false
-      m.count++;m.setMatrixAt(i,matrix);m.geometry.attributes.dye.setXYZ(i,r,g,b);return true
+      m.count++;m.setMatrixAt(i,matrix);m.geometry.attributes.dye.setXYZW(i,r,g,b,+worn.has(name));return true
     },
     end(){for(const m of made.values()){m.visible=m.count>0;if(m.visible)m.instanceMatrix.needsUpdate=m.geometry.attributes.dye.needsUpdate=true}}
   }

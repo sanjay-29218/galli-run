@@ -65,7 +65,11 @@ function paving(b,near){
   b.flat([[-1262.9,north(-1262.9)],...ground.slice(2,5)],.075,0xbbbdbb,54,undefined,1.81)
   // Long worn flags in staggered courses between the queue and the red
   // lamps. Their joints meet the narrow strip down to the ferry.
-  if(near&&globalThis.galliLevel!==0)for(let i=0;i<35;i++){
+  if(near&&globalThis.galliLevel===1){
+    // Painted on one sheet instead (flags.js).
+    b.flags=true
+    b.flat([[steps[1][0],166],[-1282.8,166],[-1282.8,189],[steps[1][0],189]],H+.004,0xc6c2ba,48.4,undefined,1.43)
+  }else if(near&&globalThis.galliLevel!==0)for(let i=0;i<35;i++){
     const x=steps[1][0]+i*.49
     for(let z=166;z<189;){
       const e=Math.min(189,z+(z===166&&i%2?.54:.86+.31*hash(x*3+z)))

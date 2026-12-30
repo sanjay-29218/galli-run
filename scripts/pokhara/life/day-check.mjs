@@ -16,7 +16,7 @@ await pack(o=>build({...o,plugins:[...o.plugins,cityModules],define:{'globalThis
 const clock={hour:12,day:140,rain:0,cloud:.13,fog:0},put=[]
 const lighting={clock:()=>clock,setWeather(v){Object.assign(clock,v)}}
 const u=()=>({value:new T.Color()}),uniforms={time:{value:0},fogColor:u(),night:{value:0},solarDir:{value:new T.Vector3()},direct:u()}
-const skin={uniforms,side:T.DoubleSide,defines:{},vertexShader:'attribute vec3 shade;\nvoid main(){vP=drape(vP);}',fragmentShader:'void main(){}'}
+const skin={uniforms,side:T.DoubleSide,defines:{},vertexShader:'attribute vec3 shade;\nvoid main(){vP=drape(vP);}',fragmentShader:'void main(){vP=cameraPosition+vRelative;}'}
 const camera=new T.PerspectiveCamera(),scene=new T.Scene()
 const models=await cast(),lit=new Proxy({},{get:(o,k)=>typeof k==='string'?o[k]??={value:0}:undefined})
 for(const small of [false,true]){

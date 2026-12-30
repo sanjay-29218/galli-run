@@ -93,8 +93,9 @@ export async function pokharaLife({scene,models,lit,skin,index,data,small,camera
   function guests(i,n,praying){
     for(let k=0;k<n;k++){
       const woman=(i+k)%2===0,kind=praying&&woman?'F14':woman?'F08':'M08',z=benches[k]
-      on((k%2?.12:-.1),0,z);cast.put(kind,praying&&woman?'offer':'sit',T*.09+k*.37+i,part,kind==='F14'?sari(i*3+k):shirt(i*5+k),from)
-      if(from<70){on((k%2?.12:-.1),.63,z+.035);things.put('vest',part);if(praying&&woman){on(k%2?.12:-.1,.585,z+.34);things.put('plate',part)}}
+      on((k%2?.12:-.1),0,z)
+      // No jacket without its passenger, when the crowd is full.
+      if(cast.put(kind,praying&&woman?'offer':'sit',T*.09+k*.37+i,part,kind==='F14'?sari(i*3+k):shirt(i*5+k),from)&&from<70){on((k%2?.12:-.1),.63,z+.035);things.put('vest',part);if(praying&&woman){on(k%2?.12:-.1,.585,z+.34);things.put('plate',part)}}
     }
   }
   function wash(x,z,h,speed,u){

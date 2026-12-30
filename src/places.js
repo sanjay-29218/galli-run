@@ -4,7 +4,8 @@ import {Batch} from './batch.js'
 import {radial} from './insides/dharahara.js'
 import {places} from './places/index.js'
 import {floodMaterial} from './floodlights.js'
-
+/*city*/import {flagged} from './pokhara/flags.js'
+/*end*/
 // Famous places are drawn as their own meshes at fixed map positions, in full
 // detail nearby and simplified further away.
 // `hazy` is the same surface seen through less haze, for icons on the skyline.
@@ -62,7 +63,8 @@ export function createPlaces(scene,distant,material,hazy,small,index){
       const {batch}=half
       const skin=level?(e.closeMat??=floodMaterial(material,e.p)):(e.farMat??=floodMaterial(hazy,e.p))
       // The mesh of a large court takes 100 ms: a few milliseconds of it per picture.
-      half.mesh??=batch.finishing(wheelMaterial(skin,batch,e.p))
+/*city*/      if(globalThis.POKHARA&&batch.flags)half.mesh??=batch.finishing(flagged(skin))
+/*end*/      half.mesh??=batch.finishing(wheelMaterial(skin,batch,e.p))
       const begin=performance.now()
       let made
       do made=half.mesh.next()
