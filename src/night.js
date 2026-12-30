@@ -99,7 +99,9 @@ export function streetLights(data,index){
       for(const l of index.lanesIn(i,j))for(const s of along(l))out.push(s)
       yield
     }
-    for(const [a,b,range] of crossings)if(Math.abs(a-x)<R+40&&Math.abs(b-z)<R+40)out.push({x:a,z:b,y:0,look:2,hidden:true,wide:Math.min(62,34+range),seed:.1})
+/*city*/    if(globalThis.POKHARA)for(const place of index.places??[])for(const s of place.pathLights??[])
+      if(Math.abs(s.x-x)<R+24&&Math.abs(s.z-z)<R+24)out.push(s)
+/*end*/    for(const [a,b,range] of crossings)if(Math.abs(a-x)<R+40&&Math.abs(b-z)<R+40)out.push({x:a,z:b,y:0,look:2,hidden:true,wide:Math.min(62,34+range),seed:.1})
     return out
   }
   let dirty=true,work=null,aim=null,shown=-1,hours=-1
@@ -115,7 +117,8 @@ export function streetLights(data,index){
     for(const s of list){
       if(s.seed*.8+.05>on||s.lane&&hour>1&&hour<4.5&&s.seed>.6)continue
       put(s,s.lane?.55:s.hidden?.8:.95,s.wide??(s.lane?9:46),s.lane?bulb:s.look===2?cool:warm)
-      if(!s.hidden)dot(s,s.lane?.8:1,s.lane?3:6)
+/*city*/      if(globalThis.POKHARA&&s.spill)put(s,s.spill,13,court)
+/*end*/      if(!s.hidden)dot(s,s.lane?.8:1,s.lane?3:6)
     }
     // One pool for each 4 m of shop front, or rows of counters would add up to daylight.
     const taken=new Set(),free=s=>{const k=Math.round(s.x/4)*8192+Math.round(s.z/4);return !taken.has(k)&&taken.add(k)}

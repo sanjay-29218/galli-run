@@ -11,7 +11,7 @@ import {people} from '../../../data/pokhara/life.js'
 import {promenade} from './places.js'
 import {troupe,stroke} from './troupe.js'
 import {kit} from './kit.js'
-import {mist,sparks,shade} from './air.js'
+import {mist,sparks,shade,cafeAir} from './air.js'
 import * as R from './rules.js'
 const {sin,cos,PI,hypot,min,max,floor}=Math,tau=PI*2
 const hash=n=>{const s=sin(n*127.1+311.7)*43758.5453;return s-floor(s)}
@@ -36,6 +36,8 @@ export async function pokharaLife({scene,models,lit,skin,index,data,small,camera
     if(water(x,z)&&water(x+30,z)&&water(x-30,z)&&water(x,z+25)&&water(x,z-25))banks.push([x,z,48+70*hash(i*2.9),hash(i*5.1)])
   }
   const veil=mist(group,uniforms,banks),flies=sparks(group,uniforms,small?40:110)
+  const supper=index.places.flatMap(p=>p.supper??[])
+  const air=cafeAir(group,uniforms,index.places,small)
   const woods=data.shapes.filter(([kind,r])=>kind===2&&r.length>=8).map(([,r])=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<r.length;i+=2){a=min(a,r[i]);c=max(c,r[i]);b=min(b,r[i+1]);d=max(d,r[i+1])}return {r,a:a*.1,b:b*.1,c:c*.1,d:d*.1}})
   await pace()
   await warm(group);scene.add(group)
@@ -66,8 +68,8 @@ export async function pokharaLife({scene,models,lit,skin,index,data,small,camera
   const wait=(key,dt)=>held.set(key,(held.get(key)??0)+dt)
   const late=key=>held.get(key)??0
   const solid=(x,z,r)=>{if((x-player[0])**2+(z-player[1])**2<900)bodies.push(x,z,r)}
-  function person(kind,act,phase,x,y,z,h,dye,{shadow=true}={}){
-    if(!cast.put(kind,act,phase,place(x,y,z,h),dye,from))return false
+  function person(kind,act,phase,x,y,z,h,dye,{shadow=true,distance=1}={}){
+    if(!cast.put(kind,act,phase,place(x,y,z,h),dye,from*distance))return false
     if(shadow&&from<45)spots3.put(x,y,z,.42)
     return true
   }
@@ -150,14 +152,41 @@ export async function pokharaLife({scene,models,lit,skin,index,data,small,camera
     }
   }
   // ---- Along the lake on foot.
-  const shore=[{kind:'joggers',n:small?3:6,pace:2.7,act:'jog',who:['M08','F08']},{kind:'walkers',n:small?6:12,pace:1.12,act:'walk',who:['M02','F14','M08','F08','M02']}]
+  // Some people go only as far as the cafés and garden, others the whole way to the ghat.
+  const garden=R.track(promenade.filter(([,z])=>z>=-206&&z<=-6))
+  const shore=[
+    {kind:'joggers',line:walk,offset:500,n:small?3:6,pace:2.7,act:'jog',who:['M08','F08']},
+    {kind:'walkers',line:walk,offset:0,n:small?11:24,pace:1.12,act:'walk',who:['M02','F14','M08','F08','M02']},
+    {kind:'walkers',line:garden,offset:200,n:small?6:14,pace:.94,act:'walk',who:['F08','M08','F14','M02']},
+    {kind:'diners',line:R.track(promenade.filter(([,z])=>z>=-206&&z<=-74)),offset:300,n:11,pace:1.01,act:'walk',who:['F08','M08','F14','M02']}
+  ]
+  // Use the existing lower detail poses sooner in the supper crowd.
+  const friends=['M08','F14','F08','M02'],crowd={distance:1.92}
   function strollers(dt){
-    for(const {kind,n,pace,act,who} of shore)for(let i=0;i<n;i++){
-      const key=WALK+(act==='jog'?500:0)+i,speed=pace*(.9+.2*hash(i+n)),s=(T-late(key))*speed+2*walk.length*(i+.5*hash(i*7))/n
-      R.patrol(walk,s,.5+.35*hash(i*3+1),way);const [x,z,h]=way
-      if(!seen(x,1,z,2,small?70:130)||!there(key,out(kind,i,n)))continue
-      if(from<30&&R.waits(x,z,h,player,1.7,.65)){wait(key,dt);person(who[i%who.length],'stand',T*.2+i,x,ground(x,z),z,h,shirt(i));solid(x,z,.25);continue}
-      const k=who[i%who.length];person(k,act,(T-late(key))*(act==='jog'?1.32:.93)+i*.31,x,ground(x,z),z,h,k==='F14'?sari(i):shirt(i+n));solid(x,z,.25)
+    const short=small||globalThis.galliLevel===0
+    const cafe=eye.x>-1360&&eye.x< -1160&&eye.z>-275&&eye.z<0
+    if(cafe)for(let i=0,n=short?min(6,supper.length):supper.length;i<n;i++){
+      const [x,z,h]=supper[i],key=WALK+400+i
+      if(!seen(x,1,z,2,short?32:57)){state.delete(key);continue}
+      if(!there(key,out('diners',i,n),33))continue
+      const kind=friends[i%4],dye=kind==='F14'?sari(i+5):shirt(i+61)
+      if(person(kind,'stand',T*.13+i*.38,x,ground(x,z)+.032,z,h,dye,crowd))solid(x,z,.25)
+    }
+    for(const {kind,line,offset,n:count,pace,act,who} of shore){
+      const dinner=kind==='diners'
+      if(dinner&&!cafe)continue
+      const n=dinner&&short?4:count
+      for(let i=0;i<n;i++){
+        const key=WALK+offset+i,speed=pace*(.9+.2*hash(i+n)),s=(T-late(key))*speed+2*line.length*(i+.5*hash(i*7))/n
+        R.patrol(line,s,R.walkSide(i),way);const [x,z,h]=way
+        if(!seen(x,1,z,2,dinner?short?34:62:small?70:130)){if(dinner)state.delete(key);continue}
+        if(!there(key,out(kind,(i*5)%n,n)))continue
+        const k=who[i%who.length],stop=from<30&&R.waits(x,z,h,player,1.7,.65)
+        if(stop)wait(key,dt)
+        const phase=stop?T*.2+i:(T-late(key))*(act==='jog'?1.32:.93)+i*.31
+        const seed=dinner?i+offset:i,dye=k==='F14'?sari(seed):shirt(seed+n)
+        if(person(k,stop?'stand':act,phase,x,ground(x,z),z,h,dye,dinner?crowd:undefined))solid(x,z,.25)
+      }
     }
   }
   // ---- The paths up to Sarangkot and the pagoda.
@@ -387,6 +416,7 @@ export async function pokharaLife({scene,models,lit,skin,index,data,small,camera
     things.begin();cast.begin();spots3.begin();bodies.length=boats.length=0
     const {lie,lift}=R.morning(hour,sky),lake=eye.x>-4300&&eye.x<500&&eye.z>-2900&&eye.z<1700
     veil.set(lake?lie:0,lift);glow(day)
+    air(eye,shares.diners)
     if(lake){lakeBoats(dt);strollers(dt);wallow();gusts(dt);call(dt)}
     hikers(dt)
     if(eye.x>-5200&&eye.x<1500&&eye.z>-7200&&eye.z<2400){gliders();birds()}

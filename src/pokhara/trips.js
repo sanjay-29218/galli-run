@@ -1,9 +1,11 @@
 import {rise} from '../terrain.js'
 import {tandem,glide,boardBoat,row,ashore,zipline,slide,docks,launch,field,zipEnd,landings,boardRaft,haul} from './activities.js'
+import {seats,sitDown,swing,stepOff} from './swings.js'
 import {tripWorld} from './trip-world.js'
 import {zip as station} from './places/zip.js'
 import {kit as hills} from './hills/index.js' // HILLS: bungee, raft, ultralight, downhill, viewpoints
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+const swings=seats.map(seat=>({point:seat.at,radius:1.65,label:'Sit on swing',make:()=>sitDown(seat)}))
 const starts=[
   {point:launch,radius:32,label:'Tandem paraglide',make:tandem},
   {point:station.at,radius:28,label:'Ride the zipline',make:zipline},
@@ -48,6 +50,10 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
     if(!canPlay())return false
     if(active){
       if(hills.ready?.sports.press(active))return true
+      if(active.kind==='swing'){
+        active.leaving=true
+        return true
+      }
       if(active.kind==='doonga'){
         const landed=ashore(active,w)
         if(landed)finish(landed,'Back on shore')
@@ -70,7 +76,12 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
   action.onclick=interact
   function available(s){
     if(s.ride||s.water||s.auto||s.airborne||!canPlay())return null
-    const start=starts.find(p=>distance(s.pos,p.point)<=p.radius)
+    let start=starts.find(p=>distance(s.pos,p.point)<=p.radius)
+    // The two reach circles overlap. Offer the plank the player is beside.
+    for(const seat of swings){
+      const d=distance(s.pos,seat.point)
+      if(d<=seat.radius&&(!start||d<distance(s.pos,start.point)))start=seat
+    }
     if(!start)return hills.ready?.sports.offer(s)
     // One key, one thing: beside a scooter E takes the scooter, unless one stands at the very jetty.
     return start&&distance(s.pos,start.point)>7&&world.bike?.(...s.pos)?null:start
@@ -82,14 +93,20 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
     const r=active,fly=r?.kind==='tandem',boat=r?.kind==='doonga',raft=r?.kind==='raft'
     const entry=r?null:near
     const dock=boat&&docks.find(d=>distance(r.pos,d.water)<5.6)
-    action.hidden=!!r&&!fly&&!dock
-    const label=(touch?'':'<kbd>E</kbd>')+(entry?.label??(boat?'Step ashore':auto?'Fly freely':'Guide me'))
+    const seated=r?.kind==='swing'
+    action.hidden=!!r&&!fly&&!dock&&(!seated||r.leaving)
+    const label=(touch?'':'<kbd>E</kbd>')+(entry?.label??(seated?'Step off':boat?'Step ashore':auto?'Fly freely':'Guide me'))
     if(action.innerHTML!==label)action.innerHTML=label
-    brake.hidden=!touch||!r
+    brake.hidden=!touch||!r||!!r.leaving
     brake.textContent=fly?'Flare':'Brake'
     spiral.hidden=!touch||!fly
     ui.querySelector('div').hidden=!r
     if(!r)return
+    if(seated){
+      meter.textContent=r.leaving?'Stopping…':'Phewa Lake'
+      help.textContent=r.leaving?'':touch?'Push up to swing · Hold Brake to slow down':'W to swing · S or Space to slow down'
+      return
+    }
     const speed=Math.round(Math.abs(r.v)*3.6)+' km/h'
     meter.textContent=fly?Math.round(r.agl)+' m AGL · '+speed+' · Lift '+r.lift.toFixed(1)+' m/s':
       boat?speed+' · '+(dock?dock.name:docks.map(d=>Math.round(distance(d.water,r.pos))+' m to '+d.name).join(' · ')):
@@ -109,7 +126,10 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
       return true
     }
     const stop=input.drift||held.has(brake)
-    if(r.kind==='tandem'){
+    if(r.kind==='swing'){
+      swing(r,dt,{pull:input.throttle,brake:stop})
+      if(r.leaving&&Math.abs(r.a)<.055&&Math.abs(r.w)<.23)finish(stepOff(r),'Back on your feet',1200)
+    }else if(r.kind==='tandem'){
       const weight=input.steer,spiralling=input.boost||held.has(spiral)
       glide(r,dt,{run:auto||r.phase!=='flying',weight,spiral:spiralling,
         brake:input.throttle<0?-input.throttle:undefined,flare:stop},w)

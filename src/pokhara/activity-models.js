@@ -2,6 +2,8 @@
 import {doonga} from './places/dock.js'
 import {white,steel,red} from './places/site.js'
 import {cable} from './activities.js'
+import {rod,signs} from './places/lakeside-kit.js'
+import {swingFrame,ROPE} from './swings.js'
 const ink=0x263040,amber=0xffb326,blue=0x20719c
 export function hull(b,near=true){doonga(b,[0,0],0,0,near)}
 export function oars(b,r){
@@ -117,5 +119,28 @@ export function wire(b,r){
   for(let i=0;i<128;i++){
     const [x,h,z]=cable(r,i/128),[u,k,v]=cable(r,(i+1)/128)
     b.beam([x,z],[u,v],h,k,.046,ink,56)
+  }
+}
+
+// Two timber trestles and a beam. The planks turn about the points where
+// the suspension ropes are tied to the beam.
+export function trestles(b){
+  const {wide,high}=swingFrame,w=wide/2,wood=0x8a6844,n=globalThis.galliLevel===0?5:8
+  for(const s of signs){
+    const foot=s*(w+.12),top=s*w
+    for(const t of signs){
+      rod(b,[foot,t*1.05],0,[top,t*.05],high+.1,.075,wood,30,.06,n)
+      b.drum(foot,t*1.05,0,.13,.1,0x9b968b,49,.11,n)
+      rod(b,[top-.07,t*.05],high-.03,[top+.07,-t*.05],high+.18,.018,0xb9a27a,50,.018,4)
+    }
+    rod(b,[top+s*.08,-.68],.95,[top+s*.08,.68],.95,.045,0x7c5d3d,30,.045,5)
+  }
+  rod(b,[-w-.32,0],high+.08,[w+.32,0],high+.08,.085,wood,30,.08,n)
+}
+export function plank(b){
+  b.box(0,0,.78,.34,-ROPE-.064,.064,0xb17741,0,30,30)
+  for(const x of [-.32,.32]){
+    rod(b,[x,0],0,[x,0],-ROPE,.018,0xcdad7c,50,.018,6)
+    b.drum(x,0,-ROPE-.09,.035,.12,0x47443f,56,.035,6)
   }
 }

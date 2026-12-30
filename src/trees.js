@@ -7,7 +7,9 @@ import {LENS} from './lens.js'
 
 const names=['pipal','jacaranda','bottlebrush','silkoak','pine','ashoka','camphor','palm','bamboo','shrub','hedge','marigold','rose','eucalyptus','bare','lalupate']
 const heights=[14,11,6,17,18,9,10,7,9,1.2,1,.5,.63,21,11,2.1]
-// Potted tulsi stands in for some marigolds and has no name or impostor of its own.
+/*city*/// Phewa's shore has weeping willows and no eucalyptus, so they take its place.
+if(globalThis.POKHARA){names[13]='willow';heights[13]=8.4}
+/*end*/// Potted tulsi stands in for some marigolds and has no name or impostor of its own.
 const TULSI=names.length
 const {sin,cos,PI}=Math
 const v=(x,y,z)=>new T.Vector3(x,y,z)
@@ -102,7 +104,43 @@ function grow(kind,low){
   // Broad crowns: scaffold limbs that fork twice, and leaves on the outline this
   // species has, each hung on the nearest wood. The outline swells and sinks, so
   // sky shows between the masses without the crown falling into separate balls.
-  if(CROWN[kind]){
+/*city*/  if(kind===13&&globalThis.POKHARA){
+    // Uneven leaders from a low fork. The finer sprays use the narrow
+    // olive and needle leaves already on the atlas, stretched down the twigs.
+    const fork=v(.13,1.63,.085),left=v(-.68,2.97,.26),right=v(.74,3.62,-.28),spur=v(.59,2.77,1.12)
+    limb(low?[root,fork]:[root,v(.067,.21,.04),v(.09,.9,.07),fork],
+      low?[.212,.13]:[.294,.187,.148,.129],low?4:7,.82)
+    for(const tip of [left,right,spur]){
+      const knee=mix(fork,tip,.51),main=tip===right
+      knee.x+=main?.26:-.19
+      knee.z+=main?.06:.13
+      limb(low?[fork,tip]:[fork,knee,tip],low?[.098,.058]:main?[.126,.098,.072]:[.095,.073,.053],low?3:4,.83)
+    }
+    const center=v(.16,4.33,0),n=low?5:8
+    for(let i=0;i<n;i++){
+      const a=i*2.4+rand(-.2,.2),tip=cos(a)>.67?spur:sin(a)<0?left:right,out=rand(1.92,3.23),up=rand(2.16,4.43)
+      const at=t=>offset(tip,a+.31*t,out*t*(.46+.54*t),up*t*(1.96-t))
+      const arm=low?[at(0),at(1)]:[at(0),at(.51),at(1)]
+      limb(arm,low?[.057,.014]:[.072,.047,.012],low?3:4,.81)
+      const m=low?3:10
+      for(let j=0;j<m;j++){
+        const t=(.12+.88*(j+rand(0,1))/m)*(arm.length-1),angle=a+rand(-2.1,2.1)
+        const o=mix(arm[t|0],arm[(t|0)+1],t%1)
+        const end=j>=m-2&&i%3===0?rand(1.38,2.06):rand(2.12,3.91)
+        const len=Math.max(1.61,o.y-end),k=low||len<3.25?1:2,step=len/k
+        const w=low?rand(1.28,1.84):rand(.77,1.19),tone=rand(.93,1.24)
+        for(let q=0;q<k;q++){
+          const p=offset(o,angle,q*step*.125,-step*q)
+          spray(p,angle,-1.44,step*1.14,w*(1-.21*q),j%5===1?4:3,tone,rand(-1.5,1.5),center)
+        }
+      }
+      for(let j=0;j<(low?1:3);j++){
+        const t=(arm.length-1)*rand(.38,1),bud=j?mix(arm[t|0],arm[(t|0)+1],t%1):arm.at(-1)
+        spray(bud,a+rand(-1.6,1.6),rand(-1.24,-.31),low?2.38:rand(1.47,1.87),low?1.89:1.22,3,rand(.89,1.12),rand(-1,1),center)
+      }
+      if(!low)for(const side of [-1,1])spray(arm.at(-1),a+side*.87,-1.31,2.57+.32*sin(a+side),1.04,3,1,.44*side,center)
+    }
+  }else/*end*/  if(CROWN[kind]){
     const {r:R,up,flat,from,limbs,reach,leaves,size,sheets,girth,sway,open:gap,droop=0,cone=0}=CROWN[kind]
     const nodes=[],axis=rand(0,6.28),lean=H*rand(.01,.05)
     const trunk=f=>offset(v(0,H*f,0),axis+f*3,lean*f+sway*sin(f*7),0)
@@ -327,7 +365,7 @@ export function treeGeometry(){
   const floats=models.reduce((n,m)=>n+(m.full.faces.length+m.light.faces.length)*48,0)
   const array=new Float32Array(Math.ceil(floats/4096)*4096)
   let cursor=0
-  const specs=models.map(({full,light})=>{
+  const specs=models.map(({full,light}/*city*/,kind/*end*/)=>{
     function pack(model){
       const start=cursor/4
       let radius=0,low=0,high=0
@@ -342,7 +380,8 @@ export function treeGeometry(){
         low=Math.min(low,p[1]-5*Math.abs(p[3]));high=Math.max(high,p[1]+2*Math.abs(p[3]))
         array.set(p,cursor);cursor+=p.length
       }
-      return {start,count:model.faces.length*2,plain:model.plain,radius,low,high}
+/*city*/      if(globalThis.POKHARA&&kind===13)radius+=.83
+/*end*/      return {start,count:model.faces.length*2,plain:model.plain,radius,low,high}
     }
     return {width:full.width,height:full.height,levels:[pack(full),pack(light)]}
   })
@@ -376,7 +415,14 @@ export function treeGeometry(){
     // Vary the crown spread and lean without breaking branch junctions.
     p.xz*=.96+.10*tint;
     p.xz+=vec2(.032,-.023)*p.y*(tint-.5);
-    world=site.xyz+site.w*p.xyz;
+/*city*/${globalThis.POKHARA?`    if(st.w==13.){
+      // Vary the lean and height of each fork without separating the leaders.
+      float fork=smoothstep(.21,1.51,p.y),side=style.z;
+      p.xz+=fork*(vec2(.50,-.35)*side+vec2(.21,.34)*(tint-.5));
+      p.y+=1.16*(tint-.5)*fork*(1.-smoothstep(1.72,4.,p.y));
+      colour*=st.z<0.?vec3(.62,.65,.72):vec3(.82,.91,1.14);
+    }
+`:''}/*end*/    world=site.xyz+site.w*p.xyz;
     #if defined(BOTANY) && LEVEL == 0
       float wind=.78+.78*wet;
       float pulse=sin(clock*2.3+world.x*.71+world.z*.39);
@@ -388,7 +434,9 @@ export function treeGeometry(){
     world.xz+=vec2(.83,.48)*site.w*(p.w*(wave+.62*gust)+.0027*p.y*gust);
     world.y+=.31*site.w*p.w*sin(3.7*clock+world.x);
     uvt=vec3(st.xy,min(1.,st.z+1.));
-    colour*=n.w;
+/*city*/${globalThis.POKHARA?`    // Paint follows the actual bark on a minority of the lakeside trees.
+    if(st.w==13.&&st.z==-1.&&tint<.34)uvt.z=-.25;
+`:''}/*end*/    colour*=n.w;
 `,shade:`
   #if LEVEL != 2
   n=normalize(wn);vec3 eye=normalize(cameraPosition-world);
@@ -417,7 +465,11 @@ export function treeGeometry(){
       }
     }
   #endif
-    block=cityShade(world,n);
+/*city*/${globalThis.POKHARA?`    if(uvt.z==-.25){
+      float band=world.y-groundRise+.036*sin(uvt.x*6.283);
+      if(band>.59&&band<1.18)base=mix(base,abs(band-.89)<.104?vec3(.91,.67,.18):vec3(.72,.21,.14),.84);
+    }
+`:''}/*end*/    block=cityShade(world,n);
   #endif
 `}
 }

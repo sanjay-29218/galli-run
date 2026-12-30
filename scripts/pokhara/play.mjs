@@ -44,6 +44,50 @@ try{
     console.log(name)
   }
   const wants=key=>process.argv.length<3||process.argv.includes(key)
+  const touchInput=async()=>{
+    const cdp=await page.context().newCDPSession(page)
+    return (type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]})
+  }
+  if(wants('swing'))try{
+    const {seats}=await import('../../src/pokhara/swings.js')
+    const finger=await touchInput(),buttons=page.locator('#excursions button')
+    for(const {at:point,id} of seats){
+      const touch=id===1
+      await at(point)
+      const press=async()=>touch?buttons.first().tap({timeout:15000}):page.keyboard.press('e')
+      const advance=n=>page.evaluate(n=>{__probe.combatStep(n);return __probe.trip()},n)
+      if(touch){
+        // A stationary tap tells the player to walk away from the seat.
+        await finger('touchStart',120,300)
+        await finger('touchMove',120,279)
+        await finger('touchEnd')
+      }
+      await advance(2)
+      await press()
+      const r=await advance(2)
+      assert.equal(r?.kind,'swing')
+      assert.equal(r.seat.id,id)
+      if(touch){
+        await finger('touchStart',120,300)
+        await finger('touchMove',120,222)
+      }else await page.keyboard.down('w')
+      const moving=await advance(240)
+      assert.ok(Math.hypot(moving.a,moving.w/2.14)>.4,'forward should pump the swing')
+      if(touch){
+        await finger('touchEnd')
+        const {x,y,width,height}=await buttons.nth(1).boundingBox()
+        await finger('touchStart',x+width/2,y+height/2)
+      }else await page.keyboard.down('Space')
+      const slow=await advance(180)
+      assert.ok(Math.abs(slow.a)<.05&&Math.abs(slow.w)<.1,'brake should slow the plank')
+      if(touch)await finger('touchEnd')
+      else await page.keyboard.up('Space')
+      await press()
+      const exit=await step(150)
+      assert.ok(!exit.trip&&Math.hypot(exit.pos[0]-point[0],exit.pos[1]-point[1])>1)
+      console.log('Swing',id,touch?'touch':'keys','stepped off at',exit.pos)
+    }
+  }catch(e){console.error(e);process.exitCode=1}
   if(wants('air'))try{
     await enter([-1668,-3776],'tandem')
     await step(540)
@@ -97,8 +141,7 @@ try{
   catch(e){console.error(e);process.exitCode=1}
   if(wants('touch'))try{
     await at([-1274,182])
-    const cdp=await page.context().newCDPSession(page)
-    const finger=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]})
+    const finger=await touchInput()
     await finger('touchStart',125,266)
     await finger('touchMove',125,248)
     await finger('touchEnd')

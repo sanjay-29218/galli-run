@@ -19,7 +19,8 @@ export const hours={
   egrets:[[[5.3,6.6],[17.1,18.7]],.15,dry], // out at first light, home to the roost at dusk
   vultures:[[[9.2,16.4]],.7,clear],         // no warm air, no circling
   gliders:[[[9.2,15.1]],.4,clear],
-  walkers:[[[4.8,8.7],[16.6,18.9]],.5,umbrella],
+  walkers:[[[4.8,21.5]],.5,umbrella],
+  diners:[[[17.4,21.75]],.65,umbrella],
   joggers:[[[4.8,8.1]],.4,umbrella],
   yoga:[[[5.4,7.8]],.2,dry],
   trekkers:[[[6.2,16.4]],.6,umbrella],
@@ -37,6 +38,7 @@ export function share(kind,hour,sky){
   const [spans,ramp,weather]=hours[kind]
   let v=0
   for(const [a,b] of spans)v=Math.max(v,smooth(hour,a-ramp,a+ramp)*(1-smooth(hour,b-ramp,b+ramp)))
+  if(kind==='walkers')v*=1-.58*smooth(hour,8,10)*(1-smooth(hour,15,18))
   return v*weather(sky)
 }
 // Mist lies on the water from before dawn and lifts with the sun: `lie` how thick, `lift` metres it has risen.
@@ -97,6 +99,10 @@ export function track(points,{closed=false,step=1,soft=false}={}){
   }
   return {length,at}
 }
+// Leave room between the two files for the player's 40 cm radius and
+// each walker's 25 cm radius, including at turns in the path.
+export const walkSide=i=>.71+.13*hash(i*3+1)
+
 // There and back on one path, keeping left as in Nepal: `s` runs over twice its length.
 export function patrol(line,s,side=.55,out=[0,0,0]){
   const l=line.length,u=((s%(2*l))+2*l)%(2*l)

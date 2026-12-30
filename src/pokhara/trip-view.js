@@ -1,10 +1,11 @@
 import {Group,Mesh,ShaderMaterial,BufferGeometry,InterleavedBuffer,InterleavedBufferAttribute} from 'three'
 import {cityMaterial} from '../quality-shaders.js'
 import {Batch} from '../batch.js'
+import {seats,swingFrame} from './swings.js'
 import {rise} from '../terrain.js'
 import {kit as hills} from './hills/index.js' // HILLS
 import {zipline,raftHeading,boardRaft} from './activities.js'
-import {canopy,rider,trolley,hull,oars,wire,raft,crew} from './activity-models.js'
+import {canopy,rider,trolley,hull,oars,wire,raft,crew,trestles,plank} from './activity-models.js'
 
 // Use the game’s surface shader with a model matrix. Local suspension lines and
 // seats are rigid even over a steep slope. The cable already has absolute y.
@@ -84,11 +85,32 @@ export function tripView(scene,skin){
     group.updateMatrixWorld(true)
     wash(at[0],at[1],at[2],at[3]===0?0:1.5,strokes,at[3]===0?0:1)
   }
-  let own=null
-  function update(r,hide){
+  // Load the frame with the ropes so they are never seen hanging in air
+  // while the other places are streaming in after a map jump.
+  let own=null,clock=0
+  const swings=new Group(),[sx,sz]=swingFrame.at
+  scene.add(swings)
+  swings.position.set(sx,rise(sx,sz),sz)
+  swings.rotation.y=Math.PI-swingFrame.heading
+  part(swings,trestles).update()
+  const planks=seats.map(({u,high})=>{
+    const {mesh,update}=part(swings,plank)
+    update()
+    mesh.position.set(-u,high,0)
+    return mesh
+  })
+  function update(r,hide,focus,dt){
+    clock+=dt
+    const seated=r?.kind==='swing'
+    swings.visible=Math.abs(sx-focus[0])<115&&Math.abs(sz-focus.at(-1))<115
+    if(swings.visible){
+      for(const [i,m] of planks.entries())
+        m.rotation.x=seated&&r.seat.id===i?-r.a:.026*Math.sin(clock*2.13+i*2.4)
+      swings.updateMatrixWorld(true)
+    }
     own??=hills.ready?.rigs({part,scene,Group})
     if(own?.update(r,hide)||own?.mine(r)){root.visible=false;return}
-    root.visible=!!r&&!hide
+    root.visible=!!r&&!hide&&!seated
     if(r?.kind==='raft')moor(r.pos)
     idle.visible=r?.kind!=='raft'||hide
     if(!root.visible)return
@@ -112,6 +134,12 @@ export function tripView(scene,skin){
   function chase(camera,r,yaw,pitch,inside){
     if(own?.mine(r))return own.chase(camera,r,yaw,pitch,inside)
     const [x,z]=r.pos,fly=r.kind==='tandem',boat=r.kind==='doonga'||r.kind==='raft'
+    if(r.kind==='swing'){
+      const back=inside?-.08:4.15,up=inside?1.18:1.89,lead=inside?8:.48
+      camera.position.set(x-back*Math.sin(yaw),r.y+up+back*pitch,z+back*Math.cos(yaw))
+      camera.lookAt(x+lead*Math.sin(yaw),r.y+(inside?up-lead*pitch:.84),z-lead*Math.cos(yaw))
+      return
+    }
     const back=inside?-.48:fly?Math.min(28,15+Math.max(0,r.agl)*.21):boat?8.4:11
     const up=inside?r.kind==='raft'?1.95:1.51:fly?Math.min(16,5.5+r.agl*.15):boat?3.5:4
     const cx=x-back*Math.sin(yaw),cz=z+back*Math.cos(yaw)

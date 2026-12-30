@@ -14,7 +14,7 @@ const KINDS={
   field:['bamboo','camphor','shrub','palm','camphor','bamboo','silkoak'],
   old:['shrub','camphor','rose','bottlebrush']}
 const WOOD=['camphor','camphor','silkoak','camphor','pine','camphor','bamboo']
-const TRUNK={pipal:.62,jacaranda:.3,bottlebrush:.2,silkoak:.34,pine:.32,ashoka:.2,camphor:.36,palm:.2,bamboo:.55}
+const TRUNK={willow:.185,pipal:.62,jacaranda:.3,bottlebrush:.2,silkoak:.34,pine:.32,ashoka:.2,camphor:.36,palm:.2,bamboo:.55}
 export function greenery(data,index,shared){
   const inner=base(data,index,shared),{TILE,places,inYard,clear,district,forest,chautari}=shared
   const tile=v=>Math.floor(v/TILE),tiles=new Map()

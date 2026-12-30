@@ -761,7 +761,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       }
     }else aim(combat.entry?.focus??p,first?1:dt,ride,state)
 /*city*/    if(excursions){
-      excursions.update(state.excursion,photo?.hide||inside);excursions.rival(jobs?.state()?.rival,dt)
+      excursions.update(state.excursion,photo?.hide||inside,hold?.eye??photo?.eye??p,dt);excursions.rival(jobs?.state()?.rival,dt)
       if(state.excursion&&!photo&&!hold?.eye)excursions.chase(camera,state.excursion,yaw,pitch,inside)
     }
 /*end*/    const batting=!photo&&!hold?.eye&&!combat.hero&&match?.batting(state)
@@ -811,7 +811,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     const m3=mine(3)&&wares?.(focus,hold?.eye?6:1.6,first&&!initialDraw&&Boolean(hold?.eye))
     const moved=Boolean(m0||m1||m2||m3||dirtyBuildings)
     dirtyBuildings=false
-    const hero=runner.pose,aboard=/*city*/state.excursion||/*end*/batting||!!viewing&&!photo||!!state.lift||photo?.hide||ride&&ride.type!=='bike'&&ride.kind!=='taxi'
+    const hero=runner.pose,aboard=/*city*/state.excursion&&state.excursion.kind!=='swing'||/*end*/batting||!!viewing&&!photo||!!state.lift||photo?.hide||ride&&ride.type!=='bike'&&ride.kind!=='taxi'
     const own=hero.show?.(!aboard&&!inside,aboard?null:ride,Math.hypot(camera.position.x-p[0],camera.position.y-uniforms.lens.value.y,camera.position.z-p[1]))
     if(tower&&aboard)runner.root.visible=false
     // From his own eyes the collar and shoulders are left out, arms and hands are not.

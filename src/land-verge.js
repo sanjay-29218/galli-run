@@ -199,7 +199,7 @@ export function verge(T,scene,lit,terrain,shadows,Q,index,green,small,reserved,o
     for(let a=(i>>4)-1;a<=i>>4;a++)for(let b=(j>>4)-1;b<=j>>4;b++)
       for(const [x,z,kind,scale,angle,y] of green.source(a,b)){
         if(x<x0||x>=x0+4||z<z0||z>=z0+4||y>.02)continue
-        const r=({pipal:.61,jacaranda:.28,bottlebrush:.127,silkoak:.235,pine:.31,ashoka:.125,camphor:.34,palm:.163,eucalyptus:.27,bare:.27})[kind]*scale
+        const r=({pipal:.61,jacaranda:.28,bottlebrush:.127,silkoak:.235,pine:.31,ashoka:.125,camphor:.34,palm:.163,eucalyptus:.27,/*city*/willow:.185,/*end*/bare:.27})[kind]*scale
         if(!r)continue
         const l=index.nearest(x,z)
         const room=l?l.d-l.lane.w*.5-(l.lane.k>=2?2.04:0):3

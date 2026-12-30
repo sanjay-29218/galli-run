@@ -137,7 +137,8 @@ export function* ponds(b,index,data,shapeTiles,t,span){
 // grassy slope in the country, and earth down to the water behind both.
 function* pondBank(b,index,data,s,{ring,area,level},t,span){
   const side=Math.sign(area),most=.16*Math.sqrt(Math.abs(area))
-  let count=0
+/*city*/  const banks=globalThis.POKHARA&&s===pokhara.lakeShape&&index.places?.filter(p=>p.grassyBank)
+/*end*/  let count=0
   for(let k=0;k<ring.length;k++){
     const [x,z]=ring[k],[X,Z]=ring[(k+1)%ring.length],dx=X-x,dz=Z-z,d=Math.hypot(dx,dz)
     if(d<.05)continue
@@ -148,7 +149,9 @@ function* pondBank(b,index,data,s,{ring,area,level},t,span){
       if(++count%16===0)yield
       const A=at(u,0),B=at(v,0),down=q=>level===null?-.03:level-.05-rise(q[0],q[1])
       b.quad([[A,down(A)],[B,down(B)],[B,.05],[A,.05]],0x9a8a70,42,(v-u)/2,.3)
-      const road=index.nearest(...p)
+/*city*/      // The promenade draws turf to the waterline in place of the town kerb.
+      if(banks&&banks.some(site=>site.grassyBank(...p)))continue
+/*end*/      const road=index.nearest(...p)
       if(walled.has(s)||index.raised(...at(m,.4))!==null||index.raised(...at(m,-.4))!==null||road&&road.d<road.lane.w*.5+.5)continue
       let homes=0
       const i=Math.floor(p[0]/64),j=Math.floor(p[1]/64)

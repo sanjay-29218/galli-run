@@ -404,7 +404,16 @@ export function expressivePose(model,bone,female,rig=limbs(bone,model),choice){
           hand(l,l.sign*.13,1.83,.04,-l.sign*.35,1,-.1,0,.2,1,.25)
         }
         break
-      case 'chair':
+/*city*/      case 'swing':{
+        // Plank at .39 m. Hands follow the sloping suspension ropes.
+        const a=move.angle,y=.94,z=-(y-.39)*Math.tan(a)
+        hip.position.set(0,.493,0)
+        tilt(back,-a*.55);tilt(head,a*.31)
+        for(const l of legs)l.reach(at(l.sign*.142,.1+.18*Math.max(0,a),.42+.25*Math.sin(a)),weight,.24)
+        for(const l of arms)hand(l,l.sign*.307/near,y/size,z/near,0,0,1,l.sign,0,0,.83)
+        break
+      }
+/*end*/      case 'chair':
         hip.position.y+=(.512-hip.position.y)*weight
         tilt(back,.12);tilt(head,-.09)
         for(const l of legs)l.reach(at(l.sign*.14,.11,.39),weight,.24)

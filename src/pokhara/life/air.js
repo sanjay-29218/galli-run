@@ -1,5 +1,5 @@
 // What hangs in the air and lies on the ground: morning mist over Phewa, fireflies under the trees,
-// and the soft dark under everyone's feet. Three small instanced draws with shaders of their own.
+// steam, lamplight and the soft dark under everyone's feet. Four small instanced draws.
 import * as T from 'three'
 import {terrainUniforms,terrainVertex} from '../../terrain.js'
 const plane=()=>{const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3]);return g}
@@ -66,4 +66,53 @@ export function shade(group,n){
   m.renderOrder=1;group.add(m)
   let k=0
   return {begin(){k=0},put(x,y,z,r){if(k<n)data.setXYZW(k++,x,y,z,r)},end(){g.instanceCount=k;m.visible=k>0;if(k)data.needsUpdate=true}}
+}
+
+// A little steam backlit by the hatches and a diffuse glow round the tall
+// lamps. Both use the actual emitter positions. One transparent draw at dusk.
+export function cafeAir(group,uniforms,places,small){
+  const points=[],count=small?6:12,sources=places.flatMap(p=>p.kitchens??[])
+  const lights=places.flatMap(p=>p.pathLights??[]).filter(s=>s.street)
+  if(!sources.length||!lights.length)return ()=>{}
+  for(const [x,z,y] of sources)for(let i=0;i<count;i++)points.push(x,y,z,(i+.5)/count)
+  if(!small)for(const {x,y,z} of lights)points.push(x,y,z,-1)
+  const g=plane(),busy={value:0}
+  g.setAttribute('source',new T.InstancedBufferAttribute(new Float32Array(points),4))
+  g.instanceCount=points.length/4
+  const m=mesh(g,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{...terrainUniforms,time:uniforms.time,night:uniforms.night,busy},
+    vertexShader:`attribute vec4 source;uniform float busy,night,time;varying vec2 at;varying vec4 light;
+    ${terrainVertex}
+    void main(){
+      vec3 p=drape(source.xyz);
+      float d=length(cameraPosition-p),s=source.w;
+      at=position.xy;
+      vec2 size;
+      if(s<0.){
+        size=vec2(2.9,2.55);
+        light=vec4(.91,.91,.78,.19*night);
+        p+=normalize(cameraPosition-p)*.39;
+      }else{
+        float t=fract(s+time*.24+p.z*.37);
+        float bend=sin(time*1.7+p.z+t*7.);
+        p.xz+=t*vec2(-1.04+.31*bend,.23*cos(time*1.2+5.*t)+.17*sin(s*51.));
+        p.y+=t*2.68;
+        size=vec2(.14,.27)+t*vec2(.78,.83);
+        light=vec4(.93,.86,.79,.19*busy*smoothstep(.0,.12,t)*(1.-t));
+      }
+      light.a*=smoothstep(.65,2.1,d)*(1.-smoothstep(38.,55.,d));
+      vec4 eye=viewMatrix*vec4(p,1.);
+      eye.xy+=at*size;
+      gl_Position=light.a<.002?vec4(2.,2.,2.,1.):projectionMatrix*eye;
+    }`,
+    fragmentShader:`varying vec2 at;varying vec4 light;
+    void main(){
+      float r=dot(at,at),fade=max(0.,1.-r);
+      gl_FragColor=vec4(light.rgb,light.a*fade*fade/(1.+3.*r));
+    }`}), 'pokhara-supper')
+  m.renderOrder=4;group.add(m)
+  return (eye,diners)=>{
+    busy.value=diners
+    m.visible=eye.x>-1335&&eye.x< -1190&&eye.z>-262&&eye.z<50&&(diners>.01||!small&&uniforms.night.value>.01)
+  }
 }

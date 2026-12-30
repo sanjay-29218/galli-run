@@ -386,7 +386,12 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
   const swing=new T.Quaternion(),frame=new T.Quaternion(),torso=new T.Quaternion()
   let combat,stroke,below=false
   const update=(p,level,heading,speed,dt,ride,cameraYaw=heading,ground,airborne,fight,shoulder,gesture=local,bath)=>{
-    if(bath?.water){ground=null;gesture=null}
+/*city*/    const seated=bath?.excursion?.kind==='swing'
+    if(seated){
+      yaw=heading;speed=0;blend=fast=rush=turnStep=strapWeight=0
+      gesture={name:'swing',weight:1,t:clock,angle:bath.excursion.a}
+    }
+/*end*/    if(bath?.water){ground=null;gesture=null}
     if(typeof level==='function'){ground=level;level=ground(...p)}
     const detail=!friend&&cameraRange<(Q.name==='ultra'?13:7)&&Q.hd&&models[detailKey]
     const lod=detail?0:friend||!Q.rich||cameraRange>12?2:1
@@ -531,7 +536,7 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
       combat??=fightingPose(model,female,true)
       combat.shoulder(shoulder)
     }
-    solve(ground,level,dt,yaw,bike||(airborne??(ground&&level-ground(...p)>.13)),lift)
+    solve(ground,level,dt,yaw,/*city*/seated||/*end*/bike||(airborne??(ground&&level-ground(...p)>.13)),lift)
     if(gesture){
       const place=gesture.name==='sit'&&chair(...p)
       if(place){
@@ -543,7 +548,7 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
         perform({...gesture,name:'chair'})
       }else perform(gesture)
     }else if(!bike&&!taxi)touch(p,level,yaw,dt,!airborne&&speed>.12&&speed<4.3&&travel>0)
-    if(!bike&&!taxi&&!airborne){
+    if(!bike&&!taxi&&!airborne/*city*/&&!seated/*end*/){
       for(const [,toe] of shoes)toe.updateWorldMatrix(true,false)
       shadows(shoes,level)
     }

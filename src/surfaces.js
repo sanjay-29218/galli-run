@@ -668,7 +668,10 @@ export const fragment=`
       if(id==89.){
         // Strips over the counters go out with the shops; a grey tint is a dead lamp.
         float on=vTint.r<.6||abs(vTint.b-.78)<.004&&(evening.w>22.2||evening.w<5.8)?0.:1.;
-        col+=night*on*mix(vec3(6.,3.67,1.62),vec3(4.9,5.4,5.7),smoothstep(.93,.985,vTint.b));
+/*city*/${globalThis.POKHARA?`        // Café strips use negative U to keep their painted hue when lit.
+        if(vUV.x<0.&&vUV.x>=-1.&&vUV.y>=0.&&vUV.y<=1.)col+=night*2.7*vTint*vTint;
+        else
+`:''}/*end*/        col+=night*on*mix(vec3(6.,3.67,1.62),vec3(4.9,5.4,5.7),smoothstep(.93,.985,vTint.b));
       }
       if(shop){
         // Boards stay lit a little longer than the counters below them.

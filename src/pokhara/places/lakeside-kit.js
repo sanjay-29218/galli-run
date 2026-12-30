@@ -62,11 +62,20 @@ const strokes={0:'0020240400',1:'1014',2:'002022020424',3:'00202404 0222',4:'000
 // One hull. Bow and stern sweep up to narrow blunt ends. +z is forward. `y` is the
 // height of the water. Stations are shared with the rowing physics (3 m, .65 m).
 export function boat(b,p,a=0,index=0,near=true,y=0,o={}){
-  const f=frame(p[0],p[1],a),[hull,inside,trim,deck]=paints[o.paint??index%8]
+  const f=frame(p[0],p[1],a),[hull,inside,trim,deck]=o.colours??paints[o.paint??index%8]
   const L=o.length??3,W=o.width??.62,wear=.86+.2*hash(index*3.1)
   const body=t=>1-Math.abs(t)**2.7
   const rail=(t,s,k=0)=>[f(s*(W*body(t)+.07-k),t*L),y+.33+.31*Math.abs(t)**3.4]
   const chine=(t,s,k=0)=>[f(s*(W*.68*body(t)+.045-k),t*L),y-.1+k+.27*Math.abs(t)**3.2]
+  // Distant moorings need a hull outline and the two colours seen from above.
+  if(o.distant){
+    for(let i=0;i<3;i++){
+      const u=2*i/3-1,v=u+2/3
+      for(const s of signs)b.quad([chine(u,s),chine(v,s),rail(v,s),rail(u,s)],hull,50)
+      b.quad([rail(u,-1),rail(u,1),rail(v,1),rail(v,-1)],i===1?inside:trim,50)
+    }
+    return
+  }
   const mix=(A,B,k)=>[[A[0][0]+(B[0][0]-A[0][0])*k,A[0][1]+(B[0][1]-A[0][1])*k],A[1]+(B[1]-A[1])*k]
   const n=near?12:5,bare=dim(0x8a7f70,.8),floor=dim(inside,.74)
   for(let j=0;j<n;j++){
@@ -134,9 +143,18 @@ export function paddle(b,f,x,z,y,turn=0,l=1.6){
   b.quad([[g(l*.68,-.03),y+.03],[g(l*.68,.03),y+.03],[g(l,0),y+.05],[g(l,0),y+.05]],0xc89a5e,30)
 }
 // Two hulls under one deck and a cloth roof: the boat most families cross with.
-export function ferry(b,p,a,i,near=true,y=0){
-  const f=frame(...p,a),{box}=craft(b,f),steel=[0x3f8a63,0x3a78b4,0xb4463c][i%3],cloth=[0xe4e2da,0x86a9c4,0xd9d3c2,0x7f9f94][i%4]
-  for(const s of signs)boat(b,f(s*.98,0),a,i*2+(s>0),near,y,{length:3.5,width:.52,paint:[5,0,3][i%3],cushions:false,paddle:false})
+export function ferry(b,p,a,i,near=true,y=0,yellowRails=false,distant=false){
+  const f=frame(...p,a),{box}=craft(b,f),steel=yellowRails?0x50735c:[0x3f8a63,0x3a78b4,0xb4463c][i%3],cloth=yellowRails?0xeae6d9:[0xe4e2da,0x86a9c4,0xd9d3c2,0x7f9f94][i%4]
+  const colours=yellowRails?[0xe3e0d4,0xbfc7c1,0x6a766c,0xeae4d8]:null
+  for(const s of signs)boat(b,f(s*.98,0),a,i*2+(s>0),near,y,{length:3.5,width:.52,colours,paint:[5,0,3][i%3],cushions:false,paddle:false,distant})
+  if(distant){
+    b.flat([f(-1.39,-2),f(1.39,-2),f(1.39,2),f(-1.39,2)],y+2.29,cloth,50)
+    for(const s of signs){
+      b.wall(f(s*1.16,-1.72),f(s*1.16,1.72),y+.43,y+1.22,0xe3ba44,50)
+      for(const z of [-1.72,1.72])b.wall(f(s*1.16,z-.04),f(s*1.16,z+.04),y+1.21,y+2.29,steel,50)
+    }
+    return
+  }
   box(0,0,2.5,3.7,y+.42,.05,plank,50)
   for(const s of signs)for(const z of [-1.75,0,1.75])rod(b,f(s*1.2,z),y+.45,f(s*1.2,z),y+2.15,.025,steel,56,.025,near?6:4)
   // The roof sags between its bows and has a scalloped hem.
@@ -145,7 +163,17 @@ export function ferry(b,p,a,i,near=true,y=0){
   for(let j=0;j<m;j++)for(let k=0;k<n;k++){const u=2*j/m-1,U=u+2/m,v=2*k/n-1,V=v+2/n;b.quad([at(u,v),at(U,v),at(U,V),at(u,V)],(j+k)%2?cloth:dim(cloth,.95),50,1,1)}
   for(const s of signs){
     const h=near?12:3
-    for(let k=0;k<h;k++){const [q,t]=at(s,2*k/h-1),[r,g]=at(s,2*(k+1)/h-1);b.quad([[q,t-.17],[r,g-.17],[r,g],[q,t]],k%2?cloth:steel,50)}
+    for(let k=0;k<h;k++){const [q,t]=at(s,2*k/h-1),[r,g]=at(s,2*(k+1)/h-1);b.quad([[q,t-.17],[r,g-.17],[r,g],[q,t]],yellowRails||k%2?cloth:steel,50)}
+  }
+  // The white double floats have yellow plank backs, green framing and
+  // open ends. Seen from shore, the gap between their bows is conspicuous.
+  if(yellowRails){
+    for(const s of signs){
+      box(s*.94,0,.4,3.29,y+.79,.055,0xd0a33f,50)
+      for(let k=0;k<(near?3:1);k++)box(s*1.16,0,.051,3.43,y+.89+.121*k,near?.1:.36,0xe3ba44,50)
+      for(const z of [-1.55,0,1.55])box(s*.94,z,.054,.065,y+.46,.33,steel,56)
+    }
+    return
   }
   if(!near)return
   for(const s of signs){

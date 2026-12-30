@@ -1,10 +1,11 @@
 // The promenade of Lakeside, one compact place after another along the mapped foot path.
 // Path, lanes and houses stay where the map has them. Everything here stands on the open
 // ground between the houses and the water: terraces, trees, carts, nets, animals, lamps.
-import {frame,craft,pi,signs,tau,hash,dim,rod,text,board,boat,mooring,reeds,hyacinth,buffalo,lampPost,bench,parasol,table,bulbs,chautari,chautariFloor,cart,stool,net,netHeap,catchOf,garland,offering,lampRow,petals,slack,kayak,layers,someone,lamplight,iron,bamboo,clothes} from './lakeside-kit.js'
+import {frame,craft,pi,signs,hash,dim,rod,board,boat,mooring,reeds,hyacinth,buffalo,lampPost,bench,parasol,table,bulbs,chautari,chautariFloor,cart,stool,net,netHeap,catchOf,garland,offering,lampRow,petals,slack,layers,someone,lamplight,bamboo,clothes} from './lakeside-kit.js'
 import {gilt} from './lakeside-temple.js'
 import {site,rect,inside} from './site.js'
-const path=[[-1293.3,-309.4],[-1290.1,-273.3],[-1288.6,-251.9],[-1281.5,-233.7],[-1272.3,-202.5],[-1263.8,-148.8],[-1261.4,-128.2],[-1255,-75],[-1252.2,-57.7],[-1250.6,-41.1],[-1249.1,-24.4],[-1249.5,-1.9],[-1251.6,8.2],[-1254.4,17.5],[-1260.7,31.6],[-1263.3,38.9],[-1265.5,46.3],[-1266.2,52],[-1267.4,88.2],[-1267.7,111.2],[-1270.4,148.6],[-1268.6,181.7]]
+import {path} from '../life/places.js'
+import {promenade} from './promenade.js'
 const shore=[[-1321.8,-338.7],[-1318.8,-306.9],[-1314.8,-299.7],[-1311.8,-292.2],[-1303.6,-254.7],[-1295.7,-224.6],[-1285.2,-168.8],[-1280.2,-124.8],[-1273.9,-99.7],[-1272.7,-85],[-1274.5,-65.5],[-1274.8,-52.8],[-1272.3,-38.4],[-1267.9,-25],[-1261.8,-14],[-1260,-8.1],[-1259.5,-2.6],[-1259.5,2.2],[-1260.7,8.4],[-1264.5,16.9],[-1275.5,48],[-1278.7,159]]
 // Both lines run steadily south, so each has one x for every z.
 const along=line=>z=>{let i=1;while(i<line.length-1&&line[i][1]<z)i++;const [p,q]=[line[i-1],line[i]],t=Math.max(0,Math.min(1,(z-p[1])/(q[1]-p[1])));return p[0]+(q[0]-p[0])*t}
@@ -30,22 +31,6 @@ function pergola(b,f,w,d,near,{sign,sub,back=0x7a3f35,ink=0xf6e6bc,i=0}={}){
   for(let k=0;k<Math.round(w/1.9);k++){const p=f(-w/2+1+k*1.9,d*.62),h=2.12+.14*Math.sin(k*2.1);rod(b,p,h+.13,p,2.72,.006,0x2d2c2b,50,.006,3);b.blob(...p,h,.13,.15,.13,[0xffd48a,0xffb469,0xffe2ae][k%3],89,8)}
   if(sign)board(b,f,sign,w*.17,d+.55,2.42,Math.min(3.6,w*.38),back,ink,{sub,lit:true})
 }
-// Low stage under a cloth, everything ready for the evening.
-function stage(b,f){
-  const {box,panel}=craft(b,f),y=.3
-  box(0,0,4.6,2.6,0,y,0x5a4636,50);for(let k=0;k<15;k++)b.flat([f(-2.3+k*.307,-1.3),f(-2.01+k*.307,-1.3),f(-2.01+k*.307,1.3),f(-2.3+k*.307,1.3)],y+.006,dim(0x8f7356,.88+.2*hash(k)),50)
-  for(const s of signs)rod(b,f(s*2.25,-1.25),0,f(s*2.25,-1.25),3,.05,bamboo,50,.045,6)
-  for(let k=0;k<9;k++){const g=j=>[f(-2.2+j*.49,-1.22+.05*Math.sin(j*2.6)),0];b.quad([[g(k)[0],y],[g(k+1)[0],y],[g(k+1)[0],2.95],[g(k)[0],2.95]],k%2?0x6f2530:0x812c36,50,.5,2)}
-  text(b,f,'LIVE MUSIC',0,-1.12,2.45,3,0xffd27a,89)
-  bulbs(b,f(-2.25,-1.2),3,f(2.25,-1.2),3,12,.14)
-  for(const s of signs){box(s*2.05,.75,.44,.4,y+.35,1.05,0x242526,50);b.blob(...f(s*2.05,.955),y+.65,.16,.16,.02,0x3f4244,50,10);b.blob(...f(s*2.05,.955),y+1.13,.09,.09,.02,0x55585a,50,8);for(const t of signs)rod(b,f(s*2.05+t*.2,.95),y,f(s*2.05,.75),y+.4,.015,iron,56,.015,4)}
-  for(const [u,v] of [[-.7,.7],[.75,.6]]){rod(b,f(u,v),y,f(u,v),y+1.4,.012,iron,56,.012,5);rod(b,f(u,v),y+1.4,f(u,v+.25),y+1.5,.01,iron,56,.01,4);b.blob(...f(u,v+.28),y+1.51,.03,.03,.045,0x2a2b2c,56,6);for(let k=0;k<3;k++)b.beam(f(u,v),f(u+.24*Math.cos(k*2.1),v+.24*Math.sin(k*2.1)),y+.05,y+.01,.018,iron,56)}
-  const drum=(u,v,h,r,t,c)=>{b.drum(...f(u,v),y+h,r,t,c,50,r,12);b.drum(...f(u,v),y+h+t,r*.96,.012,0xe9e4d6,50,r*.96,12)}
-  drum(0,-.62,.02,.3,.42,0xa8322c);drum(-.35,-.45,.44,.15,.2,0xa8322c);drum(.35,-.45,.42,.17,.22,0xa8322c);drum(-.62,-.7,.34,.17,.13,0xc9ccca);for(const u of [-.85,.82]){rod(b,f(u,-.75),y,f(u,-.75),y+1.05,.012,0xb9bcbc,56,.01,4);b.lathe(...f(u,-.75),[[.22,y+1.04],[.05,y+1.07],[0,y+1.09]],gilt,56,12)}
-  // Guitar on its stand, amplifier, a stool.
-  b.blob(...f(-1.35,-.1),y+.36,.17,.19,.05,0xc07a35,50,9,f.a);b.blob(...f(-1.35,-.12),y+.6,.13,.14,.045,0xc07a35,50,9,f.a);b.blob(...f(-1.35,-.05),y+.5,.045,.045,.02,0x2a2019,50,7);rod(b,f(-1.35,-.09),y+.7,f(-1.35,-.2),y+1.25,.02,0x5a3a28,50,.018,4)
-  box(1.4,-.55,.6,.34,y,.5,0x2b2c2e,50);panel(1.4,-.375,.52,y+.06,.34,0x6d655a);stool(b,f,-.65,.15,y,0x8a5a34)
-}
 // Boulders and flat stones the water has washed bare.
 function stones(b,z0,z1,n,seed){for(let i=0;i<n;i++){const z=z0+(z1-z0)*hash(seed+i),x=shoreAt(z)+(hash(seed+i*3)-.45)*1.4,r=.16+.34*hash(seed+i*7)**2;b.blob(x,z,.02,r*1.3,r*.62,r,dim(0x9a9488,.8+.35*hash(i*5+seed)),53,7,hash(i)*3,.5)}}
 // Boxes of flowers in burnt clay; the plants themselves come from the plant list.
@@ -53,9 +38,9 @@ const pot=(b,x,z,y=0)=>b.lathe(x,z,[[.17,y],[.25,y+.3],[.28,y+.32],[.28,y+.38],[
 
 function strand(name,ne,at,radius,stop,o){
   const [z0,z1]=o.z,cafes=o.cafes??[],decks=o.terraces??[],figs=o.figs??[],carts=(o.carts??[]).map(([z,kind,d=3,a=E])=>[lakeward(d,z),a,kind])
-  const lamps=o.lamps.map(z=>[lakeward(2.1,z),0]),benches=(o.benches??[]).map(([z,d=2.6])=>[lakeward(d,z),W]),herd=o.herd??[],nets=o.nets??[],stages=o.stages??[],pots=o.pots??[]
+  const lamps=o.lamps.map(z=>[lakeward(2.1,z),0]),benches=(o.benches??[]).map(([z,d=2.6])=>[lakeward(d,z),W]),herd=o.herd??[],nets=o.nets??[],pots=o.pots??[]
   const seats=[],P=[];for(const [k,[x,z,a,list]] of decks.entries()){const f=frame(x,z,a);for(const [i,[u,v,open=true]] of list.entries()){P.push([f,u,v,i+k*5,open]);if((i*7+k)%3!==1)seats.push(someone(f,u,v+.74,'talk',{turn:pi,seat:.44,level:.085,night:true}),someone(f,u,v-.74,i%2?'listen':'tea',{seat:.44,level:.085,night:i%2===0}))}}
-  const slabs=[...stages.map(([x,z,a])=>[rect([x,z],4.6,2.6,a),.3]),...decks.map(([x,z,a,,w,d])=>[rect([x,z],w,d,a),.085]),...cafes.map(([x,z,a,w,d])=>[rect(frame(x,z,a)(0,d/2),w,d,a),.09])]
+  const slabs=[...decks.map(([x,z,a,,w,d])=>[rect([x,z],w,d,a),.085]),...cafes.map(([x,z,a,w,d])=>[rect(frame(x,z,a)(0,d/2),w,d,a),.09])]
   const kerbs=[-1,1].map(s=>lane(z0,z1,path).map(([x,z])=>[x+s*1.62,z])),verge=[-1,1].map(s=>[.96,1.55].map(d=>lane(z0,z1,path).map(([x,z])=>[x+s*d,z])))
   function* draw(b,near){
     for(const k of kerbs)for(let i=1;i<k.length;i++)b.beam(k[i-1],k[i],.05,.05,near?.2:.24,0xc4bcae,54)
@@ -74,7 +59,7 @@ function strand(name,ne,at,radius,stop,o){
     flood:[0,0],
     floor:(x,z)=>{for(const c of figs){const y=chautariFloor(x,z,c);if(y!=null)return y}for(const [q,h] of slabs)if(inside(q,x,z))return h;return null},
     solids:[...lamps.map(([q])=>rect(q,.3,.3)),...carts.map(([q,a])=>rect(q,1.7,.9,a)),...benches.map(([q,a])=>rect(frame(...q,a)(0,-.24),1.7,.1,a)),...P.map(([f,u,v])=>rect(f(u,v),.82,.82,f.a)),
-      ...cafes.map(([x,z,a,w])=>rect(frame(x,z,a)(-w*.22,1.05),Math.min(4.4,w*.4)+.1,.7,a)),...stages.flatMap(([x,z,a])=>{const f=frame(x,z,a);return [rect(f(0,-.95),4.5,.9,a),rect(f(2.05,.75),.5,.5,a),rect(f(-2.05,.75),.5,.5,a)]}),...herd.filter(h=>h[3]<2).map(([x,z,a])=>rect([x,z],1.1,3,a)),...nets.map(([x,z,a])=>rect([x,z],3,.4,a)),...pots.map(q=>rect(q,.5,.5)),...(o.solids??[])],
+      ...cafes.map(([x,z,a,w])=>rect(frame(x,z,a)(-w*.22,1.05),Math.min(4.4,w*.4)+.1,.7,a)),...herd.filter(h=>h[3]<2).map(([x,z,a])=>rect([x,z],1.1,3,a)),...nets.map(([x,z,a])=>rect([x,z],3,.4,a)),...pots.map(q=>rect(q,.5,.5)),...(o.solids??[])],
     trees:[...(o.trees??[]).map(([z,d,kind,k])=>[...lakeward(d,z),kind,k]),...figs.map(([x,z,r=2.7,kind='pipal',k=1.35])=>[x,z,kind,k,.68]),...pots.map(([x,z],i)=>[x,z,['marigold','rose','marigold'][i%3],.75,.4])],
     visitors:[...seats,...carts.flatMap(([q,a,kind],i)=>{const f=frame(...q,a);return [someone(f,.2,-1.05,'sort',{night:true}),someone(f,-.5,1.25,'call',{turn:pi,night:true}),someone(f,.45,1.45,'phone',{turn:pi*.85,night:i%2===0})]}),
       ...benches.flatMap(([q,a],i)=>{const f=frame(...q,a);return [someone(f,-.4,.02,['phone','talk','read'][i%3],{seat:.44,night:i%2===0}),...(i%3===1?[someone(f,.42,.02,'listen',{seat:.44,night:true})]:[])]}),
@@ -84,10 +69,9 @@ function strand(name,ne,at,radius,stop,o){
   const middle=[(walkAt((z0+z1)/2)+shoreAt((z0+z1)/2))/2,(z0+z1)/2],half=(z1-z0)/2+8
   const spans=lamps.slice(1).map(([q],i)=>[lamps[i][0],q])
   const groups=[
-    // Tables, umbrellas, the band's corner.
+    // Tables and umbrellas.
     [middle,half,46,function*(b){
       for(const [k,[f,u,v,i,open]] of P.entries()){table(b,f,u,v,.085,3+i%2,i);if(open!==null)parasol(b,f,u,v,.085,1.45,i,open);if(k%3===2)yield}
-      for(const s of stages){stage(b,frame(...s));yield}
     },function*(b){for(const [f,u,v,i,open] of P){if(!open)continue;const q=f(u,v),c=[0xc4493a,0xe3dccb,0x3f7f8a,0xe0a53a,0x4f7a4c][i%5];b.lathe(...q,[[1.4,1.95],[0,2.5]],c,50,6);b.beam(q,[q[0]+.01,q[1]],0,2,.05,0xa98a5e,50)}}],
     // Carts, benches, fishermen's things, animals.
     [middle,half,42,function*(b){
@@ -136,57 +120,22 @@ export const lakesideShrine=strand('Lakeside Devisthan','लेकसाइड �
 })
 // 2. Terrace on the grass opposite the first cafés.
 export const lakesideTerrace=strand('Lakeside Terrace','किनार क्याफे',[-1284,-206],50,[-1277,-213,'Foot path'],{
-  z:[-248,-166],lamps:[-242,-224,-206,-188,-170],benches:[[-240,3],[-196],[-177.5]],
+  z:[-248,-206],lamps:[-242,-224,-209],benches:[[-240,3]],
   terraces:[[-1287.8,-219.5,W-.16,[[-6.2,-1.5],[-3.2,1.2],[-.2,-1.5],[2.9,1.2],[5.8,-1.5]],16,6.4,0xb49a78,50]],
   cafes:[[-1279.4,-207.6,W-.2,5.2,2.8,{sign:'किनार क्याफे',sub:'CAFE',back:0x2c5f7d}]].map(([x,z,a,...r])=>[x-6.4,z,a,...r]),
-  carts:[[-198.5,0,3.1],[-191.5,2,3.1],[-184.2,4,3.1]],nets:[[-1287.6,-176,1.35]],
-  herd:[[-1291.8,-183.4,2.2,2],[-1284.4,-181,.4,1]],
-  trees:[[-233.5,8.2,'camphor',1.3],[-229.5,-4.6,'bottlebrush',.9],[-201,11.5,'pipal',1.25],[-187.5,11.2,'silkoak',1.05],[-172,8,'camphor',1.2],[-243.5,10,'jacaranda',1],[-211,14.5,'palm',1.05],[-179.5,-5,'jacaranda',1.05]],
-  pots:[[-1283.2,-227.4],[-1281.6,-220],[-1280,-212.3]],reeds:[[-245,1.7],[-236,1.9],[-193,1.9],[-185,1.6],[-172,2]],
+  trees:[[-233.5,8.2,'camphor',1.3],[-229.5,4.6,'bottlebrush',.9],[-243.5,10,'silkoak',1],[-211,14.5,'palm',1.05]],
+  pots:[[-1283.2,-227.4],[-1281.6,-220],[-1280,-212.3]],reeds:[[-245,1.7],[-236,1.9]],
   strings:[[[-1285.6,-228.4],3.1,[-1283.1,-211.6],3.1,16],[[-1291.6,-227.3],3.1,[-1289,-211.2],3.1,16],[[-1285.6,-228.4],3.1,[-1291.6,-227.3],3.1,7,.25],[[-1283.1,-211.6],3.1,[-1289,-211.2],3.1,7,.25],[[-1288.6,-228],3.1,[-1286,-211.4],3.1,16]],
-  *close(b){for(const q of [[-1285.6,-228.4],[-1283.1,-211.6],[-1291.6,-227.3],[-1289,-211.2]])rod(b,q,0,q,3.2,.05,bamboo,50,.045,6);board(b,frame(-1281.2,-226.2,E+.1),'PRICE LIST',0,0,.75,.75,0x2b3230,0xe9e4d6,{legs:.7});kayak(b,[-1294.2,-206],.4,.02,0xe0a030);kayak(b,[-1293.2,-203.6],.5,.02,0x2f8a9a)}
+  *close(b){for(const q of [[-1285.6,-228.4],[-1283.1,-211.6],[-1291.6,-227.3],[-1289,-211.2]])rod(b,q,0,q,3.2,.05,bamboo,50,.045,6);board(b,frame(-1281.2,-226.2,E+.1),'PRICE LIST',0,0,.75,.75,0x2b3230,0xe9e4d6,{legs:.7})}
 })
-// 3. The restaurants south of Bhalchoppa: long verandas, a band in the garden.
-export const lakesideCafes=strand('Lakeside Cafés','छहारी बार',[-1265,-125],52,[-1261.8,-131,'Foot path'],{
-  z:[-166,-86],lamps:[-161,-142.5,-124,-105.5,-88],benches:[[-155.5],[-131,2.8],[-94]],
-  cafes:[[-1253.55,-138.6,W,17.6,3.3,{sign:'माछापुच्छ्रे क्याफे',sub:'OPEN',back:0x2f6a4f}],[-1243.9,-109.2,W,16.6,3.4,{sign:'छहारी बार',sub:'HAPPY HOUR',back:0x7a2f35}]],
-  terraces:[[-1258.6,-138.6,W,[[-6.6,0],[-3.3,.1],[0,0],[3.3,.1],[6.6,0]],16.4,2.7],[-1251.6,-109.4,W,[[-6,-1.9],[-3,.6],[-6.2,2.4],[.2,2.6],[3.4,2.4],[.2,-1.4]],16.6,8.2],[-1270.4,-117,W,[[-4.2,0],[-1,1],[2.2,0]],10.5,4.6,0xb49a78,50]],
-  stages:[[-1249.6,-103.6,W+.5]],carts:[[-150.6,1,3.1],[-100.5,0,3.1]],figs:[[-1271.6,-149.6,2.7,'pipal',1.45]],
-  trees:[[-161.5,9.5,'camphor',1.2],[-135.5,9.6,'pipal',1.2],[-126.5,13.2,'palm',1],[-109.8,10.6,'camphor',1.25],[-96.5,9.4,'silkoak',1],[-89,11,'jacaranda',1.1],[-121.5,-10.5,'jacaranda',1.05],[-96,-9,'camphor',1.1]],
-  pots:[[-1257.2,-146.4],[-1257.2,-130.8],[-1255.9,-117.4],[-1255.6,-101.6],[-1255.8,-106.4]],reeds:[[-163,2],[-141,1.8],[-131,1.6],[-102,1.8],[-91,1.5]],
-  people:[someone(frame(-1249.6,-103.6,W+.5),-.7,.35,'call',{level:.3,night:true}),someone(frame(-1249.6,-103.6,W+.5),.78,.25,'talk',{level:.3,night:true}),someone(frame(-1246.4,-112,W),0,0,'tea',{night:true,turn:pi,level:.09})],
-  strings:[[[-1247.3,-117.2],2.65,[-1255.8,-117.4],3.1,11],[[-1247.3,-112],2.65,[-1255.8,-111.8],3.1,11],[[-1247.3,-106.6],2.65,[-1255.8,-106.4],3.1,11],[[-1247.3,-101.2],2.65,[-1255.6,-101.6],3.1,11],[[-1255.8,-117.4],3.1,[-1255.6,-101.6],3.1,18],[[-1256.9,-147],2.6,[-1256.9,-130.3],2.6,20,.2],[[-1268.2,-122.2],3,[-1268.2,-111.8],3,12],[[-1272.6,-122.2],3,[-1272.6,-111.8],3,12],[[-1268.2,-122.2],3,[-1272.6,-122.2],3,5,.2],[[-1268.2,-111.8],3,[-1272.6,-111.8],3,5,.2]],
-  *close(b){for(const q of [[-1255.8,-117.4],[-1255.8,-111.8],[-1255.8,-106.4],[-1255.6,-101.6],[-1268.2,-122.2],[-1268.2,-111.8],[-1272.6,-122.2],[-1272.6,-111.8]])rod(b,q,0,q,3.2,.05,bamboo,50,.045,6);yield
-    board(b,frame(-1257,-119.2,W+.3),'LIVE MUSIC',0,0,.9,1.3,0x2b3230,0xffc65c,{sub:'HAPPY HOUR',legs:.85});board(b,frame(-1259.9,-149.2,W-.4),'मःमः',0,0,.8,.8,0xb33a2e,0xf6ecd2,{legs:.75})}
-})
-// 4. Sunset seats and the big letters everyone is photographed with.
-const L=frame(-1262.6,-38.5,E-.12)
-export const lakesideSunset=strand('Lakeside Sunset Point','सुनौलो साँझ',[-1261,-46],50,[-1254.6,-52,'Foot path'],{
-  z:[-86,-6],lamps:[-83,-65,-47,-29,-11],benches:[[-26],[-20.5],[-13.5,2.5]],
-  cafes:[[-1246.95,-75,W,20.4,3,{sign:'सुनौलो साँझ',sub:'HAPPY HOUR',back:0x9a5a22}]],
-  terraces:[[-1264.4,-73.6,W,[[-6,-1.7],[-3.6,1.5],[-.6,-1.7],[2.2,1.5],[5.2,-1.6]],16,6.6,0xb49a78,50]],
-  carts:[[-60.4,0,3.2],[-54.6,1,3.2],[-48.4,3,3.2],[-31.5,2,3.1]],figs:[[-1267.8,-54.4,2.8,'pipal',1.5]],nets:[[-1264.6,-22,.9]],
-  trees:[[-84,8.5,'camphor',1.2],[-62.5,14.5,'palm',1.1],[-60.8,17.5,'palm',.9],[-28.6,11.6,'camphor',1.2],[-16.4,7.8,'jacaranda',1],[-46,-6,'camphor',1.15],[-30,-5.5,'silkoak',1.05],[-15,-5.8,'bottlebrush',1.1]],
-  pots:[[-1261,-81],[-1261,-66],[-1259.6,-43.2],[-1259,-33.8]],reeds:[[-85,1.6],[-60,1.4],[-24.5,1.7],[-17,1.5]],
-  solids:[rect(L(0,0),6.4,.5,L.a)],
-  people:[someone(L,-1.2,1.1,'photo'),someone(L,.3,1.15,'talk'),someone(L,1.6,4.4,'photo',{turn:pi,night:true}),someone(L,.6,4.7,'phone',{turn:pi*.9}),someone(frame(-1271.6,-44,W),0,0,'photo',{night:true}),someone(frame(-1271.8,-46.2,W),0,0,'phone')],
-  strings:[[[-1261.2,-81.6],3.1,[-1261.2,-65.7],3.1,18],[[-1267.6,-81.6],3.1,[-1267.6,-65.7],3.1,18],[[-1261.2,-81.6],3.1,[-1267.6,-81.6],3.1,8,.3],[[-1261.2,-65.7],3.1,[-1267.6,-65.7],3.1,8,.3],[[-1261.2,-73.6],3.1,[-1267.6,-73.6],3.1,8,.3],[[-1250.2,-84.6],2.6,[-1250.2,-65.2],2.6,24,.16]],
-  more(b,near){
-    // LAKESIDE, cut out of board and painted, standing on a stone sill.
-    const {box}=craft(b,L);box(0,0,6.6,.7,0,.32,0xa79f94,53);box(0,0,6.7,.8,.32,.06,0xc4bcae,54)
-    if(!near){box(0,0,6,.2,.38,.75,0xd2453a,50);return}
-    for(const v of [-.12,-.06,0,.06])text(b,L,'LAKESIDE',0,v,.79,6.1,0x8f2b26);text(b,L,'LAKESIDE',0,.12,.79,6.1,0xe2513f)
-    // Small spots on the sill, one under each letter.
-    for(let i=0;i<8;i++){const p=L(-2.7+i*.77,.31);b.drum(...p,.38,.05,.05,0x34322f,56,.05,6);b.blob(...p,.45,.04,.035,.04,lamplight,89,6)}
-  },
-  *close(b){for(const q of [[-1261.2,-81.6],[-1261.2,-65.7],[-1267.6,-81.6],[-1267.6,-65.7],[-1261.2,-73.6],[-1267.6,-73.6]])rod(b,q,0,q,3.2,.05,bamboo,50,.045,6);board(b,frame(-1266.4,-34,E-.1),'लेकसाइड पोखरा',0,0,1.4,2.2,0x2c5f7d,0xf6ecd2,{sub:'PHEWA LAKE',legs:1.35,lit:true})}
-})
+// 3–4. The willow walk past the cafés and the heart lookout.
+export const [lakesideCafes,lakesideSunset]=promenade(walkAt,shoreAt,shore)
 // 5. Under the old trees by the barracks fence: herds come down to drink.
 export const lakesidePasture=strand('Lakeside Pasture','भैंसी घाट',[-1262,38],50,[-1258,20.5,'Foot path'],{
   z:[-6,78],lamps:[7,25,43,60,76],benches:[[1,2.4],[12.5,2.5],[52,2.6],[67,2.6]],figs:[[-1272,56.6,2.5,'pipal',1.4],[-1255.6,-3,2,'camphor',1.15]],
   carts:[[33.8,3,2.9],[72.4,4,3]],nets:[[-1273.6,68.4,1.4]],
   herd:[[-1272.4,30.6,2,2],[-1274,34.4,.8,2],[-1278.4,43.2,1.4,2],[-1267.6,35.6,2.4,0],[-1271.4,42.6,-.5,1],[-1270.4,47.6,1.5,0],[-1263.6,25.8,.6,1]],
-  trees:[[22,5.6,'camphor',1.05],[39.6,-4.6,'camphor',1.25],[17,-4.8,'silkoak',1.05],[62,-3.4,'jacaranda',1],[74,7.4,'camphor',1.2],[2.5,-5.6,'jacaranda',1.05],[48,-3.8,'pipal',1.1]],
+  trees:[[22,5.6,'camphor',1.05],[39.6,-4.6,'camphor',1.25],[17,-4.8,'silkoak',1.05],[62,-3.4,'jacaranda',1],[74,7.4,'camphor',1.2],[2.5,-5.6,'bottlebrush',1.05],[48,-3.8,'pipal',1.1]],
   reeds:[[-3,1.1],[10,1.2],[20,1.6],[52,1.8],[62,1.9],[74,1.6]],people:[someone(frame(-1266.4,38.6,W),0,0,'phone',{turn:.5}),someone(frame(-1269.6,51,W),0,0,'call')]
 })
 // 6. The fish sellers' corner before the ghat.
