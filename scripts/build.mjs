@@ -118,9 +118,10 @@ const css=(read('src/style.css')+read('src/hud.css')+read('src/lobby.css')+read(
   .replace('FONT_SIGN_DEVA',font('@fontsource/yatra-one/files/yatra-one-devanagari-400-normal.woff2'))
 // Tier 1: only what is needed for the first picture at Kasthamandap.
 // Tier 2: everything else, taken after the first picture (src/packs.js, src/parts.js).
-// A pack's name online comes from its content before packing, so it only changes when that does.
 const digest=b=>createHash('sha256').update(b).digest('hex').slice(0,12)
-const payload=(name,raw,packed=raw)=>({name,hash:digest(raw),data:packed})
+// A pack's name online follows its packed bytes: the page checks their exact size, caches keep a name for
+// a year, and another computer packs the same data a little differently.
+const payload=(name,raw,packed=raw)=>({name,hash:digest(packed),data:packed})
 // A smaller deflate hash table packs the interleaved start meshes more tightly.
 // Keep the single-city release byte-compatible with the live downloader.
 const zipped=(name,raw)=>payload(name,Buffer.from(raw),name==='start-tiles'?gzipSync(raw,{level:9,memLevel:6}):gz(Buffer.from(raw)))
