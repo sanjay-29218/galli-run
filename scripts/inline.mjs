@@ -15,7 +15,6 @@ html,body{margin:0;padding:0;height:auto;background:none;overflow:visible}
 #where{top:65px}
 #mapLegend span{font-size:10px}
 #where span{font-size:12px}
-#credit{font-size:9px;bottom:2px}
 #info{display:flex}
 @media(max-width:575px){#minigroup,#modes{bottom:103px}#mini{width:74px;height:74px}#modes .tool{height:37px;min-height:36px;width:38px}#modes .tool span{display:none}#mapLegend{display:none}#mission{max-width:calc(100% - 20px);min-width:0}#perf{font-size:9px}#where{font-size:10px}#toast{top:34%}#package{display:none}}
 `

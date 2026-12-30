@@ -1,10 +1,11 @@
-import {rise,terrainOn} from './terrain.js'
+/*city*/import {pokhara} from './city.js'
+/*end*/import {rise,terrainOn} from './terrain.js'
 // OSM water=river/canal and waterway=riverbank outlines, matched against
 // the simplified shapes in valley.bin by scripts/surfaces.mjs --water.
 // Include two untyped channels (507 and 1745). After the polygons prepare.mjs
 // appends the ribbon quads of the river/stream/canal centre lines.
 export const outlines=new Set([33,73,129,255,260,262,276,277,430,507,580,655,742,743,801,828,836,1207,1209,1313,1364,1607,1608,1609,1610,1649,1745])
-export const channel=i=>i>=1808||outlines.has(i)
+export const channel=i=>/*city*/globalThis.POKHARA?i!==pokhara.lakeShape:/*end*/i>=1808||outlines.has(i)
 
 // Three ponds carry paths at grade. For all others match the *drawn*
 // surface, including a level pond on land that slopes several metres.
@@ -64,7 +65,7 @@ export function waterColumn(cell,x,z,bridge,raised){
     const depth=depthAt(kind,d,b?.depth)
     if(best&&best.depth>=depth)continue
     let level=b?.level
-    if(level==null&&kind==='pond'&&terrainOn&&!crossed.has(w.shape)){
+    if(level==null&&kind==='pond'&&/*city*/!globalThis.POKHARA&&/*end*/terrainOn&&!crossed.has(w.shape)){
       if(w.level===undefined)w.level=pondLevel(w.poly)
       level=w.level
     }

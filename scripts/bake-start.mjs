@@ -1,10 +1,11 @@
+import {city as region,lake} from './city.mjs'
 import {readFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 
 // Bake the Kasthamandap start-square 64 m blocks and 256 m wide tiles using
 // the exact runtime meshing code so frame 1 uploads ready-made GPU buffers.
-export async function bakeStart(){
-  globalThis.TERRAIN=gzipSync(readFileSync('data/terrain.bin')).toString('base64')
+export async function bakeStart(origin){
+  globalThis.TERRAIN=gzipSync(readFileSync(region.packs+'/terrain.bin')).toString('base64')
   globalThis.__galliBake=true
   globalThis.document={
     fonts:{load:()=>Promise.resolve()},
@@ -19,11 +20,11 @@ export async function bakeStart(){
   const {createCity}=await import('../src/blocks.js')
   const {rise}=await import('../src/terrain.js')
 
-  const {valley,tables}=prepareMap(new Uint8Array(readFileSync('data/valley.bin')))
+  const {valley,tables}=prepareMap(new Uint8Array(readFileSync(region.packs+'/valley.bin')))
   const data=openValley(valley)
   data.add(extras)
   const index=cityIndex(data,places,true,tables)
-  const start=data.nodes[data.stops[0]]
+  const start=origin??data.nodes[data.stops[0]]
   const [x,z]=start,h=rise(x,z),dx=Math.sin(-1.07),dz=-Math.cos(-1.07)
 
   const seen=new Map()
@@ -63,12 +64,15 @@ export async function bakeStart(){
     const idx=g.index.array,sr=g.attributes.siteRise?.array
     const pos=new Float32Array(n*3),shade=new Uint8Array(n*3),tile=new Uint8Array(n)
     const uv=new Float32Array(n*2),bend=new Float32Array(n)
+    let lanterns=false
     for(let i=0;i<n;i++){
       const k=i*10
       pos[i*3]=arr[k];pos[i*3+1]=arr[k+1];pos[i*3+2]=arr[k+2]
       shade[i*3]=Math.round(arr[k+3]*255);shade[i*3+1]=Math.round(arr[k+4]*255);shade[i*3+2]=Math.round(arr[k+5]*255)
       tile[i]=arr[k+6]
-      if(tile[i]!==arr[k+6])throw Error('Texture id '+arr[k+6]+' does not fit a byte')
+      // Spare byte 255 denotes the fractional lantern variant on Lakeside.
+      if(lake&&arr[k+6]===Math.fround(89.1)){tile[i]=255;lanterns=true}
+      else if(tile[i]!==arr[k+6]||lake&&tile[i]===255)throw Error('Texture id '+arr[k+6]+' does not fit a byte')
       uv[i*2]=arr[k+7];uv[i*2+1]=arr[k+8]
       bend[i]=arr[k+9]
     }
@@ -93,6 +97,7 @@ export async function bakeStart(){
       min:[p.bounds.min.x,p.bounds.min.y,p.bounds.min.z],
       max:[p.bounds.max.x,p.bounds.max.y,p.bounds.max.z]
     }))
+    if(lanterns)entry.lanterns=true
     entries.push(entry)
   }
   const head=Buffer.from(JSON.stringify(entries))

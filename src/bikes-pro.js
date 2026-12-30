@@ -1,3 +1,4 @@
+import {bikeWear} from './damage/shader.js'
 import {LENS} from './lens.js'
 import {Q} from './quality.js'
 // Finish of the realistic two-wheelers. One material serves the ridden bike,
@@ -96,7 +97,7 @@ export function proBikes(T,{receive,lit,sheet,sky,fine=true}){
     const coats=FINISHES[kind],many=use!=='ridden'
     mat.name='pro-'+kind
     mat.defines={...(fine&&{FINE:1}),...(fine&&HEAT[kind]&&{HOT:`vec4(${HEAT[kind].map(f)})`}),...(many&&{MANY:1}),...(use==='traffic'&&{RIG:1})}
-    mat.customProgramCacheKey=()=>'pro-bike-2-'+kind+use+'-'+fine+'-'+coats.length
+    mat.customProgramCacheKey=()=>'pro-bike-3-'+kind+use+'-'+fine+'-'+coats.length
     const coat={value:coats.flat().map(hex=>linear(T,hex))}
     mat.onBeforeCompile=shader=>{
       city(shader)
@@ -321,6 +322,7 @@ export function proBikes(T,{receive,lit,sheet,sky,fine=true}){
       }
       if(m==${index.drl})outgoingLight+=lampOn*vec3(1.7,1.8,2.);
       outgoingLight=aerial(`)
+      if(!many)bikeWear(shader,{paint:[index.paint,index.badge,index.panel],lamp:index.headlamp}) // src/damage
     }
     mat.userData.state=state
     return mat
@@ -361,8 +363,9 @@ export function bikeShed(T,{receive,lit,sky,fine=true}){
       const fork=scene.getObjectByName('fork').position
       const axles=[fork.clone(),fork.clone().add(scene.getObjectByName('wheel_F').position),scene.getObjectByName('wheel_R').position.clone()]
       kinds[name]={levels,axles}
-      art.models[name]={scene,ridden:state=>kit.material(name,'ridden',axles,state),parked:()=>{
-        const g=share(levels[0]),paint=new T.InstancedBufferAttribute(new Float32Array(32),2)
+      art.models[name]={scene,ridden:state=>kit.material(name,'ridden',axles,state),parked:(level=0)=>{ // plots: 1 is the lighter shape for bikes down the street
+        if(!levels[level])return null
+        const g=share(levels[level]),paint=new T.InstancedBufferAttribute(new Float32Array(32),2)
         g.setAttribute('finish',paint)
         return [{geometry:g,material:kit.material(name,'parked',axles),finish(n,s){
           s.finish??=Math.round(s.x*31+s.z*57);paint.setXY(n,paintOf(s.finish),Math.abs(s.finish)%97);paint.needsUpdate=true

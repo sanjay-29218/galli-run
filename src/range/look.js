@@ -7,7 +7,7 @@ export {depthOf} from './depth.js'
 export const vertexShader=`
 ${depthOf}
 uniform vec4 box;
-varying vec3 site;
+/*city*/${globalThis.POKHARA?'uniform sampler2D coverMap;\n':''}/*end*/varying vec3 site;
 varying vec2 st;
 void main(){
   vec3 p=(modelMatrix*vec4(position,1.)).xyz;
@@ -19,7 +19,9 @@ void main(){
   #ifdef FLOOR
   // Under the eye the streets are drawn; keep this ground out of their way.
   p.y-=max(0.,p.y-cameraPosition.y+15.)*(1.-smoothstep(100.,420.,sqrt(r2)));
-  #endif
+/*city*/${globalThis.POKHARA?`  // Phewa has a surface of its own (src/world.js): the relief dips below it.
+  if(site.x>-4530.&&site.x<130.&&site.z>-2050.&&site.z<1590.)p.y-=9.*textureLod(coverMap,(site.xz+vec2(6016.,8192.))/vec2(14336.,17408.),0.).b;
+`:''}/*end*/  #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
   gl_Position.z=gl_Position.w*rangeDepth(gl_Position.w);
 }`

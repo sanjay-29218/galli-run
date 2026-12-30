@@ -1,4 +1,7 @@
-import {atShop,shopFile} from './shop-signs.js'
+import {batting} from './cricket-hud.js'
+/*city*/import {excursions} from './pokhara/trips.js'
+import {helm} from './pokhara/job-auto.js'
+/*end*/import {atShop,shopFile} from './shop-signs.js'
 import {initShopData} from './shop-data.js'
 import { createWorld } from './world.js'
 import {bench} from './bench.js'
@@ -11,31 +14,41 @@ import {prepareMap,openNetwork} from './open-map.js'
 import { places } from './places/index.js'
 import { extras,sites } from './landmarks/index.js'
 import {label as vehicleLabel,typeOf} from './vehicles.js'
-import {metres} from './atlas-places.js'
+import {metres,areas} from './atlas-places.js'
 import {flying,flyMode} from './fly.js'
 import {studio} from './atlas-photo.js'
-import {wheel,local as currentGesture,advance as advanceGesture} from './emotes.js'
+import {BASE,DECK,radial} from './insides/dharahara.js'
+import {brushWheel} from './life-wheels.js' // INSIDES
+import {wheel,local as currentGesture,advance as advanceGesture,begin as beginGesture} from './emotes.js'
 import {mouseLook} from './mouse-look.js'
 import {pointerKind} from './pointer-kind.js'
 import {preferences} from './atlas-settings.js'
 import {jobHUD,finish,speak} from './atlas-jobs.js'
 import {rise,initTerrain} from './terrain.js'
 import { sound } from './sound.js'
+import {onAir,label} from './radio/onair.js'
 import {takeovers,takePrompt,refusal} from './takeover.js'
 import {streetFights} from './fight-game.js'
 import { quests } from './quests.js'
 import {arrivals} from './arrival.js'
-import {heroes} from './people.js'
+import {saved as savedCharacter} from './characters/profile.js'
+import {gameDoor} from './games/door.js'
 import { senses } from './senses.js'
 import { atlas } from './atlas.js'
 import { presets,timeLabel } from './weather.js'
 import {loadAssets,breathe} from './assets.js'
 import {WebGLRenderer} from 'three'
 import {lobby} from './lobby.js'
-import {NET_SERVER,FEEDBACK} from './net/config.js'
+/*two*/import {keepPlace} from './cities.js'
+/*one*/import {NET_SERVER,FEEDBACK} from './net/config.js'
+import {openEconomy} from './economy/open.js'
+import {feastMenu} from './events/menu.js'
 import {startTextureUploads} from './open-gpu.js'
+import {talks} from './talk/load.js'
+import {pictured} from './atlas-facts.js'
+import {loadRooms} from './interiors/find.js'
 import {steeringFeel} from './steering.js'
-// The feedback dialog is a script of its own, fetched when it is first wanted.
+// Feedback is a separate pack, preloaded at its normal priority after the first frame.
 async function openFeedback(game){
   const bytes=await globalThis.galliInflate(await globalThis.galliBlob('feedback'))
   const url=URL.createObjectURL(new Blob([bytes],{type:'text/javascript'}))
@@ -45,13 +58,13 @@ async function boot(opening){
 const $=id=>document.getElementById(id)
 window.galliBlob=opening.blob
 window.galliBlobSync=opening.blobSync
+window.galliTripArt=opening.tripArt
 delete window.galliOpen
 performance.mark('open:code')
 const audio=opening.audio=sound({unlocked:opening.context})
 audio.prepare()
 if(opening.context)audio.start()
-let savedHero='hero'
-try{const s=JSON.parse(localStorage.getItem('galli-settings')??'null');if(heroes.some(h=>h.id===s?.character))savedHero=s.character}catch{}
+const savedHero=savedCharacter().character
 const canvasEl=$('world')
 // Parts of the picture set by hand count from the first picture on; replaced below once there is a city.
 const graphics={late:false,changed(){this.late=true},redraw(){}}
@@ -89,17 +102,39 @@ const graph=openNetwork(data,links),session=newSession(data,index,graph,fields)
 const arrival=arrivals(session,(...a)=>world?world.obstacles(...a):[])
 arrival.ready=p=>!world||world.arrived(p)
 // Before the city is built, so that a remembered starting place is what gets built.
-const title=opening.welcome?lobby(session,opening):null
+const PLACE=globalThis.POKHARA?'galli-run-place-pokhara':'galli-run-place',TOWER_SAVE='galli-dharahara'
+let savedPlace,returning=false
+try{
+  const saved=sessionStorage.getItem(PLACE)??(globalThis.POKHARA||opening.picked?null:localStorage.getItem(TOWER_SAVE))??JSON.stringify(opening.resume)
+  if(saved){
+    sessionStorage.removeItem(PLACE)
+    if(!globalThis.POKHARA)localStorage.removeItem(TOWER_SAVE)
+    const at=JSON.parse(saved)
+    if([3,5].includes(at?.length)&&at.every(Number.isFinite)){
+      savedPlace=at
+      returning=at[3]>0&&radial(at[0],at[1])<8
+    }
+  }
+}catch{}
+const title=opening.welcome?lobby(session,opening,!!savedPlace,returning):null
 opening.progress(.82)
 performance.mark('open:session')
 await breathe()
 const overlay=$('overlay'),stage=$('stage'),canvas=$('world'),guide=$('guide')
+// Before the capture handlers for games, story scenes, interiors and free flight.
+window.addEventListener('keydown',e=>{
+  if(feedback?.open)return feedback.key(e)
+  if(e.code!=='KeyI'||!FEEDBACK||travelling||$('lobbyFeedback').hidden||e.ctrlKey||e.metaKey||e.altKey||
+    e.isComposing||e.keyCode===229||e.target.isContentEditable||e.target.matches?.('textarea,select,input:not([type=range],[type=radio],[type=checkbox]),[role=textbox]'))return
+  e.stopImmediatePropagation();e.preventDefault()
+  if(!e.repeat)tellUs()
+},true)
 const map=atlas(overlay,$('mini'),data,index,session,{invalidate:()=>needsDraw=true,notify,travel,tap:()=>audio.play('tap',{gain:.28})})
-let mouse,friends,feedback,fly,welcoming=opening.welcome,travelling=false,tapTimer,tapAt
+let inside,mouse,friends,feedback,fly,welcoming=opening.welcome,travelling=false,tapTimer,tapAt
 
-const flightEye=[-333,16,268],reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
 function travel(stop,heading,name,roofY){
-  if(travelling)return
+  if(travelling||inside?.active)return
   const ride=session.state().ride
   if(ride){
     getOff()
@@ -128,6 +163,9 @@ let nightNow=0,touch=false,sprinting=false,sliding=false,weatherMode='sun',wet=0
 const keys=new Set(), step=1/60
 let beside=null
 const startTime=performance.now()
+// The picture of the way between the cities still hides the street.
+let unseen=0
+const underway=()=>!!opening.trip&&!!$('trip')&&!$('trip').classList.contains('gone')
 const icon=(btn,name)=>$(btn).querySelector('use').setAttribute('href','#'+name)
 function notify(text,ms=2900){
   clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false
@@ -141,11 +179,11 @@ function showHint(){
   else if(!hint)tasks?.moved()
 }
 function setMap(on){
-  if(world&&fight?.down)return
+  if(world&&(fight?.down||inside?.active))return
   topView=on||!world
   canvas.hidden=topView;stage.classList.toggle('atlas',topView)
   $('atlasUI').hidden=!topView
-  overlay.setAttribute('aria-label',topView?'Kathmandu Valley map. Drag to pan, scroll to zoom, tap a place or street.':'Move with W A S D or the thumb stick. Move the mouse or drag to look around.')
+  overlay.setAttribute('aria-label',topView?/*city*/globalThis.POKHARA?'Pokhara Valley map. Drag to pan, scroll to zoom, tap a place or street.':/*end*/'Kathmandu Valley map. Drag to pan, scroll to zoom, tap a place or street.':'Move with W A S D or the thumb stick. Move the mouse or drag to look around.')
   clearTimeout(tapTimer);tapAt=null;map.close()
   $('mapBtn').setAttribute('aria-pressed',String(topView));$('mapBtn').disabled=!world&&!lost
   // Without a 3D city there is nothing to close the map to; after a lost picture the button brings 3D back.
@@ -160,6 +198,7 @@ function setMap(on){
   times.length=0;showHint();needsDraw=true
 }
 function fallback(){
+  inside?.drop();inside=null
   world=null;session.obstacles=()=>[];setMap(true)
   notify('3D unavailable. You can play on the map.',5000)
 }
@@ -175,7 +214,9 @@ try {
   await breathe()
   performance.mark('open:scene')
   opening.progress(.84)
-  world=await createWorld(canvas,data,index,graph,profiles,art,{state:session.state(),walkingPosition:()=>session.walkingPosition,menu:()=>welcoming&&!opening.requested,heroId:savedHero})
+  world=await createWorld(canvas,data,index,graph,profiles,art,{state:session.state(),walkingPosition:()=>session.walkingPosition,menu:()=>welcoming&&!opening.requested,heroId:savedHero,notify,detailCarvings:opening.detailCarvings,
+    rooms:async kit=>{inside=await loadRooms(kit,{data,index,session,world,audio,notify,speak,fight,jobs,stage,release,travel,surround:surroundings,mouse:()=>mouse,friends:()=>friends,touch:()=>touch,useTouch,
+      mouseLook:()=>$('mouseLook').checked,mouseSpeed:()=>+$('mouseSpeed').value/100,pause:openGuide,still:reduceMotion,resume(){release();overlay.focus();lastFrame=lastPaint=0;needsDraw=true;mouse?.capture()}})}})
   performance.mark('open:world')
   opening.progress(.87)
   session.obstacles=world.obstacles
@@ -183,23 +224,33 @@ try {
 }catch(error){console.warn('Using map mode',error.stack);fallback()}
 // The graphics chip can drop the picture, mostly on phones after a long break. Loading the
 // page again is the sure way back, so the player's place is kept for it.
-const PLACE='galli-run-place'
+let climbing=false
+function remember(s,leaving=false){
+  const at=JSON.stringify([...s.pos,s.heading,s.interior?s.y:0,+climbing])
+  try{sessionStorage.setItem(PLACE,at)}catch{}
+  if(leaving&&!globalThis.POKHARA)try{localStorage.setItem(TOWER_SAVE,at)}catch{}
+}
+addEventListener('pagehide',e=>{
+  const s=session.state()
+  if(!welcoming&&s.interior&&!e.persisted)remember(s,true)
+})
 canvas.addEventListener('webglcontextlost',event=>{
   event.preventDefault();photo?.close();lost=true
-  const {pos,heading}=session.state()
-  try{sessionStorage.setItem(PLACE,JSON.stringify([...pos,heading]))}catch{}
+  remember(session.state())
   // On the map nobody would wake up again: get to one's feet first.
   if(fight?.incapacitated())try{fight.reset()}catch(error){console.warn(error)}
   session.abandon();fallback();$('photoBtn').disabled=true
   notify('The 3D view stopped. Press 3D to bring it back.',6e5)
 })
 canvas.addEventListener('webglcontextrestored',()=>{if(lost&&!document.hidden)location.reload()})
-try{
-  const at=JSON.parse(sessionStorage.getItem(PLACE)??'null');sessionStorage.removeItem(PLACE)
-  if(at?.length===3&&at.every(Number.isFinite))session.visit(at.slice(0,2),at[2])
-}catch{}
+if(savedPlace){
+  session.visit(savedPlace.slice(0,2),savedPlace[2],null,savedPlace[3])
+  climbing=!!savedPlace[4]
+  world?.recenter(savedPlace[2])
+}
 function resize(){
-  width=stage.clientWidth;height=stage.clientHeight
+  // Never 0: a hidden stage would give the camera a NaN shape.
+  width=stage.clientWidth||1;height=stage.clientHeight||1
   maxRatio=Math.max(.65,Math.min(devicePixelRatio,phone?Math.max(1.5,Q.dpr):Q.dpr,Math.sqrt(Q.pixels/(width*height))))
   ratio=maxRatio;times.length=0
   map.resize(width,height);world?.resize(width,height,ratio)
@@ -211,7 +262,7 @@ function resize(){
   needsDraw=true
 }
 let prefs
-prefs=preferences(world,audio,setMute)
+prefs=preferences(world,audio,setMute,opening.picture)
 if(opening.changed)prefs.save()
 $('options').onchange=null
 window.addEventListener('resize',resize)
@@ -225,7 +276,7 @@ const setLevel=(name,again=false)=>changing=changing.catch(()=>{}).then(async()=
 })
 if(world){
   const gl=canvas.getContext('webgl2')
-  driver=pilot({gpu:gpuName(gl),beat:()=>opening.beat??0,set:setLevel,resize:scale=>{world.inner(scale);needsDraw=true}})
+  driver=pilot({gpu:gpuName(gl),beat:()=>opening.beat??0,sharp:()=>globalThis.POKHARA?.76:0,set:setLevel,resize:scale=>{world.inner(scale);needsDraw=true}})
   clockGpu=stopwatch(gl,driver.chip)
 }
 $('quality').onchange=()=>{
@@ -265,7 +316,18 @@ $('welcome').onclose=()=>{
   // Still building the chosen place: the title stays.
   if(welcoming&&!$('welcome').open)$('welcome').showModal()
 }
+let preparing=false
 $('play').onclick=()=>{
+  if(preparing)return
+  const wait=prefs.ready()
+  if(wait){
+    preparing=true;opening.queue()
+    wait.then(()=>{preparing=false;$('play').click()},()=>{
+      preparing=false;opening.requested=false;opening.ready()
+      prefs.unavailable()
+    })
+    return
+  }
   if(title&&!title.go())return
   welcoming=false;$('welcome').close();stage.classList.remove('welcoming');tasks.firstTime()
   world?.inspect(null);world?.happened();overlay.focus();lastFrame=0;needsDraw=true;mouse?.capture()
@@ -311,6 +373,7 @@ function leaveBehind(){
   else world.park(left.kind,...left.pos,Math.PI-left.heading,left.y,0,left.fleet)
 }
 function restart(){
+  jobs.work?.end(true)
   fight?.reset()
   jobs.quit()
   if(session.leavable())getOff()
@@ -427,12 +490,15 @@ function hud(s){
   if(last.progress!==prog){$('progress').style.width=prog+'%';last.progress=prog}
 }
 $('where').querySelector('span').id='streetName'
-let takeover
+let takeover,games
 function getOn(){
+  if(!topView&&inside?.enter())return
   const s=session.state()
   if(!world||topView||s.ride||s.water||s.auto||s.airborne||fight?.incapacitated()||takeover?.active)return
-  const item=world.bike(...s.pos,s.onRoof?s.y:undefined)
-  if(!item)return
+  if(s.interior)return index.doings?.act()
+/*city*/  if(trips&&trips.interact())return
+/*end*/  const item=world.bike(...s.pos,s.onRoof?s.y:undefined)
+  if(!item)return index.doings?.act() // INSIDES
   if(item.k)takeover.take(item)
   else board(item)
 }
@@ -441,7 +507,7 @@ function board(item){
   if(typeOf(item.name)==='air')map.depart(item)
   const taken=world.take(item)
   if(item.k&&!taken)return false
-  const body=item.k?{colour:item.colour,plate:item.plate,load:item.load===3?3:0,fabric:item.fabric}:null
+  const body=item.k?{colour:item.colour,plate:item.plate,load:item.load===3?3:0,fabric:item.fabric,...item.mine&&{mine:item.mine}}:null
   session.mount(item.name,[item.x,item.z],Math.PI-item.turn,item.y,body)
   // A close-up bike keeps the paint it was parked in.
   if(item.finish!=null)session.state().ride.fleet={colour:item.finish}
@@ -452,8 +518,16 @@ function board(item){
     audio.play(type==='bike'?'mount':'doorClose')
     return true
   }
-  if(type==='bike'){audio.play('mount');if(item.name!=='cycle'&&item.name!=='rickshaw'&&session.state().ride?.family!=='cycle')audio.play('kick')}
-  else{audio.play(type==='air'?'heliDoor':'doorOpen');setTimeout(()=>{audio.play('doorClose');if(type==='car')audio.play(/bus|private|tipper/.test(item.name)?'startTruck':'startCar')},420)}
+  if(type==='bike'){audio.play('mount');if(item.name!=='electric'&&item.name!=='cycle'&&item.name!=='rickshaw'&&session.state().ride?.family!=='cycle')audio.play('kick')}
+  else{
+    const boarded=session.state().ride
+    audio.play(type==='air'?'heliDoor':'doorOpen')
+    setTimeout(()=>{
+      if(session.state().ride!==boarded)return
+      audio.play('doorClose')
+      if(type==='car'&&item.name!=='tempo')audio.play(/bus|private|tipper|micro|van|jeep|pickup/.test(item.name)?'startTruck':'startCar')
+    },420)
+  }
   if(type==='air'){
     if(item.name==='plane')notify(touch?'Push forward and hold ↑ until you lift off · ↓ to descend':'Hold W and Space until you lift off · A D to turn · Shift to descend',6000)
     else notify(touch?'Steer with the stick · Hold ↑ to climb or ↓ to descend':'W S for speed · A D to turn · Space to climb · Shift to descend',4200)
@@ -487,9 +561,27 @@ function honk(){
   if(medic)r.beacon=performance.now()+6000
   if(r&&r.type!=='air'){audio.play(medic?'siren':(r.family??r.kind)==='cycle'?'bell':'horn',{kind:r.kind});world?.shoo?.(...session.state().pos,session.state().heading);world?.honk()}
 }
+const insideKit={
+  lift:a=>{
+    if(!session.takeLift(a))return false
+    release();climbing=false;world.recenter(a.trip.heading);return true
+  },
+  rim:p=>radial(...p)>6.34,
+  lens:a=>{release();if(a)session.stop();world?.lookout(a,session.state().pos)},
+  record(id,count){
+    const result=jobs.tower(id,count)
+    if(id!==undefined&&result)notify((id==='climb'?'Dharahara on foot':'Kathmandu explorer')+' · +Rs '+result,4600)
+    return result
+  },
+  notify,play:name=>audio.play(name),gesture:name=>beginGesture(name),flames:b=>world?.flames(b),spin:brushWheel} // INSIDES
 function vehicles(s){
-  beside=world&&!topView&&!s.water&&!s.ride&&!s.airborne&&!s.auto&&!fight?.incapacitated()&&!takeover?.active?world.bike(...s.pos,s.onRoof?s.y:undefined):null
+  const door=!topView&&inside?.near(s)
+  if(!s.interior||s.lift)climbing=false
+  else if(s.y<BASE+.15)climbing=true
+  else if(climbing&&s.y>DECK-.03&&!s.airborne){climbing=false;insideKit.record('climb')}
+  beside=world&&!topView&&!door&&!s.water&&!s.interior&&!s.ride&&!s.airborne&&!s.auto&&!fight?.incapacitated()&&!takeover?.active?world.bike(...s.pos,s.onRoof?s.y:undefined):null
   jobs.taxi=beside?.kind==='taxi'&&!refusal(beside)&&!jobs.state()?()=>takeover.take(beside,true):null
+  index.doings?.update(s,!world||topView||!!door||!!s.water||!!beside||!!fight?.incapacitated()||!!takeover?.active,insideKit) // INSIDES
   const name=beside?.name??''
   const prompt=beside?.k?takePrompt(beside):''
   if(last.beside!==name||last.prompt!==prompt||last.fallen!==beside?.fallen){
@@ -517,40 +609,57 @@ function vehicles(s){
   }
 }
 function text2(id,value){if(last[id]!==value){$(id).firstElementChild.textContent=value;last[id]=value}}
-let skidding=false
+// What repairs need from the game (src/damage).
+const mending={audio,notify,serviced:id=>economy?.serviced(id),pay:cost=>jobs.spend(cost),get touch(){return touch},get quiet(){return !!fight?.down},busy:()=>jobs.state()?.auto}
 const surroundings=senses(index)
-const jobs=quests({data,index,graph,places,session,world,audio,notify,way:map.way,release,finish,speak,festival,parkAir:map.park,refresh:()=>map.setJobs(jobs)})
+/*city*/const trips=globalThis.POKHARA&&world&&excursions({data,index,session,stage,world,notify,release,audio,way:map.way,
+  canPlay:()=>!welcoming&&!travelling&&!topView&&!guide.open&&!fight?.incapacitated()&&!takeover?.active,
+  refresh:()=>{hint=false;showHint();needsDraw=true}})
+/*end*/const jobs=quests({data,index,graph,places,session,world,audio,notify,way:map.way,release,finish,speak,festival,parkAir:map.park,refresh:()=>map.setJobs(jobs)})
 tasks=jobHUD(jobs,text)
 map.setJobs(jobs)
-let wasOnJob=false
+let wasOnJob=false,economy
 if(world){
   world.jobs=jobs
   fight=streetFights({session,world,index,jobs,audio,notify,places,release,way:map.way,goHome,parkAir:map.park})
   takeover=takeovers({world,session,index,audio,notify,getOff,board,jobs})
   world.combat.takeover=takeover
+  // games: football, kites, carrom, badminton and races (src/games)
+  /*city*/if(!globalThis.POKHARA)/*end*/games=gameDoor({session,world,index,jobs,audio,notify,release,stage,overlay,rise,leaveBehind,way:map.way,mouse:()=>mouse,touch:()=>touch,online:()=>!!friends?.online,
+    focus:()=>overlay.focus({preventScroll:true}),redraw:()=>needsDraw=true,busy:()=>welcoming||topView||travelling||inside?.active||!!fight?.down||!!photo?.active||!!fly?.active||!!friends?.open,
+    down:()=>!!fight?.down,covered:()=>topView||guide.open||!!friends?.open||!!photo?.active})
 }
+let talk
+const air=onAir({audio,notify,world,jobs,festival:()=>$('tihar').getAttribute('aria-pressed')==='true',shown:()=>!$('toast').hidden||!!$('speech')?.firstElementChild||!!$('work')?.querySelector('.speech')||!$('jobFinish').hidden})
 function listen(s,dt){
   const r=s.ride,smashed=world?.smashes()??0
   if(smashed)audio.play('bump',{gain:.7})
-  if(r&&r.skid>.35&&!skidding)audio.play(r.loose?'skidGravel':'skid',{gain:Math.min(1,.4+s.speed*.04)})
-  skidding=!!r&&r.skid>.2
-  const near=world?.around(s.pos)??{}
+  const near={...world?.around(s.pos),firstPerson:world?.mode===3,
+    handbrake:sliding||keys.has('brake'),skid:r?.skid,slope:r?.slope}
   for(const [what,x,z,kind] of world?.happened()??[]){
     if(what==='crash'){
-      if(!topView){fight?.crash(x,z);jobs.crash(x)}
+      if(!topView){world.damage?.struck(x,z);fight?.crash(x,z);jobs.crash(x)}
       continue
     }
-    const d=Math.hypot(x-s.pos[0],z-s.pos[1])
-    if(what==='honk'&&d<70)audio.play(kind==='police'?'stopWhistle':'horn',{gain:.5/(1+d*.09),kind,dx:x-s.pos[0],dz:z-s.pos[1]})
+    const d=Math.hypot(x-s.pos[0],z-s.pos[1],s.interior?s.y:0)
+/*city*/    if(what==='chime'&&d<60)audio.play('bell',{gain:kind/(1+d*.12),dx:x-s.pos[0],dz:z-s.pos[1]})
+    if(what==='boatman'&&!topView&&!welcoming)speak('Boatman',kind)
+/*end*/    if(what==='honk'&&d<70)audio.play(kind==='police'?'stopWhistle':'horn',{gain:.5/(1+d*.09),kind,dx:x-s.pos[0],dz:z-s.pos[1]})
+    if((what==='cheer'||what==='damaru')&&d<190)audio.play(what,{gain:.65*(1-d/190),dx:x-s.pos[0],dz:z-s.pos[1]})
     if(what==='wheel'&&d<22)audio.play('wheel',{gain:1/(1+d*.19),dx:x-s.pos[0],dz:z-s.pos[1]})
     if(what==='conductor'&&d<42)audio.play('conductor',{gain:1/(1+d*.11),dx:x-s.pos[0],dz:z-s.pos[1]})
     if(d<45&&(what==='bark'||what==='moo'||what==='screech'||what==='flutter'))audio.play(what,{gain:.8/(1+d*.12),dx:x-s.pos[0],dz:z-s.pos[1]})
   }
   const [x,z]=s.pos,dx=2.5*Math.sin(s.heading),dz=-2.5*Math.cos(s.heading)
   const grade=r&&r.type!=='air'?(rise(x+dx,z+dz)-rise(x-dx,z-dz))/5:0
-  audio.update({dt,grade,bathing:s.water,stepPhase:world?.stepPhase,airborne:s.airborne,pos:s.pos,y:s.y,yaw:world?.yaw??0,speed:s.speed,ride:r?.kind,throttle:r?.throttle??0,braking:!!r?.braking,rotor:r?.rotor,airspeed:r?.v,altitude:r?.agl??0,stall:r?.stall??0,
-    wet,rain:wet,night:nightNow,hour:world?.clock().hour,crowd:world?.busy(...s.pos)??0,temples:sites,...near,...surroundings(s.pos),menu:welcoming,radio:!topView})
-}
+  audio.update({dt,grade,bathing:s.water,exposed:s.interior==='Dharahara'&&s.y>DECK-.1&&radial(...s.pos)>4.8,stepPhase:world?.stepPhase,airborne:s.airborne,pos:s.pos,y:s.y,yaw:world?.yaw??0,speed:s.speed,ride:r?.kind,throttle:r?.throttle??0,gear:jobs.state()?.auto?null:r?.gear,braking:!!r?.braking,rotor:r?.rotor,airspeed:r?.v,altitude:r?.agl??(s.interior?s.y:0),stall:r?.stall??0,
+    wet,rain:wet,night:nightNow,hour:world?.clock().hour,crowd:world?.busy(...s.pos)??0,temples:sites,...near,...surroundings(s.pos),menu:welcoming,radio:!topView,/*city*/gig:!!jobs.state()?.music,/*end*/...air(s,dt)})
+/*city*/  // Kali barks now and then, louder the nearer one comes.
+  const kali=jobs.state()?.dog
+  if(kali&&(barking-=dt)<0&&!welcoming){barking=1.6+Math.random()*4;if(kali.near)audio.play('bark',{gain:.12+.6*kali.near**2,dx:kali.at[0]-s.pos[0],dz:kali.at[1]-s.pos[1]})}
+/*end*/}
+/*city*/let barking=2
+/*end*/
 function setMute(){
   audio.mute(!audio.muted);$('mute').setAttribute('aria-pressed',String(audio.muted));icon('mute',audio.muted?'quiet':'noise')
   $('soundOn').checked=!audio.muted;prefs?.save()
@@ -564,7 +673,8 @@ function events(){
     if(kind==='stranded')rescue()
     if(kind==='bump'){jobs.crash(value);fight?.crash(value)}
     if(kind==='land')fight?.land(value)
-    if(kind==='splash')audio.play('splash',{gain:value})
+/*city*/    if(globalThis.POKHARA&&kind==='swept'){notify('The water sweeps you away…',3200);fight?.land(60)}
+/*end*/    if(kind==='splash')audio.play('splash',{gain:value})
     if(kind==='drown')fight?.drown(value)
     if(kind==='flooded'){
       release();jobs.quit();map.way.clear()
@@ -573,12 +683,12 @@ function events(){
     }
     if(kind==='stamp'||kind==='pickup'||kind==='done')audio.play(kind)
     if(kind==='stamp')notify('Gold stamp collected · '+value+' / 3',1600)
-    if(kind==='pickup')notify('Parcel collected! Take it to Asan. Follow the gold arrows.',4800)
-    if(kind==='detour')notify(session.state().phase<2?'Here you are. The arrows lead back to the delivery.':'Here you are.',2200)
+    if(kind==='pickup'/*city*/&&!(globalThis.POKHARA&&jobs.state())/*end*/)notify(/*city*/globalThis.POKHARA?'Parcel collected! Take it to Mahendra Pul.':/*end*/'Parcel collected! Take it to Asan. Follow the gold arrows.',4800)
+    if(kind==='detour'/*city*/&&!(globalThis.POKHARA&&jobs.state())/*end*/)notify(session.state().phase<2?'Here you are. The arrows lead back to the delivery.':'Here you are.',2200)
     if(kind==='done')notify('Delivered in '+Math.round(value)+' seconds · '+count+'/3 stamps',6000)
   }
 }
-function openGuide(){release();mouse?.free();prefs.pause();guide.showModal();needsDraw=true}
+function openGuide(){map.book();release();mouse?.free();prefs.pause();guide.showModal();needsDraw=true}
 $('licences').textContent=LICENSES
 // The game's map as plain JSON, written in pieces because it is large.
 function mapFile(){
@@ -591,10 +701,10 @@ function mapFile(){
 }
 $('download').onclick=()=>{
   const url=URL.createObjectURL(new Blob(mapFile(),{type:'application/json'}))
-  const a=document.createElement('a');a.download='kathmandu-valley-odbl.json';a.href=url;a.click()
+  const a=document.createElement('a');a.download=globalThis.POKHARA?'pokhara-valley-odbl.json':'kathmandu-valley-odbl.json';a.href=url;a.click()
   setTimeout(()=>URL.revokeObjectURL(url),3000)
 }
-$('info').onclick=$('credits').onclick=openGuide
+$('info').onclick=openGuide
 $('dismiss').onclick=()=>guide.close()
 guide.addEventListener('close',()=>{needsDraw=true})
 $('action').onclick=$('bankBtn').onclick=autoOrBank;$('resetBtn').onclick=restart
@@ -603,7 +713,7 @@ function tuneRadio(){
   if(topView||session.state().ride?.type!=='car')return
   const name=audio.nextStation()
   $('radioBtn').setAttribute('aria-label','Radio · '+name+' · Next station (G)')
-  notify(name==='Off'?'Radio off':name,1800)
+  notify(label(name),2600)
 }
 $('radioBtn').onclick=tuneRadio
 $('leaveTaskVehicle').onclick=getOff
@@ -627,12 +737,16 @@ function festival(on){
   $('tihar').setAttribute('aria-pressed',String(on))
   world?.setTihar(on);needsDraw=true
 }
-try{if(localStorage.getItem('galli-tihar')==='1')festival(true)}catch{}
+/*city*/if(globalThis.POKHARA){
+  $('feast').hidden=$('tihar').parentElement.hidden=document.querySelector('[for=feast]').hidden=true
+}else /*end*/try{if(localStorage.getItem('galli-tihar')==='1')festival(true)}catch{}
 $('tihar').onclick=()=>{
   const on=$('tihar').getAttribute('aria-pressed')!=='true'
   festival(on)
   try{localStorage.setItem('galli-tihar',on?'1':'0')}catch{}
 }
+// The other festivals (src/events): the one of today in Kathmandu, or whichever is chosen.
+const feasts=/*city*/globalThis.POKHARA?()=>null:/*end*/feastMenu({menu:$('feast'),world:()=>world,pos:()=>session.state().pos,busy:()=>!!jobs.state(),way:map.way,notify})
 window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('skyControls').matches(':popover-open')){
     e.stopImmediatePropagation()
@@ -640,6 +754,7 @@ window.addEventListener('keydown',e=>{
     $('skyMenu').focus()
   }
 },true)
+const showBat=batting($('bat'))
 const dirs={KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1],KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]}
 window.addEventListener('keydown',e=>{
   if(welcoming||travelling||friends?.open||feedback?.open||fight?.down||e.ctrlKey||e.metaKey||e.altKey)return
@@ -647,9 +762,19 @@ window.addEventListener('keydown',e=>{
     if(!e.repeat)photo.active?photo.close():photo.open()
     e.preventDefault();return
   }
-  if(guide.open||photo?.active)return
-  if(e.code==='KeyI'&&FEEDBACK){if(!e.repeat)tellUs();e.preventDefault();return}
-  if(e.code==='KeyY'){if(!e.repeat)gestures.down();e.preventDefault();return}
+  if(guide.open||economy?.open||photo?.active)return
+  if(world?.viewing&&['Equal','Minus','Escape'].includes(e.code)){
+    e.preventDefault()
+    if(e.code==='Escape')index.doings?.act()
+    else world.adjustZoom(e.code==='Equal'?.82:1.22)
+    return
+  }
+  if(e.code==='Digit6'&&!topView&&!fly?.active&&!$('bat').hidden){if(!e.repeat)$('bat').click();e.preventDefault();return}
+/*city*/  if(trips?.active){
+    if(e.code==='Space'){sliding=true;e.preventDefault();return}
+    if(['KeyT','KeyF','KeyJ','KeyK','KeyL','KeyQ','KeyY','KeyX'].includes(e.code))return
+  }
+/*end*/  if(e.code==='KeyY'){if(!e.repeat)gestures.down();e.preventDefault();return}
   if(e.code==='Enter'&&!topView&&friends?.online&&!(e.target instanceof HTMLButtonElement)){
     if(!e.repeat)friends.chat()
     e.preventDefault();return
@@ -664,16 +789,18 @@ window.addEventListener('keydown',e=>{
   if(dirs[e.code]||e.code==='KeyZ'){keys.add(e.code);hint=false;showHint();e.preventDefault();return}
   if(e.key==='Shift'){sprinting=true;return}
   if(e.repeat)return
+  if(!topView&&talk?.now?.key(e.code)){e.preventDefault();return}
   if(!topView&&['KeyJ','KeyK','KeyL','KeyQ'].includes(e.code)){
     if(e.code==='KeyL')keys.add(e.code)
     fight?.input(({KeyJ:'punch',KeyK:'kick',KeyL:'guard',KeyQ:'dodge'})[e.code]);e.preventDefault();return
   }
   if(fight?.incapacitated()&&['KeyE','KeyF','KeyT','Space'].includes(e.code))return
   if(e.code==='Space'&&session.state().ride){sliding=true;e.preventDefault();return}
-  const action={KeyE:()=>session.state().ride?getOff():getOn(),KeyF:()=>{if(!topView)jobs.begin()},KeyH:honk,KeyG:tuneRadio,KeyN:setMute,KeyP:perf,KeyX:()=>{if(!fight?.incapacitated())fly?.start()},KeyM:()=>setMap(!topView),KeyV:()=>mouse?.toggle(),KeyC:view,KeyR:restart,KeyT:autoOrBank,Space:()=>{if(!topView&&session.jump()){hint=false;showHint();needsDraw=true}},Escape:()=>{if(topView&&world)setMap(false);else if(topView&&map.panel){map.close();overlay.focus()}else openGuide();needsDraw=true}}[e.code]
+  if(!topView&&!world?.viewing&&$('answers')?.hidden!==false&&jobs.work?.key(e.code)){e.preventDefault();return}
+  const action={KeyE:()=>session.state().ride?getOff():getOn(),KeyF:()=>{if(!topView)jobs.begin()},KeyH:honk,KeyG:tuneRadio,KeyN:setMute,KeyP:perf,KeyX:()=>{if(!fight?.incapacitated())fly?.start()},KeyM:()=>setMap(!topView),KeyV:()=>mouse?.toggle(),KeyC:view,KeyR:restart,KeyT:autoOrBank,Digit8:()=>{if(!topView)world?.damage?.mend()},KeyB:()=>{if(!topView)economy?.use()},Space:()=>{if(!topView&&session.jump()){hint=false;showHint();needsDraw=true}},Escape:()=>{if(topView&&world)setMap(false);else if(topView&&map.panel){map.close();overlay.focus()}else openGuide();needsDraw=true}}[e.code]
   if(action){action();e.preventDefault()}
 })
-window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.key==='Shift')sprinting=false;if(e.code==='Space')sliding=false;needsDraw=true})
+window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.key==='Shift')sprinting=false;if(e.code==='Space')sliding=false;if(e.key==='Meta'){keys.clear();sliding=false};needsDraw=true})
 // Wanted heading in map space and pace, from the keys or the thumb stick.
 function direction(){
   let x=0,z=0,pace=sprinting?SPRINT:keys.has('KeyZ')?WALK:PACE
@@ -736,7 +863,7 @@ overlay.addEventListener('pointerdown',e=>{
   if(mouse?.press(e))return
   // The first touch arrives while the mouse is still being let go; no pointer can be held then.
   try{overlay.setPointerCapture(e.pointerId)}catch{}
-  if(!topView&&e.pointerType==='mouse'&&e.button===2){keys.add('mouseGuard');fight?.input('guard');return}
+  if(!topView&&e.pointerType==='mouse'&&e.button===2/*city*/&&!trips?.active/*end*/){keys.add('mouseGuard');fight?.input('guard');return}
   if(e.pointerType==='touch'){
     if(!topView&&!stick&&e.clientX<width*.48&&e.clientY>height*.42){
       stick={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,far:0};drawStick();return
@@ -772,7 +899,8 @@ function visit(x,y){
     tapAt=[x,y];tapTimer=setTimeout(()=>{tapAt=null;if(topView)map.tap(x,y)},240)
     return
   }
-  if(session.state().ride)return
+/*city*/  if(trips?.active)return
+/*end*/  if(session.state().ride||talk?.now?.tap(x,y))return
   const pos=world.unproject(x,y)
   let id=null
   if(id==null) {
@@ -791,11 +919,11 @@ overlay.addEventListener('pointerup',e=>{
   if(stick?.id===e.pointerId){
     const tapped=stick.far<9
     stick=null;drawStick();needsDraw=true
-    if(tapped)visit(e.clientX,e.clientY)
+    if(tapped&&!fight?.incapacitated())visit(e.clientX,e.clientY)
     return
   }
   const p=pointers.get(e.pointerId);pointers.delete(e.pointerId)
-  if(!p||p.total>=5||fight?.incapacitated())return
+  if(!p||p.total>=5||fight?.incapacitated()/*city*/||trips?.active&&!topView/*end*/)return
   if(!topView&&e.pointerType==='mouse'&&e.button===0&&!e.shiftKey&&!session.state().ride)fight?.input('punch')
   else visit(e.clientX,e.clientY)
 })
@@ -817,12 +945,12 @@ const photo=world&&studio({world,session,index,prefs,weather:()=>weatherMode,pla
 if(world&&fight){
   mouse=mouseLook({overlay,stage,world,fight,keys,notify,pause:openGuide,riding:()=>!!session.state().ride,
     // The title, the map, menus and photos need the cursor.
-    busy:()=>welcoming||topView||!!document.querySelector('dialog[open]')||friends?.open||fly?.active||!!photo?.active||!!document.querySelector('#skyControls:popover-open'),
+    busy:()=>welcoming||topView||games?.holds||!!document.querySelector('dialog[open]')||friends?.open||fly?.active||inside?.active||!!photo?.active||!!document.querySelector('#skyControls:popover-open'),
     changed(){needsDraw=true},enabled:()=>!touch&&$('mouseLook').checked,speed:()=>+$('mouseSpeed').value/100})
   guide.addEventListener('close',()=>mouse.capture())
   $('mouseLook').addEventListener('change',mouse.chosen);mouse.chosen()
 }
-const gestures=wheel({mouse,world,release,notify,canUse:()=>world&&!welcoming&&!travelling&&!topView&&!guide.open&&!photo?.active&&!fly?.active&&!friends?.open&&!world.combat.hero&&!session.state().water&&!session.state().ride&&!session.state().airborne})
+const gestures=wheel({mouse,world,release,notify,canUse:()=>world&&!welcoming&&!travelling&&!topView&&!guide.open&&!photo?.active&&!fly?.active&&!inside?.active&&!friends?.open&&!world.combat.hero&&!session.state().water&&!session.state().ride&&!session.state().airborne})
 $('photoBtn').disabled=!world
 $('photoBtn').onclick=()=>photo?.open()
 if(world&&flying){
@@ -837,18 +965,30 @@ if(world&&flying){
   $('flyBtn').hidden=false;$('flyBtn').onclick=()=>fly.start()
 }
 const coarse=matchMedia('(pointer:coarse)').matches
+let feedbackTime=0
+try{if(localStorage.getItem('galli-feedback-hint'))feedbackTime=-1}catch{}
+function feedbackHint(delta,s){
+  if(!FEEDBACK||feedbackTime<0||topView||travelling)return
+  feedbackTime+=Math.min(delta,1)
+  if(feedbackTime<300||jobs.state()||games?.now?.on||world?.viewing||world?.combat.hero||fight?.incapacitated()||
+    takeover?.active||s.ride&&Math.abs(s.speed)>4||!$('toast').hidden||$('speech').textContent||stage.matches('.scene,.sagaTalk,.onTask,.fighting')||
+    document.querySelector('dialog[open],:popover-open')||!$('playFeedback').getClientRects().length)return
+  notify(touch?'Tap the speech bubble beside Pause to send feedback':'Press I to send feedback',4500)
+  feedbackTime=-1
+  try{localStorage.setItem('galli-feedback-hint','1')}catch{}
+}
 let lastDraw=0,idle=false,lastFrame=0,lastPaint=0,wasMoving=false
 function frame(now,skipDraw=false){
   const delta=lastFrame?Math.max(0,(now-lastFrame)/1000):step
   lastFrame=now
-  const quiet=document.hidden||guide.open||!!friends?.open||!!feedback?.open
+  const quiet=document.hidden||guide.open||!!friends?.open||!!feedback?.open||!!economy?.open
   const covered=topView&&!!world&&!welcoming&&!photo?.active
   if(friends?.active){
     const state=session.state()
     friends.tick(state,quiet||covered||welcoming||!!photo?.active)
     if(!document.hidden&&friends.online){
       if(quiet&&!topView&&!welcoming&&!skipDraw&&now-lastPaint>=32){
-        world?.draw(state,0);map.draw(state,world);lastPaint=now
+        ;(inside?.active?inside:world)?.draw(state,0);map.draw(state,world);lastPaint=now
       }else if(covered&&now-(last.friendMap??0)>80){last.friendMap=now;needsDraw=true}
     }
   }
@@ -856,22 +996,24 @@ function frame(now,skipDraw=false){
   if(silent!==last.quiet){audio.pause(silent);last.quiet=silent}
   if(quiet||covered&&!needsDraw){
     // Paused: the street stands still, but shows what a setting does to it.
-    if(guide.open&&needsDraw&&world&&!topView&&!document.hidden&&!friends?.online){needsDraw=false;world.draw(session.state(),0)}
+    if(guide.open&&needsDraw&&world&&!topView&&!document.hidden&&!friends?.online){needsDraw=false;(inside?.active?inside:world).draw(session.state(),0)}
     if(!friends?.online)lastPaint=0;lastDraw=now;return
   }
   const dt=Math.min(delta,.18)
   if(photo?.active){photo.draw(dt);return}
   if(fly?.active){fly.tick(dt);return}
+  if(inside?.active){inside.tick(dt);return}
   if(welcoming&&world){
     audio.update({dt:0,menu:true})
-    title.drift(flightEye,reduceMotion?0:(now-startTime)/1000*.11)
-    if(needsDraw||now-lastDraw>33){world.draw(session.state(),dt);lastDraw=now;needsDraw=false}
+    if(needsDraw){world.draw(session.state(),dt);lastDraw=now;needsDraw=false}
     return
   }
   mouse?.tick(dt)
-  let dir=direction()
+  let dir=world?.viewing?null:direction()
   const before=session.state(),bars=before.ride?handlebars(before):undefined
+  feedbackHint(delta,before)
   jobs.book?.drive(before,bars,dt,dir)
+  economy?.bars(bars)
   if(bars&&before.ride.type!=='air'){
     bars.auto=jobs.state()?.auto
     bars.ground=surroundings(before.pos).ground
@@ -880,21 +1022,28 @@ function frame(now,skipDraw=false){
   // The simulation covers exactly the time this picture stands for, in steps of at most a
   // sixtieth of a second. A fixed step would drift against the screen and stutter.
   if((!topView||!world)&&dt>1e-4){
-    if(world)dir=fight.tick(dt,before,dir,keys.has('KeyL')||keys.has('guard')||keys.has('mouseGuard'),touch)
+/*city*/    if(trips&&(trips.active||jobs.state()?.auto)&&trips.tick(dt,helm(jobs.state(),trips,handlebars({ride:{},speed:0}),session)))needsDraw=true
+    else{
+/*end*/    if(world)dir=fight.tick(dt,before,dir,keys.has('KeyL')||keys.has('guard')||keys.has('mouseGuard'),touch)
     if(world)dir=takeover.tick(dt,before,dir)
+    if(games)dir=games.tick(dt,before,dir,bars)
     const n=Math.max(1,Math.ceil(dt/step-.1))
     for(let i=0;i<n;i++)session.step(dt/n,dir,bars)
-  }
+/*city*/    }
+/*end*/  }
   if(before.ride?.ditched>=.85)session.flooded()
   events()
   if(arrival.pending&&!fight?.incapacitated())arrival.tick()
   const s=session.state();s.map=topView
+/*city*/  if(trips)trips.hud(s,touch,dt)
+/*end*/  if(dt>1e-4&&!topView)world?.damage?.tick(dt,s,mending)
   advanceGesture(dt,s,world?.combat.hero||world?.combat.shoulder)
-  vehicles(s);if((!topView||!world)&&!fight?.down)jobs.update(dt,s);if(!covered)listen(s,dt)
+  vehicles(s);if((!topView||!world)&&!fight?.down){jobs.update(dt,s);economy?.update(dt,s)}if(!covered)listen(s,dt)
   // What a job unlocks shows on the small map as soon as it ends.
   const onJob=!!jobs.state();if(!onJob&&wasOnJob)map.setJobs(jobs)
   wasOnJob=onJob
   map.way.guide(s)
+  talk?.now?.tick(dt,s)
   tasks.update(s,world?.yaw??s.heading)
   // The street stays alive while you stand still. Phones draw it at half rate to save battery.
   idle=!s.moving&&!wasMoving&&!needsDraw
@@ -902,15 +1051,21 @@ function frame(now,skipDraw=false){
   const painting=needsDraw||(!topView||!world)&&(s.moving||wasMoving||world?.pending&&(now-lastDraw>30||!coarse))
   if(painting){
     needsDraw=false
-    if(!topView){clockGpu?.begin();try{world.draw(s,Math.min(.18,(now-lastDraw)/1000||step))}finally{clockGpu?.end()}fight.bars();gestures.draw()}
+    // Behind the picture of the way every fourth picture is enough to keep the street coming.
+    if(!topView&&!(underway()&&++unseen%4)){clockGpu?.begin();try{world.draw(s,Math.min(.18,(now-lastDraw)/1000||step))}finally{clockGpu?.end()}fight.bars();gestures.draw();talk?.now?.draw()}
     lastDraw=now
     map.draw(s,world);hud(s)
+    if(world&&!topView)index.doings?.draw(s,world,width,height,dt)
+    showBat(world?.cricket,s,topView||welcoming||fight?.incapacitated()||fly?.active||photo?.active)
     if(!topView&&s.ride&&world?.mode===3)world.panel?.(overlay.getContext('2d'),width,height,s.ride)
-    if(lastPaint&&now>lastPaint&&!idle){
-      times.push(now-lastPaint)
+    if(lastPaint&&now>lastPaint){
+      if(!idle)times.push(now-lastPaint)
       // A level chosen by hand stays; from High on the size of its picture still follows the chip.
       const free=$('quality').value==='auto'
-      if(!topView&&(free||Q.start<1))driver?.frame(now-lastPaint,performance.now()-began,free&&arrived)
+      // Even at rest a busy street can need a smaller picture. Keep the level
+      // fixed and ignore the deliberate half-rate frames on touch screens.
+      const adapt=idle?free&&!coarse:free||Q.start<1
+      if(!topView&&adapt)driver?.frame(now-lastPaint,performance.now()-began,free&&arrived&&!idle)
     }
     lastPaint=now;wasMoving=s.moving
   }else lastPaint=0
@@ -931,17 +1086,29 @@ document.fonts.ready.then(()=>needsDraw=true)
 if(matchMedia('(pointer:coarse)').matches)useTouch()
 showHint()
 if(opening.welcome)for(const key of opening.takeKeys())if(dirs[key])keys.add(key)
-title?.open(world,{eye:flightEye,dirty:()=>needsDraw=true,play:()=>$('play').click(),selectWeather,presets})
+title?.open(world,{dirty:()=>needsDraw=true,play:()=>$('play').click(),selectWeather,presets})
 if(opening.requested)$('play').click()
-await breathe()
+/*two*/if(opening.trip){
+  if(world)world.setTime(opening.trip.hour,'cycle',true)
+}
+addEventListener('pagehide',()=>{
+  const {pos,heading,ride,excursion,water}=session.state()
+  if(!welcoming&&!excursion&&!water&&ride?.type!=='air')keepPlace([...pos,heading])
+})
+// Back through the browser's own history: money may have changed in the other city.
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+/*one*/await breathe()
 performance.mark('open:draw')
 frame(performance.now());if(!welcoming)$('loading').hidden=true
 performance.mark('open:drawn')
 if(!opening.context)setTimeout(()=>opening.requested?audio.start():audio.open(),250)
 const fastQa=!opening.welcome&&location.hash==='#qa'
-const hydrated=world?.hydrate?.(fastQa)??Promise.resolve()
-if(!world)globalThis.galliPacks?.open()
+const hydrated=world?.hydrate?.(fastQa,underway)??Promise.resolve()
+/*two*/// The picture of the way stays until trees, people and landmarks stand, but not for ever.
+if(opening.trip)Promise.race([world?.settled??hydrated,new Promise(r=>setTimeout(r,40000))]).catch(()=>{}).then(()=>opening.arrive())
+/*one*/if(!world)globalThis.galliPacks?.open()
 if(welcoming)title.ready(world?.settled??hydrated)
+if(!NET_SERVER)$('playFriends').hidden=true
 if(NET_SERVER){
   const open=async()=>{
     const {friendsMenu}=await import('./net/ui.js')
@@ -950,51 +1117,67 @@ if(NET_SERVER){
       resume(){needsDraw=true;lastPaint=0;mouse?.capture()}})
     friends.show()
   }
+  $('playFriends').disabled=false
   for(const id of ['playFriends','pauseFriends']){$(id).hidden=false;$(id).onclick=open}
-  const invited=()=>location.hash.startsWith('#room=')
+  const invited=()=>new URLSearchParams(location.hash.slice(1)).has('room')
   if(invited())open()
   // A link pasted into a page that is already open changes only the part after the #.
   addEventListener('hashchange',()=>{if(invited())friends?friends.invited():open()})
 }
 // The picture is copied at once, because WebGL keeps it only until the end of this frame.
 function copyPicture(){
-  if(!topView)world.draw(session.state(),0)
+  if(photo?.active)photo.draw(0)
+  else if(!topView)(inside?.active?inside:world).draw(session.state(),0)
   const k=Math.min(1,1600/Math.max(canvas.width,canvas.height)),c=document.createElement('canvas')
   for(const side of ['width','height'])c[side]=Math.max(1,Math.round(canvas[side]*k))
   const to=c.getContext('2d',{alpha:false})
-  for(const layer of topView?[overlay]:[canvas,overlay])to.drawImage(layer,0,0,c.width,c.height)
+  if(photo?.active){to.filter=canvas.style.filter;to.drawImage(canvas,0,0,c.width,c.height)}
+  else for(const layer of topView?[overlay]:[canvas,overlay])to.drawImage(layer,0,0,c.width,c.height)
   return c
 }
+// Loading ahead lets the first tap focus the editor within the user gesture on phones.
+let loadingFeedback
+function prepareFeedback(){
+  return loadingFeedback??=openFeedback({server:FEEDBACK,
+    resume(){needsDraw=true;lastPaint=0;if(!guide.open)mouse?.capture()}})
+    .then(box=>feedback=box).finally(()=>loadingFeedback=null)
+}
 async function tellUs(){
-  const buttons=['lobbyFeedback','pauseFeedback'].map($),words=buttons.map(b=>b.textContent)
-  if(!feedback){
-    if(buttons[0].ariaBusy)return
-    buttons.forEach(b=>{b.ariaBusy='true';b.textContent='Opening…'})
-  }
+  const button=$('pauseFeedback')
+  if(button.ariaBusy||feedback?.open)return
+  button.ariaBusy='true'
   try{
-    const still=world&&!welcoming?copyPicture():null
-    feedback??=await openFeedback({server:FEEDBACK,notify,
-      facts(){const s=session.state(),[x,z]=s.pos;return welcoming?{place:'Title screen',level:Q.name}:{place:map.location(s),x,z,level:Q.name}},
-      pause(){release();mouse?.free();clearTimeout(tapTimer);tapAt=null},
-      resume(){needsDraw=true;lastPaint=0;if(!guide.open)mouse?.capture()}})
-    feedback.show(still)
+    const s=session.state(),[x,z]=s.pos
+    const facts=welcoming?{place:'Title screen',level:Q.name}:{place:map.location(s),x,z,level:Q.name}
+    const still=!welcoming&&(world||topView)?copyPicture():null
+    if(!feedback)await prepareFeedback()
+    release();mouse?.free();clearTimeout(tapTimer);tapAt=null
+    if(document.pointerLockElement&&!mouse?.locked)document.exitPointerLock()
+    feedback.show(still,facts)
   }catch(error){console.error(error);notify('The feedback page could not be loaded. Try again.')}
-  finally{if(buttons[0].ariaBusy)buttons.forEach((b,i)=>{b.ariaBusy=null;b.textContent=words[i]})}
+  finally{button.ariaBusy=null}
 }
 if(FEEDBACK){
-  for(const id of ['lobbyFeedback','pauseFeedback']){$(id).hidden=false;$(id).onclick=tellUs}
+  for(const id of ['lobbyFeedback','pauseFeedback','playFeedback']){$(id).hidden=false;$(id).onclick=tellUs}
   $('feedbackKey').hidden=false
-  // Preload this small dialog before the lobby pictures and the city.
-  globalThis.galliPacks?.ahead(['feedback'],.5)
+  prepareFeedback().catch(()=>{}) // Retry on demand if the first load failed.
 }
-// Phones paint the portraits when Settings are opened: that takes every outfit's model.
 // Whatever is missing, the picture is measured from here on.
-hydrated.catch(()=>{}).then(()=>arrived=true)
-hydrated.then(()=>{if(world)map.warm();if(welcoming&&!matchMedia('(pointer:coarse)').matches)requestAnimationFrame(prefs.portraits)})
+hydrated.catch(()=>{}).then(()=>{
+  arrived=true
+  // People to talk to (src/talk).
+  if(world&&globalThis.galliPacks?.has('talk')!==false)talk=talks({busy:()=>games?.holds||world.viewing||inside?.active||jobs.work?.state.hire||jobs.work?.state.summary||!!$('speech')?.firstElementChild,world,session,index,graph,jobs,way:map.way,audio,notify,speak,fight,small:phone,
+    places:[...pictured,...areas.filter(a=>!pictured.some(p=>p.name===a.name))]})
+})
+hydrated.then(()=>{if(world)map.warm()})
+// Shops, homes and own vehicles (src/economy) once the street stands.
+hydrated.catch(()=>{}).then(()=>world&&openEconomy({session,world,index,jobs,notify,way:map.way,audio,release:()=>{release();mouse?.free()},fight,
+  online:()=>!!friends?.online,resume(){needsDraw=true;lastPaint=0;overlay.focus({preventScroll:true});mouse?.capture()}})).then(e=>economy=e).catch(e=>console.warn('Without shops',e))
 const ready=performance.now()
 requestAnimationFrame(tick)
 if(fastQa){
-  await hydrated
+/*city*/  if(globalThis.POKHARA&&window.__stepViews)manualFrames=true
+/*end*/  await hydrated
   if(world)world.draw(session.state(),step)
 }
 // For a report from a player: where, when and how the picture was made.
@@ -1003,8 +1186,15 @@ globalThis.galliWhere=()=>{
   return {pos:s.pos.map(v=>+v.toFixed(1)),height:s.y,heading:+s.heading.toFixed(2),yaw:world?.yaw,view:world?.mode,ride:s.ride?.kind??null,hour,weather:weatherMode,level:Q.name,scale:driver?.scale,canvas:[canvas.width,canvas.height],fps,map:topView}
 }
 if(location.hash==='#qa')window.__probe={
-  fly:()=>fly,friends:()=>friends,fighter:()=>world?.combat.hero,
-  gesture:()=>currentGesture,walkers:()=>world.people(),clearAt:(x,z,r)=>!index.inside(x,z,r)&&!index.wet(x,z),
+/*city*/  trip:()=>trips?.active,tripStep:(n,input={})=>{
+    for(let i=0;i<n&&trips.active;i++)trips.tick(step,{steer:0,throttle:0,...input})
+    const s=session.state();trips.hud(s,touch)
+    return {trip:trips.active,pos:s.pos,y:s.y}
+  },
+  lane:p=>index.nearest(...p)?.lane,tripDraw:()=>{world.draw(session.state(),.1);return world.stats()},
+/*end*/  inside:()=>inside,
+  economy:()=>economy,fly:()=>fly,friends:()=>friends,fighter:()=>world?.combat.hero,
+  games:()=>games,gesture:()=>currentGesture,walkers:()=>world.people(),clearAt:(x,z,r)=>!index.inside(x,z,r)&&!index.wet(x,z),
   traffic:()=>world.cars(),entry:()=>world.combat.entry,
   manualFrames:on=>{manualFrames=on;lastFrame=lastDraw=performance.now()},
   combat:fight?.inspect,opponent:(d=1.08)=>!!fight.spawn(session.state().pos,session.state().heading,d),
@@ -1014,7 +1204,7 @@ if(location.hash==='#qa')window.__probe={
     while(lastFrame<until-.001)frame(Math.min(until,lastFrame+1000/60),until-lastFrame>16.67)
     return fight.inspect()
   },
-  atlas:map.stats,photo:photo?.lens,character:()=>world?.character,jobs,showMission:tasks.showMission,ready,init:ready-startTime,info:()=>({stats:world?.stats(),mountains:world?.mountains(),state:session.state().phase,travel:session.state().travel,stamps:3-session.state().stamps.size,topView,mode:world?.mode,fps,slow,weatherMode,wet}),
+  talk:()=>talk,atlas:map.stats,photo:photo?.lens,character:()=>world?.character,jobs,showMission:tasks.showMission,ready,init:ready-startTime,info:()=>({stats:world?.stats(),mountains:world?.mountains(),state:session.state().phase,travel:session.state().travel,stamps:3-session.state().stamps.size,topView,mode:world?.mode,fps,slow,weatherMode,wet}),
   sample:(at)=>{
     let s=session.state(),i=0
     // Accelerate only the simulation for deterministic camera sampling.
@@ -1046,12 +1236,17 @@ if(location.hash==='#qa')window.__probe={
   setTime:(...args)=>world.setTime(...args),setWeather:(...args)=>world.setWeather(...args),clock:()=>world.clock(),
   setHeadlights:list=>world.setHeadlights(list),
   inspectLight:(measure=false)=>world.inspectLight(()=>world.draw(session.state(),1/60),measure),
-  pose:()=>{const s=session.state();return {pos:s.pos,y:s.y,water:s.water,wet:s.wet,breath:s.breath,heading:s.heading,yaw:world?.yaw,moving:s.moving,speed:s.speed,auto:s.auto,ride:s.ride&&{...s.ride},beside:beside?.name??null,audio:audio.state,heard:audio.ready}},
+  pose:()=>{const s=session.state();return {pos:s.pos,y:s.y,water:s.water,wet:s.wet,breath:s.breath,heading:s.heading,yaw:world?.yaw,moving:s.moving,speed:s.speed,auto:s.auto,ride:s.ride&&{...s.ride},beside:beside?.name??null,audio:audio.state,heard:audio.ready,music:audio.music}},
   // For the chauffeur: set a goal, and look some metres ahead along the route.
   way:(pos,name)=>map.way.mark(pos,name),
+  damage:()=>world?.damage,mending,ride:()=>session.state().ride, // scripts/damage-views.mjs
+  // A festival by name ('indra'), or one small event now ('wedding'); without a name: what is going on.
+  feast:id=>feasts(id),event:kind=>kind?world.events?.now(kind):world.events?.inspect(),
   around:(x,z)=>world.obstacles(x,z,true),
   cars:()=>world.cars().map(({id,kind,x,z,fx,fz,l,w,speed,parked})=>({id,kind,x,z,fx,fz,l,w,speed,parked:!!parked})),
   scene:()=>world.scene,water:()=>world.water,
+  // Size of the inner picture, for timing one view at several sizes; returns the size before.
+  inner:s=>world.inner(s),
   people:()=>world.people().filter(w=>w.live&&w.at&&w.root.visible).map(w=>({id:w.id,kind:w.kind,at:[...w.at],still:!!w.still,job:w.job?.type??null,seat:!!w.job?.seat,shove:w.shove?.map(v=>+v.toFixed(2)),held:+(w.held??0).toFixed(2),from:[...w.pos],wall:index.inside(...w.at,.1),clutter:world.clutter(...w.at),speed:w.speed})),
   ahead(metres){
     const s=session.state();map.way.guide(s);if(!s.field)return null
@@ -1069,7 +1264,7 @@ if(location.hash==='#qa')window.__probe={
   goto:(at,heading)=>{session.visit(at,heading);world.recenter(session.state().heading);needsDraw=true},
   step:(n,dir,input)=>{for(let i=0;i<n;i++)session.step(step,dir,input);const s=session.state();return {pos:s.pos,y:s.y,speed:s.speed}},
   // Fixed camera for screenshots: eye and target as [x, height, z] in metres.
-  look:(eye,at)=>{topView=false;canvas.hidden=false;world.inspect(eye,at);if(!eye){needsDraw=true;return}for(let j=0;j<8;j++)world.draw(session.state(),.12);return window.__probe.info()}
+  look:(eye,at,frames=/*city*/globalThis.POKHARA&&window.__stepViews?2:/*end*/8)=>{topView=false;canvas.hidden=false;world.inspect(eye,at);if(!eye){needsDraw=true;return}for(let j=0;j<frames;j++)world.draw(session.state(),.12);return window.__probe.info()}
 }
 }
 const opening=window.galliOpen

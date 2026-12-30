@@ -7,12 +7,15 @@ const skies=Object.keys(presets)
 
 // Sweep both the pan and the boom. A wall can't be skipped even with a
 // single large drag. Above the roofs the lens can orbit a flying aircraft.
-function sweep(index,a,b){
+function sweep(index,a,b,foot){
   const n=Math.ceil(Math.hypot(...a.map((v,i)=>v-b[i]))/.2)
   let point=a
   for(let i=1;i<=n;i++){
     const [x,y,z]=a.map((v,j)=>v+(b[j]-v)*i/n)
-    if(y<index.level(x,z)+.29||index.hit(x,z,y-.18,.23)!==null)break
+    // The aircraft height map treats a spire as a solid column to the
+    // street. Within the tower use actual interior walls and terraces.
+    const inside=foot!=null&&index.interior?.(x,z)
+    if(inside?y<foot+.25||index.inside(x,z,.2,null,foot):y<index.level(x,z)+.29||index.hit(x,z,y-.18,.23)!==null)break
     point=[x,y,z]
   }
   return point
@@ -28,9 +31,10 @@ export function studio({world,session,index,prefs,weather,place,release,resume})
   function compose(){
     const [x,z]=state.pos,y=state.y+(state.ride?.type==='air'?1.5:1.04)
     const sn=Math.sin(yaw),cs=Math.cos(yaw),radius=dist*Math.cos(tilt)
-    const at=sweep(index,[x,y,z],[x+across*cs,y+lift,z+across*sn])
+    const foot=state.interior?state.y:null
+    const at=sweep(index,[x,y,z],[x+across*cs,y+lift,z+across*sn],foot)
     const end=[at[0]-radius*sn,Math.min(y+18,at[1]+dist*Math.sin(tilt)),at[2]+radius*cs]
-    lens.eye=sweep(index,at,end)
+    lens.eye=sweep(index,at,end,foot)
     // When standing flush against a wall, turn in place.
     lens.at=lens.eye===at?[at[0]+sn,at[1]-Math.sin(tilt),at[2]-cs]:at
     lens.changed=true

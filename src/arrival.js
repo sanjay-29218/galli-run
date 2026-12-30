@@ -23,7 +23,7 @@ export function arrivals(session,obstacles){
     if(!at)return
     const s=session.state(),{pos:p,ride}=s
     // On a roof, in the air, or already on the way.
-    if(s.onRoof||s.airborne||ride?.type==='air'||Math.hypot(p[0]-at[0],p[1]-at[1])>1.2){at=null;return}
+    if(/*city*/s.excursion||s.water||/*end*/s.onRoof||s.interior||s.airborne||ride?.type==='air'||Math.hypot(p[0]-at[0],p[1]-at[1])>1.2){at=null;return}
     if(blocked(s)){
       aside=true
       if(ride){

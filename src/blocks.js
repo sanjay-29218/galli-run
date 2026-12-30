@@ -1,4 +1,5 @@
-import {tyreSurface} from './tyre-surface.js'
+/*city*/import {pokhara} from './city.js'
+/*end*/import {tyreSurface} from './tyre-surface.js'
 import {lettering} from './houses-fittings.js'
 import {Q} from './quality.js'
 import {farmland} from './land.js'
@@ -33,7 +34,8 @@ function hydrateMesh(baked,e,mat){
   g.setAttribute('position',new BufferAttribute(new Float32Array(buf,base+e.posOff,n*3),3))
   g.setAttribute('shade',new BufferAttribute(new Uint8Array(buf,base+e.shadeOff,n*3),3,true))
   g.setAttribute('tile',new BufferAttribute(new Uint8Array(buf,base+e.tileOff,n),1))
-  g.setAttribute('uv',new BufferAttribute(new Float32Array(buf,base+e.uvOff,n*2),2))
+/*city*/  if(e.lanterns)g.setAttribute('tile',new BufferAttribute(Float32Array.from(g.attributes.tile.array,t=>t===255?89.1:t),1))
+/*end*/  g.setAttribute('uv',new BufferAttribute(new Float32Array(buf,base+e.uvOff,n*2),2))
   g.setAttribute('bend',new BufferAttribute(new Float32Array(buf,base+e.bendOff,n),1))
   if(e.srOff>=0)g.setAttribute('siteRise',new BufferAttribute(new Float32Array(buf,base+e.srOff,n),1))
   const idx=e.u32?new Uint32Array(buf,base+e.idxOff,e.ic):new Uint16Array(buf,base+e.idxOff,e.ic)
@@ -121,11 +123,13 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
       return tiledMesh(mesh,parts,null,visibility)
     }
     const b=new Batch(),n=BIG/SIZE,key=t.i+','+t.j
-    const lay=yield* ponds(b,index,data,shapeTiles,t,BIG)
+/*city*/    index.carve?.(b,t.i,t.j,BIG) // Pokhara: gorge, shaft and caves are cut out of the ground
+/*end*/    const lay=yield* ponds(b,index,data,shapeTiles,t,BIG)
     for(const s of shapeTiles.get(key)??[]){
-      let byTile=clipped[s]
+/*city*/      if(globalThis.POKHARA&&s===pokhara.lakeShape)continue // one surface of its own, in world.js
+/*end*/      let byTile=clipped[s]
       if(!byTile){
-        byTile=clipped[s]=new Map()
+        byTile=/*city*/globalThis.POKHARA?new Map():/*end*/clipped[s]=new Map()
         const [kind,r]=data.shapes[s],ps=ringPoints(r),faces=ShapeUtils.triangulateShape(ps.map(p=>new Vector2(...p)),[])
         const [id,c,h,scale]=kind===1&&channel(s)?[44,0xafe1d8,.03,1]:LAND[kind]
         for(let f=0;f<faces.length;f++){
@@ -137,7 +141,8 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
           })
           if((f&31)===31)yield
         }
-        yield
+/*city*/        clipped[s]=byTile // kept only when whole: a tile dropped halfway left the lake with holes
+/*end*/        yield
       }
       if(!small&&byTile.has(key))yield* riverBanks(b,index,data,s,t,BIG)
       for(const piece of byTile.get(key)??[])lay(s,...piece)
@@ -179,18 +184,28 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
     if(globalThis.__galliBake&&mesh)mesh.userData.bake={key:'H:'+t.i+','+t.j,cutout:false,parts:b.parts}
     return tiledMesh(mesh,b.parts,t,visibility)
   }
+  // plots: what comes first is solid and only that casts a shadow. Drawn with the material
+  // of cut-out plants it would cost the chip its hidden surface removal, so it gets its own draw.
+  function apart(mesh,solid,leaf){
+    if(mesh.material!==material){
+      const g=mesh.geometry,ids=g.attributes.tile,index=g.index
+      if(leaf===undefined)for(leaf=0;leaf<solid;leaf++){const id=ids.getX(index.getX(leaf));if(id>=110&&id<=112)break}
+      const cut=Math.min(solid,leaf)
+      if(cut){g.addGroup(0,cut,0);g.addGroup(cut,index.count-cut,1);mesh.material=[material,mesh.material]}
+    }
+    mesh.onBeforeRender=(_r,_s,_c,g,mat)=>g.setDrawRange(0,mat.isMeshDepthMaterial?solid:Infinity)
+  }
   function* detail(cell,lod){
     const hit=baked?.map.get('B:'+cell.i+','+cell.j+','+lod)
     if(hit){
       const mesh=hydrateMesh(baked,hit,hit.cutout?crops:material)
       // Nothing of the block is built here, so its posts and cables come from the build's list.
-      for(const [x,z,r] of hit.solids??[])solid([x,z],r)
+      for(const [x,z,r,low] of hit.solids??[])solid([x,z],r,low)
       for(const [x,z,u,v,...rest] of hit.wires??[])index.airspace?.wire([x,z],[u,v],...rest)
       const walls=hit.wallsLen?Array.from(new Float32Array(baked.buf,baked.base+hit.wallsOff,hit.wallsLen)):(lod?[]:null)
       drop(cell.mesh,scene)
       cell.walls=walls;cell.mesh=mesh;cell.lod=lod;cell.made=null
-      if(hit.solidCount!=null)
-        mesh.onBeforeRender=(_r,_s,_c,g,mat)=>g.setDrawRange(0,mat.isMeshDepthMaterial?hit.solidCount:Infinity)
+      if(hit.solidCount!=null)apart(mesh,hit.solidCount)
       tyres.add(mesh);scene.add(mesh);cache.add(cell);built++
       return
     }
@@ -227,8 +242,7 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
       // Only solid walls cast in the depth override, never whole crop cards.
       const limit=batch.solidCount
       const solidCount=limit!==undefined&&limit<batch.data.length/10?limit:null
-      if(solidCount!==null)
-        mesh.onBeforeRender=(_r,_s,_c,g,mat)=>g.setDrawRange(0,mat.isMeshDepthMaterial?solidCount:Infinity)
+      if(solidCount!==null)apart(mesh,solidCount,batch.cutAt)
       if(globalThis.__galliBake){
         // These three procedural finishes use world position exclusively.
         // Drop unused UV variation before compressing the starting blocks.
@@ -246,7 +260,7 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
   function drop(mesh,from){if(mesh){tyres.remove(mesh);from.remove(mesh);mesh.geometry.dispose()}}
   // `budget` is the time for new blocks in ms, unless everything is wanted at once (`full`).
   // `reach` is how far the houses go; `eye` is the height of the camera.
-  function update(camera,p,full,reach,budget=3.2){
+  function update(camera,p,full,reach,budget=3.2,panorama=0){
     const far=fullHouses()
     tick++
     camera.updateMatrixWorld()
@@ -276,11 +290,14 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
       const key=i+','+j;let t=tiles.get(key)
       if(!t)tiles.set(key,t={i,j,ground:undefined,houses:undefined,mask:0})
       t.seen=inView(cx,10,cz,205);t.last=tick;t.r=r
-      if(!t.seen&&r>40)continue
-      if(t.ground===undefined)wide.push({t,kind:'ground',score:r})
+      // Fill around a lookout in spare frames. Turning back toward a roof
+      // already seen should only change visibility, never rebuild its tile.
+      if(!t.seen&&r>Math.max(40,panorama*Math.min(small?400:980,reach)))continue
+      const score=r+(t.seen?0:reach)
+      if(t.ground===undefined/*city*/&&!(globalThis.POKHARA&&lift>300)/*end*/)wide.push({t,kind:'ground',score})
       // The opening's 80 m reach lies entirely inside the detailed blocks.
       // Stream their distant replacements only when the view extends past them.
-      if(reach>far&&t.houses===undefined)wide.push({t,kind:'houses',score:r+60})
+      if(reach>far&&t.houses===undefined)wide.push({t,kind:'houses',score:score+60})
     }
     queue.sort((a,b)=>a.score-b.score);wide.sort((a,b)=>a.score-b.score)
     const begin=performance.now(),late=()=>!full&&performance.now()-begin>budget
@@ -304,7 +321,7 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
     let left=0
     // From the air, finish nearby house tiles before distant ground.
     // Otherwise newly visible terrain can starve houses for the whole flight.
-    const early=w=>w.kind==='ground'||lift>24&&w.t.r<180
+    const early=w=>(!panorama||w.t.seen||w.t.r<40)&&(w.kind==='ground'||lift>24&&w.t.r<180)
     for(const w of wide)if(early(w)){
       if(late()||!stream(w))left++
     }
@@ -328,7 +345,7 @@ export function createCity(scene,distant,material,data,index,small=false,crops=m
         const c=blocks.get((t.i*n+u+4096)*8192+t.j*n+v+4096)
         if(c?.mesh&&c.last===tick)t.mask|=1<<v*n+u
       }
-      if(t.ground)t.ground.visible=t.seen
+      if(t.ground)t.ground.visible=t.seen/*city*/&&!(globalThis.POKHARA&&lift>300)/*end*/
       if(t.houses)t.houses.visible=t.seen&&t.mask!==65535
     }
     if(cache.size>keep)for(const cell of [...cache].sort((a,b)=>a.last-b.last)){

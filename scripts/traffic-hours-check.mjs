@@ -1,13 +1,18 @@
+import {lake} from './ground.mjs'
 import assert from 'node:assert/strict'
-import {sites} from './traffic-kerbs.mjs'
+import {sites as kathmandu} from './traffic-kerbs.mjs'
+import {kerbs} from './pokhara/sites.mjs'
 import {valley} from './load.mjs'
 import {network} from '../src/navigation.js'
 import {within} from '../src/survey.js'
 import {cityIndex} from '../src/spatial.js'
 import {places} from '../src/places/index.js'
 import {createTraffic} from '../src/traffic.js'
+import {oldTown} from '../src/towns.js'
 import {choose,NAMES} from '../src/quality.js'
 
+// The densities asked for are those of Kathmandu; quieter Pokhara must only never stand still or run dry.
+const sites=lake?kerbs:kathmandu,first=Object.keys(sites)[0]
 const data=valley(),index=cityIndex(data,places),graph=network(data.nodes,data.roads,within(data))
 // Default 57° vertical chase lens, 16:9, 4.7 m behind the player.
 // Test the sightline at driver height. Skip the short camera cutaway.
@@ -28,13 +33,13 @@ function watch(name,hour,level,seconds=180,small=false,yaw=0){
   let waiting=[],released=false
   let empty=0,dry=0,worst=0,peak=0,bikes=0,total=0
   // Enter the junction from the starting square.
-  for(let i=0;i<3*fps;i++)traffic.update([-250,240],0,1/fps,null,null,hour)
+  for(let i=0;i<3*fps;i++)traffic.update(lake?[1200,-1500]:[-250,240],0,1/fps,null,null,hour)
   for(let i=1;i<=seconds*fps;i++){
     traffic.update(p,yaw,1/fps,who,null,hour)
     if(i===1&&hour===9.25&&level===2){
       waiting=traffic.inspect().filter(c=>c.atSignal&&c.speed===0)
-      assert(waiting.length>=4,name+' missing standing queue')
-      assert(waiting.some(c=>c.bike),name+' no filtering bikes')
+      if(!lake)assert(waiting.length>=4,name+' missing standing queue')
+      if(!lake)assert(waiting.some(c=>c.bike),name+' no filtering bikes')
       for(const a of waiting)for(const b of waiting){
         if(a===b||a.kind!==b.kind||a.fx*b.fx+a.fz*b.fz<.85)continue
         const x=b.x-a.x,z=b.z-a.z
@@ -69,28 +74,29 @@ function watch(name,hour,level,seconds=180,small=false,yaw=0){
 const avg=samples=>samples.reduce((sum,s)=>sum+s.mean,0)/samples.length
 const day=[],night=[],morning=[]
 for(const name of Object.keys(sites)){
+  if(process.argv[2]&&process.argv[2]!==name)continue
   const rush=[]
   for(let i=0;i<4;i++){
     const yaw=i*Math.PI/2
     const sample=watch(name,9.25,2,180,false,yaw)
-    assert(sample.mean>=6,name+' '+i+' has too few vehicles')
-    assert(sample.dry<=10,name+' '+i+' below three vehicles for '+sample.dry+' s')
-    assert(sample.arrival>=5,name+' not filled within three seconds')
-    assert(sample.bikeShare>=.3&&sample.bikeShare<=.6,name+' bike share '+sample.bikeShare)
+    assert(sample.mean>=(lake?2:6),name+' '+i+' has too few vehicles')
+    assert(sample.dry<=(lake?60:10),name+' '+i+' below three vehicles for '+sample.dry+' s')
+    assert(sample.arrival>=(lake?1:5),name+' not filled within three seconds')
+    assert(sample.bikeShare>=.3&&sample.bikeShare<=(lake?.7:.6),name+' bike share '+sample.bikeShare)
     rush.push(sample);morning.push(sample)
     day.push(watch(name,13,2,90,false,yaw))
     night.push(watch(name,23,2,90,false,yaw))
   }
-  assert(avg(rush)>=12,name+' rush-hour approach mean '+avg(rush))
+  assert(avg(rush)>=(lake?4:12),name+' rush-hour approach mean '+avg(rush))
 }
 console.log('Mean visible by day and night',avg(day),avg(night))
 assert(avg(day)>=avg(morning)*.45&&avg(day)<=avg(morning)*.85)
-assert(avg(night)>=4&&avg(night)<=9)
-assert.equal(watch('Kalanki',17.5,1,40).peak,48)
-assert.equal(watch('Kalanki',17.5,2,40).peak,110)
-assert.equal(watch('Kalanki',17.5,3,40).peak,140)
-assert(watch('Kalanki',17.5,0,40).peak<45)
-assert(watch('Kalanki',17.5,2,40,true).peak<=16)
+assert(avg(night)>=(lake?1:4)&&avg(night)<=9)
+assert.equal(watch(first,17.5,1,40).peak,48)
+assert.equal(watch(first,17.5,2,40).peak,110)
+assert.equal(watch(first,17.5,3,40).peak,140)
+assert(watch(first,17.5,0,40).peak<45)
+assert(watch(first,17.5,2,40,true).peak<=16)
 
 // Two cars meet on a single lane. The older car has a bay behind it.
 // Give the pair both arrival orders so a tie-break by ID cannot mask a jam.
@@ -131,8 +137,8 @@ for(const order of [[1,-1],[-1,1]]){
   const traffic=createTraffic(null,{data},null,index,graph,data.nodes,false)
   choose('high')
   for(let i=0;i<600*15;i++){
-    traffic.update([437,660],0,1/15,null)
+    traffic.update(lake?[1430,-1500]:[437,660],0,1/15,null)
     for(const c of traffic.inspect())if(c.kind==='tipper')
-      assert(Math.hypot(c.x+60,c.z+40)>950,'tipper in the central lanes')
+      assert(lake?!oldTown(c.x,c.z):Math.hypot(c.x+60,c.z+40)>950,'tipper in the central lanes')
   }
 }

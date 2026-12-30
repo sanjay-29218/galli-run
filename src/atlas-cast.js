@@ -1,37 +1,41 @@
+import {mirror} from './characters/mirror.js'
 import * as T from 'three'
 import {hero,heroes} from './people.js'
 
 // The GLBs are templates. The skinned meshes belong to a particular runner,
 // while the bag, bikes and their textures are also used in the streets.
 export function cast(people,models,lit,renderer,initialId){
-  let player
+  // While the title is up there is no visible body and no skin to warm.
+  let player={id:initialId,root:new T.Group(),pose:()=>{},release(){}}
   function make(id,light){
     const choice=heroes.find(h=>h.id===id)??heroes[0],root=new T.Group()
-    const pose=hero(root,models,light,choice.animation,choice.id)
-    function release(shared=false){
+    // A mirror or a portrait has no vehicles. Keep the fine model live as it arrives.
+    const detail=choice.id+'Detail'
+    const assets=light===lit?models:{[choice.id]:models[choice.id],bag:models.bag,[choice.animation]:models[choice.animation],
+      get [detail](){return models[detail]}}
+    const pose=hero(root,assets,light,choice.animation,choice.id)
+    function release(){
       root.removeFromParent()
+      pose.kit.undress()
       const resources=new Set()
       root.traverse(o=>{
         if(!o.isMesh)return
         resources.add(o.material)
-        if(o.isSkinnedMesh){
-          resources.add(o.skeleton)
-          if(!shared)resources.add(o.geometry)
-        }
+        if(o.skeleton)resources.add(o.skeleton)
+        if(o.userData.personal)resources.add(o.geometry)
+        if(o.userData.ownMap&&o.material.map)resources.add(o.material.map)
       })
-      if(!shared)models[choice.id].scene.traverse(o=>{
-        if(o.isMesh)for(const v of Object.values(o.material))if(v?.isTexture)resources.add(v)
-      })
+      // No shared textures, GLB buffers, wardrobe cuts or bike meshes.
       for(const item of resources)item.dispose()
     }
     return {id:choice.id,pose,root,release}
   }
   function setHero(id){
-    if(player?.id===id)return
+    if(player.id===id&&player.pose.kit)return
     const next=make(id,lit)
     player?.release();people.add(next.root);player=next
   }
-  setHero(initialId??heroes[0].id)
+  if(models[initialId??heroes[0].id])setHero(initialId??heroes[0].id)
   // Print each portrait once in the game's GL context, independently of
   // the street's hour, weather and the placement of its shadow maps.
   async function portrait(id){
@@ -59,8 +63,8 @@ export function cast(people,models,lit,renderer,initialId){
       for(let y=0;y<n;y++)pic.data.set(pixels.subarray(y*n*4,(y+1)*n*4),(n-1-y)*n*4)
       return pic
     }finally{
-      target.dispose();actor.release(actor.id===player.id)
+      target.dispose();actor.release()
     }
   }
-  return {setHero,portrait,warmBikes:()=>player.pose.warmBikes?.(),get id(){return player.id},get pose(){return player.pose},get root(){return player.root}}
+  return {setHero,portrait,mirror:(id,canvas)=>mirror(renderer,lit,make,id,canvas),warmBikes:()=>player.pose.warmBikes?.(),get id(){return player.id},get pose(){return player.pose},get root(){return player.root}}
 }

@@ -27,7 +27,8 @@ export function dressRider(world,{wear}){
     const {jacketDye,head,neck,rack}=actor,bike=s.ride?.type==='bike'
     if(wear.coat==='teal')jacketDye.setRGB(.12,2.6,2.8)
     else if(wear.coat==='saffron')jacketDye.setRGB(1.5,2.7,.35)
-    else jacketDye.setRGB(1,1,1)
+    // Bought clothes bring their own colour (src/economy/clothes.js).
+    else if(!actor.tailored)jacketDye.setRGB(1,1,1)
     if(head&&wear.hat&&!helmet&&head.scale.x>.5){
       helmet=new Mesh(new Sphere(1,24,14,0,Math.PI*2,0,1.86),material({color:0x143954,roughness:.32}))
       const pivot=head.getWorldPosition(new Vector()),base=neck.getWorldPosition(new Vector())
@@ -35,13 +36,13 @@ export function dressRider(world,{wear}){
       helmet.scale.set(.133,.128,.155)
       const trim=new Mesh(new Sphere(1.005,24,3,0,Math.PI*2,1.58,.11),material({color:0xf4ae32}))
       helmet.add(trim)
-      helmet.traverse(o=>o.frustumCulled=false)
+      helmet.traverse(o=>{o.frustumCulled=false;o.userData.personal=true})
       helmet.updateMatrixWorld(true);head.attach(helmet)
     }
     if(helmet)helmet.visible=!!wear.hat
     if(bike&&wear.decal&&!decal){
       decal=new Mesh(new Plane(.16,.16),material({alphaTest:.4,side:2}))
-      decal.frustumCulled=false;decal.rotation.y=Math.PI;rack.add(decal)
+      decal.userData.personal=decal.userData.ownMap=true;decal.frustumCulled=false;decal.rotation.y=Math.PI;rack.add(decal)
     }
     if(decal){
       decal.visible=!!bike&&!!wear.decal

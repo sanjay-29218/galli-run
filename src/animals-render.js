@@ -107,7 +107,14 @@ void pose(inout vec3 p,inout vec3 n){
         p.x+=.015*dewlap*sin(47.*bind.y);
       #endif
       float bull=step(1.5,axis.w);
-      p.x*=1.+bull*.13*smoothstep(.4,.67,y);
+/*city*/      if(axis.w>2.5){
+        // Water buffalo: a level back, and horns that sweep wide and backwards.
+        bull=0.;
+        p.y-=(1.-head)*max(0.,y-.8)*h*.72;
+        float horn=head*smoothstep(.93,1.,y)*smoothstep(.03,.09,abs(p.x));
+        p.x*=1.+1.3*horn;p.z-=.17*horn;p.y-=.05*horn;
+      }
+/*end*/      p.x*=1.+bull*.13*smoothstep(.4,.67,y);
       p.y+=bull*.086*smoothstep(.79,.98,y)*(1.-head);
       p.x+=tail*(.275*sin(t*2.2+y*3.)+.101*sin(t*3.7))*smoothstep(.1,.7,.87-y);
       p.y+=head*smoothstep(.45,.57,z)*.013*sin(t*6.3);
@@ -219,7 +226,8 @@ const paint=`
   }else if(k<1.5){
     if(v<1.)c*=mix(vec3(.032,.03,.033),vec3(1.),smoothstep(.07,.16,fleck));
     else if(v<2.)c*=vec3(.51,.215,.102);
-    else c*=vec3(.83,.84,.86);
+/*city*/    else if(v>3.)c=vec3(.115,.107,.108)*(.5+lum);
+/*end*/    else c*=vec3(.83,.84,.86);
   }else if(k>2.5&&k<3.5){
     float face=smoothstep(.3,.406,bind.y)*smoothstep(.039,.095,bind.z);
     c=mix(mix(c*vec3(.83,.88,.96),vec3(lum)*vec3(.99,1.,1.08),.48),c*.88,face);

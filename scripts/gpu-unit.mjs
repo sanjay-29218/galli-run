@@ -1,6 +1,8 @@
 // CPU invariants for the renderer. No canvas or packaged game needed.
 import assert from 'node:assert/strict'
-import {Bone,Box3,Skeleton,Vector3,PerspectiveCamera} from 'three'
+import {Scene,Bone,Box3,Skeleton,Vector3,PerspectiveCamera} from 'three'
+import {depthFirst} from '../src/depth-first.js'
+import {warmGraphics} from '../src/open-gpu.js'
 import {cachePalette} from '../src/shadow-crowd.js'
 import {Batch} from '../src/batch.js'
 import {streetVisibility,tiledMesh} from '../src/street-visibility.js'
@@ -61,4 +63,24 @@ for(const x of [0,1,1,-3,0]){
   assert.equal(rig.boneTexture.version,old+Number(changed))
   assert.deepEqual(rig.boneMatrices,reference.boneMatrices)
 }
-console.log('OK: indexed attributes, wall edges, camera switch, reversible LOD masks, bone uploads')
+// The display and an offscreen pass use different program keys. Both
+// depth variants must warm alongside the colour pass before the first frame.
+{
+  const scene=new Scene(),display={},calls=[]
+  let target=display
+  const renderer={getRenderTarget:()=>target,setRenderTarget:t=>{target=t},info:{programs:[]},
+    async compileAsync(mesh,camera,owner){calls.push({mesh,owner,target})}}
+  const depth=depthFirst(renderer,[])
+  const warm=warmGraphics(renderer,scene,camera,[],null,compile=>depth.warm(compile),async()=>{}, {done:Promise.resolve()})
+  await warm.initial()
+  await warm.finish()
+  assert.equal(target,display)
+  const variants=calls.filter(c=>c.mesh.material?.name==='depth-first')
+  assert.deepEqual(variants.map(c=>!!c.mesh.material.defines.STREET),[true,false])
+  for(const c of variants){
+    assert.equal(c.owner.overrideMaterial,c.mesh.material)
+    assert(c.target.isWebGLRenderTarget)
+    assert.equal(c.target,calls[0].target)
+  }
+}
+console.log('OK: offscreen depth programs, indexed attributes, wall edges, camera switch, reversible LOD masks, bone uploads')

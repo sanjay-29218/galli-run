@@ -1,5 +1,6 @@
 // A walker who ends up inside a solid thing (thrown onto the parked bike, stepping out of
 // a cart) can walk out in every direction, and cannot walk into it from outside.
+import {lake} from './ground.mjs'
 import assert from 'node:assert/strict'
 import {valley} from './load.mjs'
 import {cityIndex} from '../src/spatial.js'
@@ -31,7 +32,7 @@ assert.equal(out,16);assert.equal(into,0)
 // clears it. Turn back afterwards and verify that the cart stops the ride.
 for(const kind of ['scooter','taxi']){
   s.abandon();s.reset()
-  const [x,z]=[4910,790],cart={}
+  const [x,z]=lake?[749,1367]:[4910,790],cart={}
   s.obstacles=(u,v)=>{
     const a=Math.max(x-.6,Math.min(x+.6,u)),b=Math.max(z-1.2,Math.min(z+1.2,v))
     return Math.hypot(a-u,b-v)<1?[Object.assign([a,b,.08],{prop:cart})]:[]

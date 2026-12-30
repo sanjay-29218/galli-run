@@ -1,3 +1,4 @@
+import {here,page,roomCity,available,unavailable} from '../cities.js'
 import {createNet} from './client.js'
 import {PUBLIC_PAGE} from './config.js'
 import {ALPHABET,validName,validRoom} from './wire.js'
@@ -12,8 +13,8 @@ const phrases=[
 ]
 const messages={joining:'Connecting…',on:'In the room',retrying:'Connection lost. Reconnecting…',
   full:'This room is full. Up to 8 people can play together.',failed:'Couldn’t reach the room. Check your connection and try again.'}
-function newRoom(){
-  return Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>ALPHABET[n%ALPHABET.length]).join('')
+export function newRoom(){
+  return (globalThis.POKHARA?'pkr':'')+Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>ALPHABET[n%ALPHABET.length]).join('')
 }
 function invite(){
   const id=new URLSearchParams(location.hash.slice(1)).get('room')
@@ -26,7 +27,7 @@ export function roomFrom(words){
   const id=(link??words).toLowerCase().replace(/[^a-z0-9]/g,'')
   return validRoom(id)?id:null
 }
-export const spoken=id=>(id.slice(0,5)+'-'+id.slice(5)).toUpperCase()
+export const spoken=id=>(id.length===13?'PKR-':'')+(id.slice(-10,-5)+'-'+id.slice(-5)).toUpperCase()
 
 export function friendsMenu({server,world,map,notify,weather,selectWeather,pause,resume}){
   const dialog=document.createElement('dialog')
@@ -170,10 +171,17 @@ export function friendsMenu({server,world,map,notify,weather,selectWeather,pause
   $('joinCode').onsubmit=e=>{
     e.preventDefault()
     const id=roomFrom($('friendCode').value)
-    if(!id){status.textContent='That is not a room code. It has 10 letters and digits, like ABCDE-FGHJK.';$('friendCode').focus();return}
+    if(!id){status.textContent='That’s not a room code. Try ABCDE-FGHJK or PKR-ABCDE-FGHJK.';$('friendCode').focus();return}
     connect(id)
   }
   function connect(code,byHand=true){
+    if(code&&roomCity(code)!==here()){
+      available(roomCity(code)).then(ok=>{
+        if(ok)location.assign(page(roomCity(code))+location.search+'#room='+code)
+        else status.textContent=unavailable()
+      })
+      return
+    }
     name.value=name.value.trim().normalize()
     if(!validName(name.value)){
       status.textContent='Use 1–16 letters, digits, spaces, dots, underscores or hyphens.'

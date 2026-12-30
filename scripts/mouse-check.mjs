@@ -82,8 +82,15 @@ try{
   assert.deepEqual(g.errors,[]);await g.ctx.close()
 
   // Where the browser refuses, movement itself turns the view and the sides keep turning it.
-  const r=await open('#qa',()=>{Element.prototype.requestPointerLock=()=>Promise.reject(new DOMException('no','SecurityError'))})
+  const r=await open('#qa',()=>{
+    window.grabs=0
+    Element.prototype.requestPointerLock=()=>{window.grabs++;return Promise.reject(new DOMException('no','SecurityError'))}
+  })
   await r.wait(800);await r.page.mouse.click(W/2,H/2);await r.wait(300)
+  console.log('fallback input',await r.page.evaluate(()=>({
+    grabs,enabled:document.getElementById('mouseLook').checked,stage:document.getElementById('stage').className,
+    targets:[0,50,100,150,200].map(x=>document.elementFromPoint(innerWidth/2+x,innerHeight/2)?.id)
+  })))
   a=await r.yaw();await r.page.mouse.move(W/2+200,H/2,{steps:8});await r.wait(500);b=await r.yaw()
   console.log('refused: right 200 px',wrap(b-a).toFixed(2));assert(wrap(b-a)>.2)
   await r.page.mouse.move(W-4,H/2,{steps:8});await r.wait(300);a=await r.yaw();await r.page.waitForTimeout(600);b=await r.yaw()

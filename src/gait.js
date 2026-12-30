@@ -63,6 +63,7 @@ export function gait(rig,kind,clips){
     const n=w.id*7.31+w.outfit*.137,r=k=>hash(n,k),old=elders.includes(kind)&&r(1)<.75
     const load=r(2),things=child||['M05','M08','M14','F06'].includes(kind)?null:
       women.includes(kind)?load<.3?'tote':load<.48?'bag':null:men.includes(kind)?load<.17?'bag':load<.42&&['M07','M17'].includes(kind)?'pack':null:null
+    w.elder=old;w.satchel=things
     const busy=!child&&!things&&!old&&r(3)<.16
     const waiting=old?['back','back','clasp','loose']:female?['clasp','folded','loose','hip','loose']:['pockets','pockets','folded','loose','back']
     return h={

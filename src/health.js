@@ -10,6 +10,7 @@ export function health(){
       if(!hp)down=3.6
       return true
     },
+    heal(amount){if(hp)hp=Math.min(100,hp+amount)},
     reset(){hp=100;quiet=down=0},
     tick(dt){
       if(down){
@@ -25,7 +26,7 @@ export function health(){
 }
 export const fallDamage=speed=>Math.max(0,Math.round((speed-8)*5))
 export function recovery([x,z],places){
-  let best,d=1500
+  let best,d=/*city*/globalThis.POKHARA?Infinity:/*end*/1500
   for(const [a,b,name] of hospitals){
     const r=Math.hypot(a-x,b-z)
     if(r<d){best={at:[a,b],name};d=r}

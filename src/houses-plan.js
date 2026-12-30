@@ -42,7 +42,7 @@ export function plan(b,pts){
     else if(type===1)h=4.8
     else if(type===6)h=Math.min(7,h)
     else if(type===5&&area>350)h+=1.4
-    else if(shopBlock)h=12.6+((seed>>>11)%4)*3.04+(tone-5)*.11
+    else if(shopBlock)h=/*city*/globalThis.POKHARA?(retail?10.1:6.7)+((seed>>>11)%3)*3.04:/*end*/12.6+((seed>>>11)%4)*3.04+(tone-5)*.11
     else h=Math.max(2.8,h+[-1.9,0,2.6,-.6,1.4,-.3,.55][seed%7])
   }
   // OSM uses "yes" for most houses. Long, low sheds and wide

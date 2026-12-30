@@ -143,7 +143,7 @@ for(const [kind,r] of data.shapes){
             continue
           }
           wet=true
-          const q=index.push(...p,.4,'walk')
+          const q=index.push(...p,.4,0,'walk')
           if(!q||Math.hypot(q[0]-p[0],q[1]-p[1])>.001)continue
           assert(w.depth>0&&Number.isFinite(w.surface))
           if(!count){

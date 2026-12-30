@@ -23,6 +23,16 @@ export function shopFile(data){
     rows.push({name,x:+x.toFixed(2),z:+z.toFixed(2),trade:k,upper:high})
   return rows
 }
+// Boards of the ground floor whose name answers to `test`, for the workshops (src/damage).
+// A generator, because there are 20,000: it stops after every few buildings.
+export function* namedShops(data,test,rows){
+  let n0=0
+  for(const [n,list] of shops){
+    if(list.some(r=>!r.high&&test.test(title(r))))
+      for(const {name,x,z,high} of boards(data,n))if(!high&&test.test(name))rows.push({name,x,z})
+    if(++n0%16===0)yield
+  }
+}
 let nearby=[]
 export function atShop([x,z]){
   let best=3,match

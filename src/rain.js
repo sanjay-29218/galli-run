@@ -53,5 +53,5 @@ export function rainSystem(scene,u,small){
       void main(){gl_FragColor=streak;}`
   }))
   rain.frustumCulled=false;rain.matrixAutoUpdate=false;scene.add(rain)
-  return ()=>{rain.visible=u.wet.value>.01;geo.setDrawRange(0,Math.round(count*u.wet.value)*2)}
+  return (/*city*/dry/*end*/)=>{rain.visible=/*city*/!dry&&/*end*/u.wet.value>.01;geo.setDrawRange(0,Math.round(count*u.wet.value)*2)}
 }

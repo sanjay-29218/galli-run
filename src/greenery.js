@@ -3,7 +3,8 @@ import {TILE} from './valley.js'
 import {oldTown} from './houses.js'
 import {roadsideTrees} from './streets.js'
 import {clear} from './streets-edge.js'
-import {places} from './places/index.js'
+import {places as sites} from './places/index.js'
+import {armyTrees} from './plots.js'
 import {greenery as plant} from './land-garden.js'
 import {reserved} from './land-reserve.js'
 import {three} from './three-kit.js'
@@ -12,7 +13,8 @@ import {shadows} from './sunlight.js'
 import {terrainVertex} from './terrain.js'
 import {Q} from './quality.js'
 
-const shared={inYard,TILE,oldTown,roadsideTrees,clear,places}
+const places=/*city*/globalThis.POKHARA?sites:/*end*/[...sites,{at:[440,-45],radius:0,trees:armyTrees}] // plots
+export const shared={inYard,TILE,oldTown,roadsideTrees,clear,places}
 export const greenery=(data,index)=>plant(data,index,shared)
 
 // The source tools above work synchronously. Play takes the same planting

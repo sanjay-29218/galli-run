@@ -1,5 +1,6 @@
 import {withStatues} from '../statues.js'
 import {civic,limewash,rich,visitor} from './civic.js'
+import {beside,drawTunnel,tunnel,within} from './tunnel.js'
 // Along the western processional axis, from the Prithvi Marg entrance east.
 const angle=.229, c=Math.cos(angle), s=Math.sin(angle)
 const point=(x,z)=>[1261+x*c-z*s,839.5+x*s+z*c]
@@ -9,10 +10,18 @@ const sides=[-1,1], white=0xf4f1e9, lime=0xefeae1, stone=0xd5cfc4, slate=0x53555
 const material=col=>col===glass?64:col===gold||col===bronze||col===slate?56:col===stone?52:col===lime?51:50
 const scale=id=>id===56?1:id===45?2.5:id>=47&&id<=51?3:2
 const court=[[39.5,176.5,13,101],[25.5,132.35,15,12.7],[26,220,14,14],[30,177,6,10.4]]
-const wings=[],solids=[rect(-9.5,0,4.6,4.6),rect(233,0,18,124),rect(132,0,106,12.08),...court.map(a=>rect(...a))]
+// The two paths of the south wings (OSM 46063–46074 and 46080–46088) go through them under
+// arched carriage openings, three metres wide.
+const range=[233,0,18,124],south=[265,54,46,16],corners=([x,z,w,d])=>[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]
+const ways=[
+  tunnel(corners(range),[[230.23,64.67],[230.32,61.51],[230.61,59.38],[231.14,57.13],[232.01,54.62],[232.98,52.49],[233.72,51.18],[235.24,48.93],[236.82,47.06],[237.77,46.09],[239.54,44.54],[241.63,43.04],[245.1,41.2]],1.5),
+  tunnel(corners(south),[[270.79,44.8],[272.76,46.61],[274.16,48.17],[275.72,50.31],[276.77,52.05],[278.11,54.98],[278.86,57.31],[279.44,60.12],[279.64,61.74],[280.29,67.95]],1.5)
+]
+const wayFloor=.1
+const wings=[],solids=[rect(-9.5,0,4.6,4.6),...ways.flatMap(t=>t.parts.map(part=>part.map(p=>point(...p)))),rect(132,0,106,12.08),...court.map(a=>rect(...a))]
 for(const sign of sides){
   solids.push(rect(20,177+sign*4,.67,.67),rect(222.45,sign*48,3.3,18))
-  for(const a of [[265,sign*54,46,16],[288,sign*23,14,46],[13,sign*6.25,8,2.5],[13,sign*12.75,8,2.5],[27,sign*13,4,4],[7,sign*30,1,32]])
+  for(const a of [...sign<0?[[265,-54,46,16]]:[],[288,sign*23,14,46],[13,sign*6.25,8,2.5],[13,sign*12.75,8,2.5],[27,sign*13,4,4],[7,sign*30,1,32]])
     solids.push(rect(...a))
   // Curved colonnade OSM 111965840, with three passages left clear.
   for(let i=0;i<12;i++){
@@ -44,6 +53,8 @@ export const singhaDurbar={
     visitor(point(213.7,k*6.6),angle-1.57,'listen','M03',true)]),
   name:'Singha Durbar',ne:'सिंहदरबार',at:[1330,1020],radius:365,far:700,
   ids:[111965840,111965827,500033146],solids,
+  // Where the camera has to stay under a vault.
+  vaults:ways.map(t=>({poly:t.way.map(p=>point(...p)),low:3.75})),
   stops:[[...point(1,0),'West gate'],[...point(189,0),'Singha Durbar']],
   noTrees(x,z){
     const u=(x-1261)*c+(z-839.5)*s,v=(z-839.5)*c-(x-1261)*s
@@ -55,6 +66,10 @@ export const singhaDurbar={
   },
   floor(x,z){
     const u=(x-1261)*c+(z-839.5)*s,v=Math.abs((z-839.5)*c-(x-1261)*s)
+    if(u>224&&u<288){
+      const w=(z-839.5)*c-(x-1261)*s
+      return w>40&&w<62.5&&ways.some(t=>within(t.way,u,w))?wayFloor:null
+    }
     if(u>=57&&u<=191&&((v>=14.5&&v<=41.5)||(v>=4.72&&v<=10.8)))return .19
     return null
   },
@@ -157,13 +172,25 @@ function* paint(b,detail,zone){
     if(!zone||zone==='palace'){
     // Palace courtyard and three-storey west range.
     for(const [x,z,w,d] of [[233,0,18,124],...sides.flatMap(k=>[[265,k*54,46,16],[288,k*23,14,46]])]){
-      box(x,z,w,d,0,17.6,lime,50)
+      const way=ways[x===233?0:x===265&&z>0?1:-1]
+      box(x,z,w,d,way?4.8:0,way?12.8:17.6,lime,50)
+      if(way)drawTunnel(b,point,way,{spring:3.02,rise:1.2,top:4.8,full:17.6,wall:lime,trim:white,dado:0xb9b2a4,floor:wayFloor},detail)
       box(x,z,w+.8,d+.8,17.6,.55,white)
       box(x,z,w,d,18.15,2.1,red,57,.77)
       if(detail){
         for(let j=0;j<3;j++){
-          face(x+w/2+.04,z,d-2,1+j*5.45,3.15,glass)
-          for(const k of sides)b.wall(point(x-w/2+1,z+k*(d/2+.04)),point(x+w/2-1,z+k*(d/2+.04)),1+j*5.45,4.15+j*5.45,glass,64,Math.round((w-2)/1.3),3)
+          const y=1+j*5.45,panes=(a,c,o,n)=>{
+            const l=Math.hypot(c[0]-a[0],c[1]-a[1]),at=s=>[a[0]+(c[0]-a[0])*s/l,a[1]+(c[1]-a[1])*s/l]
+            // The ground floor glazing stops at the surround of an opening.
+            for(let [s,e] of way&&!j?beside(way,a,c,.7):[[0,l]]){
+              s=Math.max(1,s);e=Math.min(l-1,e)
+              if(e-s<.5)continue
+              const [p,q]=[at(s),at(e)].map(([x,z])=>point(x+o[0],z+o[1]))
+              b.wall(p,q,y,y+3.15,glass,64,Math.max(1,Math.round((e-s)/n)),n===1.2?2:3)
+            }
+          }
+          panes([x+w/2,z-d/2],[x+w/2,z+d/2],[.04,0],1.2)
+          for(const k of sides)panes([x-w/2,z+k*d/2],[x+w/2,z+k*d/2],[0,.04*k],1.3)
         }
       }
     }

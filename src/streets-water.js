@@ -1,4 +1,6 @@
-import {hash} from './streets-mesh.js'
+/*city*/import {pokhara} from './city.js'
+import {waterOf} from './pokhara/waters.js'
+/*end*/import {hash} from './streets-mesh.js'
 import {card} from './crops.js'
 import {ShapeUtils,Vector2} from 'three'
 import {rise,terrainOn} from './terrain.js'
@@ -88,7 +90,8 @@ function outside(poly,tris,k,emit){
 // (src/water-shore.js) are treated like them; the rest shoals towards its banks.
 const bodies=new Map(),stream=body('river'),wake=body('wake')
 function bodyOf(data,s){
-  if(channel(s))return stream
+/*city*/  if(globalThis.POKHARA){let b=bodies.get(s);if(!b)bodies.set(s,b=waterOf(data,s));return b}
+/*end*/  if(channel(s))return stream
   let b=bodies.get(s)
   if(!b){
     const size=Math.sqrt(Math.abs(pool(data,s).area))
@@ -102,7 +105,7 @@ export function* ponds(b,index,data,shapeTiles,t,span){
     if(terrainOn&&data.shapes[s][0]===1&&!channel(s)&&!crossed.has(s)&&!globalThis.__galliBake)wet.add(s)
   for(const s of wet){
     const p=pool(data,s)
-    near.push(...p.tris)
+    /*city*/if(!globalThis.POKHARA)/*end*/near.push(...p.tris)
     yield* pondBank(b,index,data,s,p,t,span)
   }
   const plain=(poly,h,c,id,scale)=>{for(let k=2;k<poly.length;k++)b.flat(poly,h,c,id,[0,k-1,k],scale)}
@@ -204,7 +207,8 @@ function trailing(b,[x,z],rad,[u,w]){
   for(const i of [0,1,2,0,2,3])b.vert(c[i][0],.036,0,44,c[i][1],c[i][2])
 }
 export function* riverBanks(b,index,data,s,t,span){
-  if(!outlines.has(s))return
+/*city*/  if(globalThis.POKHARA)return
+/*end*/  if(!outlines.has(s))return
   const [kind,r]=data.shapes[s]
   if(kind!==1)return
   const runs=downstream(data,s)

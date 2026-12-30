@@ -1,4 +1,8 @@
+import {saved as savedCharacter} from './characters/profile.js'
 // Runs immediately after the welcome markup, before any game code or assets.
+import {route} from './cities.js'
+import {tripArt} from './travel-art.js'
+import {destinations} from './destinations.js'
 import {gunzipSync} from 'fflate'
 import {scenes,tips} from './lobby-views.js'
 import {pagePacks,filePacks} from './packs.js'
@@ -7,7 +11,10 @@ import {shuffled,unshuffle} from './shuffle.js'
 const site=Array.isArray(SITE)?null:SITE
 window.galliHasTerrain=true
 const $=id=>document.getElementById(id),play=$('play'),welcome=$('welcome')
-const opening=window.galliOpen={files:{},welcome:location.hash!=='#qa'||location.search.includes('welcome')}
+const redirect=route()
+$('credits').onclick=()=>$('sources').showModal()
+addEventListener('hashchange',route)
+const opening=window.galliOpen={files:{},tripArt,welcome:location.hash!=='#qa'||location.search.includes('welcome')}
 try{
   const {quality,sound,steering,talkBack,blood,mouse,mouseSpeed,turnMap,signs}=JSON.parse(localStorage.getItem('galli-settings'))??{}
   if(['auto','low','medium','high','ultra'].includes(quality))$('quality').value=quality
@@ -45,7 +52,21 @@ if(opening.welcome){
   }
   welcome.showModal()
   performance.mark('open:welcome')
-}
+/*two*/  // Coming from the other city: its picture of the way goes on until the streets stand (src/travel.js).
+  try{
+    const trip=JSON.parse(sessionStorage.getItem('galli-trip'))
+    // Kept until one has arrived: loading the page again on the way must not lose the ride.
+    const arrived=()=>sessionStorage.removeItem('galli-trip')
+    if(trip&&(trip.to==='pokhara')!==!!globalThis.POKHARA)arrived()
+    else if(trip){
+      sessionStorage.setItem(globalThis.POKHARA?'galli-run-place-pokhara':'galli-run-place',JSON.stringify(trip.at))
+      document.body.insertAdjacentHTML('beforeend',tripArt(trip.mode==='plane'?'plane':'bus',globalThis.POKHARA?'pokhara':'kathmandu',Number(trip.elapsed)||0,!!trip.free))
+      const cover=$('trip');cover.showPopover?.();opening.trip=trip
+      opening.arrive=()=>{arrived();cover.classList.add('gone');setTimeout(()=>cover.remove(),1000)}
+      queueMicrotask(()=>play.click())
+    }
+  }catch{}
+/*one*/}
 
 // How fast this screen can go at all: a battery saver may hold it to 30 pictures a second
 // (src/quality.js). Two short gaps in a row could be chance, three are not.
@@ -76,10 +97,11 @@ opening.queue=()=>{
   welcome.classList.add('wait')
 }
 opening.ready=()=>{
+  if(!chosen&&!opening.requested)opening.scene('first')
   opening.progress(1)
   play.removeAttribute('aria-busy')
   welcome.classList.remove('wait')
-  if(!$('playReady').textContent)$('playReady').textContent=opening.requested?'Kathmandu is ready. Starting.':'Kathmandu is ready. Press Play.'
+  if(!$('playReady').textContent)$('playReady').textContent=/*city*/globalThis.POKHARA?opening.requested?'Pokhara is ready. Starting.':'Pokhara is ready. Press Play.':/*end*/opening.requested?'Kathmandu is ready. Starting.':'Kathmandu is ready. Press Play.'
 }
 opening.progress=share=>{
   stage=Math.max(stage,share)
@@ -185,6 +207,7 @@ function slideshow(){
     if(!welcome.open){clearInterval(rotate);return}
     if(!waiting())return
     $('sceneTip').textContent=site?.first.some(packs.trouble)?'The connection is slow. Still trying…':lines[++turn%lines.length]
+    if(chosen){clearInterval(rotate);return}
     if(next){show(next.scene,next.img);next=null}
     ahead()
   },5000)
@@ -236,7 +259,7 @@ async function city(data){
     return unshuffle(new Uint8Array(buffer.byteLength?buffer:await gunzip(data))).buffer
   }
 }
-const packs=globalThis.galliPacks=site?filePacks(site.list,{lanes:matchMedia('(pointer:coarse)').matches?4:6,gone}):pagePacks(name=>{
+const packs=globalThis.galliPacks=site?filePacks(site.list,{lanes:matchMedia('(pointer:coarse)').matches?4:6,gone/*city*/,...(globalThis.POKHARA?{cacheName:'galli-run-packs-pokhara'}:{})/*end*/}):pagePacks(name=>{
   const el=$('p-'+name),text=el.textContent
   el.remove()
   return bytes(text)
@@ -246,7 +269,7 @@ opening.blobSync=name=>name==='carvings'?carvings:null
 opening.blob=name=>packs.request(name)
 const pictures={}
 opening.picture=name=>pictures[name]??=packs.request('lobby-'+name).then(data=>
-  data&&URL.createObjectURL(new Blob([data],{type:name.startsWith('scene-')?'image/avif':'image/webp'})))
+  data&&URL.createObjectURL(new Blob([data],{type:/*city*/!globalThis.POKHARA&&/*end*/name.startsWith('scene-')?'image/avif':'image/webp'})))
 const image=(name,data)=>createImageBitmap(new Blob([data],{type:'image/webp'}),
   {colorSpaceConversion:'none',premultiplyAlpha:name.startsWith('tree-')?'premultiply':'default'})
 // A model, picture or the tree shapes, decoded. Until the city is drawn everything asked for is urgent.
@@ -269,8 +292,9 @@ async function unpackPack(data){
   return out
 }
 // Three levels of each carving: [name, level, points, bytes], then the bytes.
-function unpackCarvings(buffer){
-  const len=new DataView(buffer).getUint32(0,true),out={}
+opening.detailCarvings=async()=>unpackCarvings(await inflate(await opening.blob('place-carvings')),carvings)
+function unpackCarvings(buffer,out={}){
+  const len=new DataView(buffer).getUint32(0,true)
   let at=4+len
   for(const [name,lod,n,size] of JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,len)))){
     (out[name]??=[])[lod]=[n,new Uint8Array(buffer,at,size)];at+=size
@@ -287,6 +311,7 @@ function receive(name,data){
 }
 // Each inert Tier 1 data tag is consumed and discarded as the file parser reaches it.
 opening.read=name=>{
+  if(redirect)return
   const tag=document.currentScript.previousElementSibling,text=tag.textContent,data=bytes(text)
   tag.remove()
   arrived+=text.length;download()
@@ -295,7 +320,8 @@ opening.read=name=>{
   receive(name,Promise.resolve(data))
 }
 opening.fail=error=>{
-  welcome.onclose=null
+/*two*/  opening.arrive?.()
+/*one*/  welcome.onclose=null
   if(welcome.open)welcome.close()
   $('loading').classList.remove('opening')
   $('loading').hidden=false
@@ -303,6 +329,7 @@ opening.fail=error=>{
   console.error(error)
 }
 opening.start=async()=>{
+  if(redirect)return
   performance.mark('open:payload')
   if(!site)opening.progress(.62)
   // Tiles are built with the carvings at once, so they must be there before the game starts.
@@ -346,19 +373,19 @@ async function replaced(name,tries){
     else opening.outdated=true,dispatchEvent(new Event('galli-outdated'))
   }catch{}
 }
-if(site){
+if(!redirect&&opening.welcome)destinations(opening,packs,site)
+if(site&&!redirect){
   const names=needed
   try{
     // Another outfit or starting place than the usual one needs other packs.
-    const who=JSON.parse(localStorage.getItem('galli-settings'))?.character
-    if(site.list[who+'.glb']&&who!=='hero'){names.delete('hero.glb');names.add(who+'.glb')}
+    const who=savedCharacter().character
     if(who==='heroHood'){names.delete('male.glb');names.add('female.glb')}
   }catch{}
   try{
-    const place=JSON.parse(localStorage.getItem('galli-lobby'))?.place
+    const place=opening.choice?.place.id
     if(place&&place!=='basantapur')names.delete('start-tiles')
   }catch{}
   for(const name of names){firstBytes+=site.list[name][1];receive(name,packs.request(name,0))}
   opening.start().then(()=>{try{sessionStorage.removeItem('galli-fresh')}catch{}}).catch(opening.fail)
 }
-if(opening.welcome)slideshow()
+if(!redirect&&opening.welcome&&!opening.picked)slideshow()

@@ -8,7 +8,7 @@ const round=process.argv[2]??'day',dir='checks/takeover/'+round
 mkdirSync(dir,{recursive:true})
 const browser=await openBrowser(),errors=[]
 try{
-  const page=await capturePage(browser,960,600)
+  const page=await capturePage(browser,960,600,false,true)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
   await page.waitForFunction(()=>__probe.cars().length&&__probe.people().length)
@@ -33,12 +33,33 @@ try{
       q.goto([x+c.w+.68,z-v],-Math.PI*.5)
       const eye=kind==='bus'?4.7:kind==='moto'?3.45:3.85
       const dz=round==='rain'?-1.78:kind==='moto'?2.25:2.5
+      window.paintView=false
       q.look([x+eye,round==='dusk'?1:1.7,z-v+dz],[x+c.w*.85,kind==='bus'?1.25:1,z-v])
+      window.paintView=true
       const door=q.scene().getObjectByName('driver-door')
       if(door){
         door.userData.paints=0
         door.children[0].onBeforeRender=()=>door.userData.paints++
       }
+      // Detailed vehicles swing the panel in the body shader. Count a draw
+      // only if it contains hinge vertices and this car's open-door instance.
+      window.hingedPaints=0
+      q.scene().traverse(mesh=>{
+        if(!mesh.name.startsWith('pro-')||!mesh.isInstancedMesh||mesh.material.transparent)return
+        const {_rig,outfit}=mesh.geometry.attributes
+        if(!_rig||!outfit)return
+        for(let j=0;j<_rig.count;j++){
+          const tag=_rig.getX(j)
+          if(tag<32||tag>=64)continue
+          mesh.onBeforeRender=()=>{
+            for(let i=0;i<mesh.count;i++){
+              const m=mesh.instanceMatrix.array,k=16*i
+              if(Math.hypot(m[k+12]-x,m[k+14]-z)<.1&&outfit.getY(i)>.025)window.hingedPaints++
+            }
+          }
+          break
+        }
+      })
       q.combatStep(2)
       return [q.pose().beside,document.querySelector('#ride').innerText,q.info().stats,q.bench(2)]
     },{kind,colour,round})
@@ -63,7 +84,7 @@ try{
       await shot(kind+'-'+phase)
       if(phase==='3-pull'){
         console.log('pull',await page.evaluate(()=>[__probe.info().stats,__probe.bench(2)]))
-        if(kind!=='moto')assert(await page.evaluate(()=>__probe.scene().getObjectByName('driver-door')?.userData.paints>0),'Door panel should render')
+        if(kind!=='moto')assert(await page.evaluate(()=>window.hingedPaints>0||__probe.scene().getObjectByName('driver-door')?.userData.paints>0),'Door panel should render')
       }
     }
     const state=await pose()
@@ -84,7 +105,9 @@ try{
       await key('e');await ticks(2)
     }
   }
-  await page.evaluate(()=>__probe.look(null))
+  // The remaining clicks check Ride in all four camera modes. Do not
+  // queue more street stills in front of the browser's input events.
+  await page.evaluate(()=>{window.paintView=false;__probe.look(null)})
   for(let i=0;i<4;i++){
     await key('c');await ticks(3)
     await page.locator('#ride').click({timeout:2500})

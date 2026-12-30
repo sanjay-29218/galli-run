@@ -629,7 +629,7 @@ function createAircraft(scene,uniforms,assets,small){
   fly(null,0)
 
   // Real runway 02/20 centreline, including both OSM extensions.
-  const heading=Math.atan2(1245.8,3073.84),sx=sin(heading),sz=-cos(heading)
+  const heading=/*city*/globalThis.POKHARA?Math.atan2(2096,-998):/*end*/Math.atan2(1245.8,3073.84),sx=sin(heading),sz=-cos(heading)
   const services=new Map()
   const trail=group(scene)
   for(const s of sides){
@@ -642,7 +642,8 @@ function createAircraft(scene,uniforms,assets,small){
   const sources=[]
   let clock=0
   const frustum=new T.Frustum(),projection=new T.Matrix4()
-  function traffic(dt,focus,time,camera){
+  function traffic(dt,focus,time,camera,panorama=0){
+    distant.sight.value=Math.max(small?1800:2900,6900*panorama)
     if(camera){
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       for(const item of parked)item.root.visible=frustum.intersectsBox(item.bounds)
@@ -665,15 +666,15 @@ function createAircraft(scene,uniforms,assets,small){
     function runway(t,kind){
       const arrival=t<159,rate=kind==='jet'?68:65
       // Roll out to the northern turning pad, then take off to the south.
-      const rollTime=2*2860/rate,elapsed=t-61,run=clamp(elapsed/rollTime)
+      const rollTime=2*/*city*/(globalThis.POKHARA?1900:/*end*/2860/*city*/)/*end*//rate,elapsed=t-61,run=clamp(elapsed/rollTime)
       const launch=Math.max(0,t-159),rotate=37,air=Math.max(0,launch-rotate)
-      const d=arrival?360+Math.min(elapsed,0)*rate+2860*run*(2-run):
-        3220-rate*(Math.min(launch,rotate)**2/(2*rotate)+air)
+      const d=arrival?360+Math.min(elapsed,0)*rate+/*city*/(globalThis.POKHARA?1900:/*end*/2860/*city*/)/*end*/*run*(2-run):
+        /*city*/(globalThis.POKHARA?2260:/*end*/3220/*city*/)/*end*/-rate*(Math.min(launch,rotate)**2/(2*rotate)+air)
       const alt=arrival?Math.max(0,-elapsed)*rate*.055:air*rate*.106
       const turn=clamp((t-61-rollTime)/9),turnaround=turn*turn*(3-2*turn)*PI
       const bend=Math.max(0,air-23),offset=.43*bend*bend
-      const x=4273.51+d*sx+sz*offset,z=2706.85+d*sz-sx*offset
-      if(Math.hypot(x-fx,z-fz)>(small?1850:3000))return
+      const x=/*city*/(globalThis.POKHARA?3425:/*end*/4273.51/*city*/)/*end*/+d*sx+sz*offset,z=/*city*/(globalThis.POKHARA?2323:/*end*/2706.85/*city*/)/*end*/+d*sz-sx*offset
+      if(Math.hypot(x-fx,z-fz)>Math.max(small?1850:3000,6500*panorama))return
       const gear=arrival?alt<190:alt<65
       const m=show(gear?kind:kind+'-clean',kind,gear)
       const pitch=arrival?.063*clamp(1-elapsed/3):.135*clamp((launch-32)/6)

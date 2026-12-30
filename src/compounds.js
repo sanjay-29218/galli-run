@@ -1,6 +1,7 @@
 import {reserved} from './land-reserve.js'
 import {inflateSync} from 'fflate'
 import {compounds} from './land-map.js'
+import {plotSolids,plotDress,plotted,onPlot} from './plots.js'
 import {kilnSolids} from './land-kiln.js'
 import {card} from './crops.js'
 import {mix} from './houses-plan.js'
@@ -30,10 +31,11 @@ function ensure(){
 }
 export function inYard(x,z,r=0){
   ensure()
+  if(onPlot(x,z,r))return true // plots
   const plots=yards.get(Math.floor(x/64)*8192+Math.floor(z/64))
   return plots?.some(p=>Math.abs((x-p.x)*p.u+(z-p.z)*p.v)<p.w+r&&Math.abs((z-p.z)*p.u-(x-p.x)*p.v)<p.d+r)
 }
-export const enclosed=(i,j)=>{ensure();return tiles.has(i*8192+j)}
+export const enclosed=(i,j)=>{ensure();return tiles.has(i*8192+j)||plotted(i,j)}
 function plot(k,emit){
   const x=rows[k]/100,z=rows[k+1]/100,a=rows[k+2]/10000,w=rows[k+3]/100,d=rows[k+4]/100,s=rows[k+5]
   const u=Math.cos(a),v=Math.sin(a),h=1.5+(s%4)*.1
@@ -54,12 +56,15 @@ export function compoundSolids(block){
   ensure()
   kilnSolids(block)
   for(const list of tiles.values())for(const k of list)plot(k,(poly,h)=>block(poly,{b:{2:Math.round(h*10)}}))
+  plotSolids(block) // plots
 }
 const finish=[0xffecdd,0xf1dac0,0xf9d6bb,0xe7e2d3,0xe5d0a3,0xd2dad3]
+// What is returned draws the plants, which come after everything that casts a shadow.
 export function compoundsIn(b,i,j,lod,dress){
   ensure()
+  const late=[plotDress(b,i,j,lod,!dress)],plants=()=>{for(const f of late)f?.()} // plots
   const list=tiles.get(i*8192+j)
-  if(!list)return
+  if(!list)return plants
   function run(p,h,s,post){
     const red=!post&&s%3===0,c=red?0xffecdc:finish[s%finish.length]
     const cap=s%2?0x8d7569:0xcac2af
@@ -79,7 +84,7 @@ export function compoundsIn(b,i,j,lod,dress){
     paving(-1.49,1.49,d-3.5,d+.83,.022,0xe6d7c5,s%2?60:55)
     if(!lod)continue
     dress?.(b,at,w,d,a,s)
-    if(dress)climb(b,at,w,d,h,s)
+    if(dress)late.push(()=>climb(b,at,w,d,h,s)) // plots: leaves after what is solid
     // A sliding gate is parked against the outside of the right-hand wall.
     const L=Math.min(w-1.94,3.09)
     const bar=(x,y,width,height,c)=>b.box(...at(x,d+(c===iron?.25:width<.1?.278:.289)),width,.052,y,height,c,a)
@@ -87,6 +92,7 @@ export function compoundsIn(b,i,j,lod,dress){
     for(const y of [.19,h-.25,h+.10])bar(1.91+L/2,y,L,.062,0x25262a)
     for(let m=0;m<=20;m++)bar(1.91+m*L/20,.12,.027,h+.065,0x2c2424)
   }
+  return plants
 }
 // What grows on and along a garden wall: bougainvillea or a plain creeper hanging over
 // the coping, and weeds, moss and blown leaves at the foot, where no broom reaches.

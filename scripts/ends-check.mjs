@@ -1,10 +1,10 @@
 // Drive with the traffic along six long routes: vehicles must not stop dead in
 // sight where their own route happened to end. node scripts/ends-check.mjs
-import {valley} from './load.mjs';import {cityIndex} from '../src/spatial.js';import {places} from '../src/places/index.js'
+import {lake} from './ground.mjs';import {journeys} from './pokhara/sites.mjs';import {valley} from './load.mjs';import {cityIndex} from '../src/spatial.js';import {places} from '../src/places/index.js'
 import {network} from '../src/navigation.js';import {within} from '../src/survey.js';import {createTraffic,intersects} from '../src/traffic.js'
 const d=valley(),ix=cityIndex(d,places),g=network(d.nodes,d.roads,within(d)),fps=20
 let T=0
-for(const [a,b,v] of [[[4238,3400],[9700,3760],13],[[9700,3760],[4238,3400],13],[[-2700,1400],[312,604],9],[[312,604],[1570,3645],8],[[1570,3645],[-2700,1400],9],[[3995,2296],[2300,-1500],11]]){
+for(const [a,b,v] of lake?journeys:[[[4238,3400],[9700,3760],13],[[9700,3760],[4238,3400],13],[[-2700,1400],[312,604],9],[[312,604],[1570,3645],8],[[1570,3645],[-2700,1400],9],[[3995,2296],[2300,-1500],11]]){
   let pts=path(a,b),seg=0,u=0,x=pts[0][0],z=pts[0][1],h=0
   const t=createTraffic(null,{data:d},null,ix,g,d.nodes,false),seen=new Set(),ids=new Set();let stood=0,ov=0,wall=0,ms=0,worst=0,grown=0
   const previous=new Set(),arrivals=new Set(),unplanned=new Set()

@@ -35,10 +35,10 @@ console.log('13 actions, wire compatibility, recovery, greeting timing and exclu
 
 if(process.env.GALLI_OUT){
   process.env.GALLI_GPU??='metal'
-  const {openBrowser,capturePage}=await import('./headless.mjs')
+  const {openBrowser,rulesPage}=await import('./headless.mjs')
   const b=await openBrowser()
   try{
-    const p=await capturePage(b,920,640)
+    const p=await rulesPage(b,920,640)
     const errors=[];p.on('pageerror',e=>errors.push(e.message))
     await p.keyboard.press('y')
     await p.waitForFunction(()=>__probe.gesture()?.name==='namaste')

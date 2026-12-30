@@ -1,4 +1,5 @@
-import {inflateSync} from 'fflate'
+/*city*/import {atHallan} from './pokhara/places/hallan-plan.js'
+/*end*/import {inflateSync} from 'fflate'
 import {map} from './dressing-map.js'
 import {dressMaterial} from './dressing-art.js'
 
@@ -19,7 +20,9 @@ function load(small){
     const x=rows[k+1]/100,z=rows[k+2]/100,X=rows[k+3]/100,Z=rows[k+4]/100
     const d=Math.hypot(X-x,Z-z),u=(X-x)/d,v=(Z-z)/d
     if(!d)continue
-    bucket(tiles,key(Math.floor(x/64),Math.floor(z/64)),{t,x,z,X,Z,u,v,d,h:rows[k+5]/100,s})
+/*city*/    // The houses at Hallan Chowk bring their own boards.
+    if(globalThis.POKHARA&&t===4&&atHallan(x,z))continue
+/*end*/    bucket(tiles,key(Math.floor(x/64),Math.floor(z/64)),{t,x,z,X,Z,u,v,d,h:rows[k+5]/100,s})
     if(t>=6&&t<=9){
       for(const a of [-1,0,1]){
         const r=t===9?.65:.34,off=a*(t===9?.78:.46),p=x+off*v,q=z-off*u
@@ -66,10 +69,12 @@ function festoon(b,{t,x,z,u,v,d,h,s},near){
       }
     }else{
       const len=.43+.11*Math.sin(23*i+s),k=.14+.08*Math.sin(i*5+s),c=silk[(i+s)%5]
-      if(!roof&&s%3===0){
+      if(!roof&&s%3===0/*city*/&&!globalThis.POKHARA/*end*/){
         b.vert(p,y(a),c,40,0,0);b.vert(q,y(e),c,40,1,0);b.vert(point(m,k),y(m)-len-.1,c,40,.5,1)
       }else{
         const end=e-.051
+/*city*/        if(globalThis.POKHARA)b.quad([[point(a+.045,k*.6),y(a)-len],[point(end,k*.6),y(end)-len],[point(end),y(end)],[point(a+.045),y(a)]],c,115,.4,.4)
+        else/*end*/
         b.quad([[point(a+.045,k),y(a)-len],[point(end+.04,k+.065),y(end)-len+.04],[point(end),y(end)],[p,y(a)]],c,100,.99,.99,143.005)
       }
     }

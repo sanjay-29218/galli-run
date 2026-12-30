@@ -1,7 +1,8 @@
-import {limewash,rich,visitor} from './civic.js'
+import {civic,limewash,rich,visitor} from './civic.js'
 import {statue as carve,withStatues} from '../statues.js'
 // The two centres are distinct. See research/landmarks/dharahara.
-const X=312.53,Z=604.30, tau=Math.PI*2
+import {tower as interior,X,Z} from '../insides/dharahara.js'
+const tau=Math.PI*2
 const point=(x,z,r,a)=>[x+r*Math.cos(a),z+r*Math.sin(a)]
 const circle=(x,z,r,n=24)=>Array.from({length:n},(_,i)=>point(x,z,r,i*tau/n))
 const rect=(x,z,w,d,a=0)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
@@ -13,7 +14,8 @@ const park=[[273,536],[324,538],[393,547],[424,553],[405,643],[305,620],[281,619
 const gates=[0,3,5,8]
 const fences=park.flatMap(([x,z],i)=>{
   const [u,v]=park[(i+1)%park.length],a=Math.atan2(v-z,u-x),l=Math.hypot(v-z,u-x)
-  return (gates.includes(i)?[[0,l/2-4],[l/2+4,l]]:[[0,l]]).map(([s,t])=>[...point(x,z,(s+t)/2,a),t-s,.28,a])
+  // A side gate at the east corner for the footpath into the park (OSM 2769).
+  return (i===1?[[0,l-2.7]]:i===2?[[.5,l]]:gates.includes(i)?[[0,l/2-4],[l/2+4,l]]:[[0,l]]).map(([s,t])=>[...point(x,z,(s+t)/2,a),t-s,.28,a])
 })
 const halls=[[278,561,8.3,22,.24],[379.6,567,15,8,.21],[395.7,556.6,6.4,7,.17],[323.8,543.5,4.9,10,.05]]
 const arcs=[]
@@ -28,7 +30,7 @@ const trees=[[270,582],[271,576],[279,542],[292,542],[309,544],[289,569],[292,57
 const lawns=[[298,543,18,6],[291,575,9,16],[364,575,8,48],[354,617,20,6],[406,579,6,41],[391,592,14,6]]
 const steps=10,outer=13.7,tread=.49
 export const dharahara={
-  name:'Dharahara',ne:'धरहरा',at:[X,Z],radius:125,far:2000,
+  name:'Dharahara',interior,ne:'धरहरा',at:[X,Z],radius:125,far:2000,
   trees:[
     ...trees.map(([x,z],i)=>[x,z,['ashoka','bottlebrush','camphor','jacaranda','ashoka'][i%5],
       .97+.14*Math.sin(i*4),lawns.some(([u,v,w,d])=>Math.abs(x-u)<=w/2&&Math.abs(z-v)<=d/2)?.23:.063]),
@@ -49,8 +51,8 @@ export const dharahara={
     }
     return null
   },
-  visitors:[visitor([304,590],1.8,'photo'),visitor([323,584],-.4,'phone')],
-  stops:[[309,586,'Tower steps'],[341,589,'Sundhara'],[289,582,'Old Dharahara']],
+  visitors:[...interior.visitors,visitor([304,590],1.8,'photo'),visitor([323,584],-.4,'phone')],
+  stops:[[312.53,586,'Climb · stairs or lift'],[341,589,'Sundhara'],[289,582,'Old Dharahara']],
   draw:withStatues(function*(b,detail){
     limewash(b,white,cream)
     // Size repeats by the real length of each wall, including the curved profiles.
@@ -90,7 +92,8 @@ export const dharahara={
       }
     }else drum(X,Z,.05,outer,2.33,cream,54,8.8,24)
     yield
-    b.lathe(X,Z,[[7.7,2.36],[7.7,2.91],[7.7,2.91],[radius(3.14),3.14],
+    if(detail)yield* civic.shaft(b)
+    else b.lathe(X,Z,[[7.7,2.36],[7.7,2.91],[7.7,2.91],[radius(3.14),3.14],
       [radius(3.14),3.14],[radius(61),61]],white,50,detail?80:48,3)
     yield
     for(let i=1;i<=7;i++){
@@ -99,63 +102,36 @@ export const dharahara={
       tower(detail?[[y-.26,r-.05],[y-.16,r+.23,cream],[y+.02,r+.23],[y+.08,r+.1,cream],[y+.16,r+.22],[y+.28,r+.22],[y+.32,r-.04]]:
         [[y-.2,r-.04],[y,r+.23,cream],[y+.22,r-.05]])
     }
-    // Circular lights spiral with the stairs. The glass is inset in a plaster reveal.
-    for(let i=0;i<27;i++){
-      if(i%9===0)yield
-      const a=.36+i*.84,level=5.7+i*2.04,band=3+7.2*Math.round((level-3)/7.2)
-      const y=Math.abs(level-band)<.99?band+(level<band?-.99:.99):level,r=radius(y)
-      if(!detail){
-        radial(a,r,.72,.17,y-.36,.72,iron)
-        continue
-      }
-      const rim=(k,j,d)=>[point(...point(X,Z,r+d,a),k*Math.cos(j*tau/16),a+Math.PI/2),y+k*Math.sin(j*tau/16)]
-      for(let j=0;j<16;j++){
-        for(const [k,m,f,g,c] of [[.56,.48,-.045,.14,cream],[.48,.36,.14,.14,white],[.36,.32,.14,.06,0x756e64],[.32,0,.06,.06,0x182226]])
-          b.quad([rim(k,j,f),rim(k,j+1,f),rim(m,j+1,g),rim(m,j,g)],c,c===0x182226?56:50,.08,.06)
+    if(!detail)for(let i=0;i<20;i++)radial(.36+i*2.8,radius(5+i*2.82),.72,.17,5+i*2.82,.72,iron)
+    // The 20th floor is open, and the shrine above it sits under the dome.
+    tower([[60.65,4.99],[60.9,5.42,cream],[61.1,5.42],[61.22,5.9,cream],[61.47,5.9],
+      [61.85,7.44,cream],[62.38,7.44]])
+    if(!detail){
+      tower([[62.38,7.44],[62.38,4.84,cream],[65.91,4.84]])
+      for(let i=0;i<12;i++)radial(i*tau/12,4.8,1.2,.26,62.38,2.05,iron,31)
+      radial(-tau/4,7.43,3.25,.52,2.38,3.55,iron,31)
+    }
+    tower([[65.88,4.7],[65.88,4.96],[66.13,5.16,cream],[66.45,5.16],[66.62,4.68],
+      [67.94,4.65],[68.1,4.86,cream],[68.35,4.86],[68.46,4.58],[69.43,4.34],
+      [70.48,3.74],[71.28,2.88],[72,1.36],[72.3,.94]])
+    if(detail){
+      // Inner sanctuary and stone lingam, above the public ceiling.
+      drum(X,Z,65.92,1.38,.21,cream,53,1.22,24)
+      drum(X,Z,66.13,.72,.36,iron,52,.75,24)
+      drum(X,Z,66.49,.34,.57,iron,52,.34,16)
+      b.blob(X,Z,67.05,.34,.34,.34,iron,52,12)
+      for(let j=0;j<4;j++){
+        const a=.3+j*tau/4
+        radial(a,4.66,.87,.18,66.63,1.14,0x705638,29)
+        radial(a,4.75,.9,.16,67.79,.08,gold,28)
       }
     }
-    tower([[60.65,4.99],[60.9,5.51,cream],[61.1,5.51],[61.22,6.04,cream],[61.47,6.04],
-      [61.8,7.86,cream],[62.36,7.86],[62.36,4.82,cream],[65.86,4.72],[66.13,5.16,cream],
-      [66.45,5.16],[66.62,4.68],[67.94,4.65],[68.1,4.86,cream],[68.35,4.86],
-      [68.46,4.58],[69.43,4.34],[70.48,3.74],[71.28,2.88],[72,1.36],[72.3,.94]])
-    for(let i=0;i<12;i++){
-      const a=i*tau/12
-      radial(a,4.8,1.2,.26,62.36,2.05,iron,31)
-      if(detail)for(let j=0;j<8;j++){
-        const cap=k=>[point(...point(X,Z,4.88,a),.6*Math.cos(k*Math.PI/8),a+Math.PI/2),64.41+.66*Math.sin(k*Math.PI/8)]
-        b.quad([cap(j),cap(j+1),[point(X,Z,4.88,a),64.41],[point(X,Z,4.88,a),64.41]],iron,56)
-      }
-    }
-    for(const y of detail?[62.57,63.01,63.63]:[63.6])
-      turn(X,Z,[[y,7.74],[y+.09,7.74,iron]],detail?64:24)
-    for(let i=0,n=detail?64:24;i<n;i++)radial(i*tau/n,7.73,.095,.1,62.36,1.32,iron)
+    for(const y of detail?[62.55,62.91,63.29,63.74]:[63.7])
+      turn(X,Z,[[y,7.29],[y+.055,7.29,iron],[y+.055,7.22,steel],[y,7.22,iron]],detail?72:24)
+    for(let i=0,n=detail?36:24;i<n;i++)radial((i+.5)*tau/n,7.26,.075,.09,62.38,1.44,iron)
     tower([[72.27,.98],[72.63,.98,bronze],[72.81,.72,gold],[73.52,.64,bronze],[73.88,.31,gold],
-      [74.23,.45,bronze],[74.56,.2,gold],[79.6,.096,bronze],[80,0,gold]])
-    if(detail)for(let i=0;i<11;i++)drum(X,Z,74.64+i*.43,.32-i*.014,.19,gold,56,.2-i*.009)
-    yield
-    // Arched north entrance with stepped stone architrave.
-    for(const a of [-1.38,1.76]){
-      radial(a,7.43,3.25,.52,2.38,3.55,cream)
-      radial(a,7.72,2.53,.12,2.38,3.41,0x70513b,30)
-      for(const s of [-1,1]){
-        const off=u=>point(...point(X,Z,7.81,a),s*u,a+Math.PI/2)
-        box(...off(.59),1.09,.07,2.55,2.97,0x5c3625,a-Math.PI/2,27)
-        box(...off(.17),.065,.15,3.72,.53,gold,a-Math.PI/2)
-      }
-      radial(a,7.85,2.59,.13,5.6,.18,gold,28)
-      if(detail){
-        for(const s of [-1,1])box(...point(...point(X,Z,7.8,a),s*1.42,a+Math.PI/2),.34,.35,2.38,3.6,white,a-Math.PI/2,50)
-        const arch=(j,k)=>[point(...point(X,Z,7.82,a),k*Math.cos(j*Math.PI/16),a+Math.PI/2),5.78+k*Math.sin(j*Math.PI/16)]
-        for(let j=0;j<16;j++){
-          b.quad([arch(j,1.62),arch(j+1,1.62),arch(j+1,1.26),arch(j,1.26)],cream,51,.14,.12)
-          for(const k of [j,j+1,null]){
-            const [p,y]=arch(k,k===null?0:1.26)
-            b.vert(p,y,0xb0a28e,29,k===null?.5:.5+.5*Math.cos(k*Math.PI/16),1-(y-5.78)/1.26)
-          }
-        }
-        radial(a,7.865,2.56,.1,5.76,.095,bronze)
-      }
-    }
+      [74.23,.45,bronze],[74.56,.2,gold],[81.6,.096,bronze],[82,0,gold]])
+    if(detail)for(let i=0;i<13;i++)drum(X,Z,74.64+i*.54,.32-i*.014,.19,gold,56,.2-i*.009)
     yield
     // Rubble cylinder and protective pavilion, open panes between steel uprights.
     const ox=282.93,oz=597.38
@@ -262,7 +238,7 @@ export const dharahara={
         const a=j*tau/36
         for(let i=0;i<9;i+=4)radial(a,outer-i*tread+.018,.32,.046,.15+i*.23,.08,0xffdfaa,89)
       }
-      for(const t of [-1.38,1.76])for(const k of [-1,1]){
+      for(const t of [-Math.PI/2])for(const k of [-1,1]){
         const a=t+k*.29
         radial(a,7.49,.43,.44,2.4,2.82,iron)
         radial(a,7.55,.36,.46,5.22,.72,0xfed49b,89)
@@ -311,5 +287,5 @@ export const dharahara={
       drum(x,z+2.11,.1,.86,.17,0xbab6aa,54,.78,16)
       drum(x,z+2.11,.27,.66,.03,white,44,.66,16)
     }
-  })
+  },55000)
 }

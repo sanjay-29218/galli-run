@@ -15,6 +15,7 @@ export default {
   async fetch(request,env){
     const {pathname,origin:own}=new URL(request.url),origin=request.headers.get('Origin'),post=request.method==='POST'
     if(pathname==='/health')return Response.json({ok:true})
+    if(pathname==='/favicon.ico'&&request.method==='GET')return say(204)
     // Whatever can be refused without the store is refused here.
     if(pathname==='/send'){
       if(!post)return say(405)

@@ -13,7 +13,7 @@ const PEAKS={
   kathmandu:[['Langtang Lirung','range',28.2563,85.5172,7227],['Dorje Lakpa','range',28.1739,85.7794,6966],
     ['Ganesh I','range',28.3925,85.1272,7422],['Gauri Shankar','range',27.9560,86.3360,7134],['Shivapuri','rim',27.8133,85.3867,2732],['Phulchoki','rim',27.5722,85.4053,2782],['Everest','far',27.9881,86.925,8849]],
   pokhara:[['Machhapuchhre','range',28.4950,83.9494,6993],['Annapurna South','range',28.5181,83.8061,7219],['Annapurna II','range',28.5358,84.1217,7937]]}
-const ZERO={kathmandu:[85.309,27.706,98627.5,110814.7,1315],pokhara:[83.9685,28.2096,98157,110820,790]}
+const ZERO={kathmandu:[85.309,27.706,98627.5,110814.7,1315],pokhara:[83.9685,28.2096,98170.9,110822.8,794.5]}
 for(const [city,site] of [['kathmandu',kathmandu],['pokhara',pokhara]]){
   const packs=[open(city+'-early'),open(city+'-fine')],[lon,lat,kx,kz,zero]=ZERO[city],grids={}
   assert.equal(site.zero,zero)

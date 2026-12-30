@@ -14,7 +14,8 @@ assert(!gap,'never blank on the way in');assert(near.children.length>=1,'near sh
 for(let i=0;i<200;i++)step(at(i%2?59:90))
 for(const p of places)for(let i=0;i<8;i++)step([p.at[0]+p.radius+20,p.at[1]])
 // The detailed places take up to about 50 pictures, still under a second.
-const end=places.at(-1);for(let i=0;i<60;i++)step([end.at[0]+end.radius+20,end.at[1]])
+// Approach the last streamed mesh, including sites with independent sections.
+const end=places.at(-1).sections?.at(-1)??places.at(-1);for(let i=0;i<60;i++)step([end.at[0]+end.radius+20,end.at[1]])
 assert(near.children.length>=1,end.name+' built after the round')
 for(let i=0;i<9;i++)step([-3000,5500]);assert.equal(near.children.length+far.children.length,0,'all put away')
 console.log('places OK, longest step',worst.toFixed(1),'ms')

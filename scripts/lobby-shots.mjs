@@ -34,7 +34,7 @@ for(const {id} of scenes)add('scene-'+id,views[id])
 for(const {id} of places)add('card-'+id,views[id==='swayambhu'?'first':id],720,432,75)
 for(const {id,hour} of hours)add('hour-'+id,{...views.boudha,hour},384,256,74)
 for(const [name,sky] of Object.entries(weathers))add('sky-'+name,{...cam([-1794,99,-955],[-1838,89,-991],10,49),sky},384,256,74)
-for(const hero of ['hero','heroHood','heroDenim'])add('face-'+hero,{go:[1595,3598],dir:3.14,hour:8.4,hero},300,400,74)
+for(const hero of ['hero','heroHood'])add('face-'+hero,{go:[1595,3598],dir:3.14,hour:8.4,hero},300,400,74)
 
 async function shoot(p,view){
   await p.evaluate(()=>document.getElementById('exitPhoto').click())

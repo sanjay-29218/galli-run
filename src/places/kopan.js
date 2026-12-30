@@ -7,13 +7,15 @@ import {flags} from './charumati.js'
 const site=precinct(5445.94,-4035.19,1.356),{p,frame,block,steps,solids,floor}=site
 const gold=0xeeb742,red=0x8d3333,white=0xfaf3e5,teal=0x318c8c,ink=0x403034,cream=0xf4d5a8,pi=Math.PI
 
-for(let i=0;i<4;i++)steps.push([0,13,9.84,6.8-.74*i,.31+i*.21,0xeed7bc,52])
+// The path along the front (OSM 143591) passes the foot of the stairs and the lions.
+const front=15.92,lion={v:front-.6,d:1.2}
+for(let i=0;i<4;i++)steps.push([0,13,9.84,2*(front-13)-.7*i,.31+i*.21,0xeed7bc,52])
 block(0,-1.49,19.8,27.42)
 for(const s of [-1,1]){
   block(s*2.04,12.39,4.08,.42)
-  block(s*2.71,15.03,.22,2.78)
-  block(s*3.73,15.58,1.88,1.61)
-  block(s*5.83,15.89,1.76,.72)
+  block(s*2.71,(front+13.64)/2,.22,front-13.64)
+  block(s*3.73,lion.v,1.88,lion.d)
+  block(s*5.83,front-.36,1.76,.72)
   block(s*7.44,13.66,4.92,3.06)
   block(s*3.89,14.61,.48,.48)
 }
@@ -21,7 +23,7 @@ const stupas=[[5408.8,-4031.28,1.32],[5399,-4035,1],[5400,-4030,.85],[5401,-4025
 for(const [x,z,k] of stupas)solids.push([[-1,-1],[-1,1],[1,1],[1,-1]].map(([u,v])=>[x+(u*Math.cos(p.a)-v*Math.sin(p.a))*1.12*k,z+(u*Math.sin(p.a)+v*Math.cos(p.a))*1.12*k]))
 const trees=[]
 for(const s of [-1,1]){
-  for(const u of [5.25,5.84,6.39])trees.push([...p(s*u,15.89),'marigold',1.05,.52])
+  for(const u of [5.25,5.84,6.39])trees.push([...p(s*u,front-.36),'marigold',1.05,.52])
   for(let j=0;j<6;j++)trees.push([...p(s*10.64,17.3+2.45*j),j%3?'rose':'ashoka',.91+.14*Math.sin(j*5),.106])
   trees.push([...p(s*12.8,30),'camphor',.86,0])
 }
@@ -35,9 +37,9 @@ function* draw(b,d){
   masonry(0,-1.49,19.8,27.42,.03,11.24,cream,50)
   for(const s of [-1,1]){
     if(d){
-      box(p,s*5.83,15.89,1.76,.72,.107,.308,red,59)
-      box(p,s*5.83,15.89,1.84,.79,.415,.08,0xccb08a,53)
-      box(p,s*5.83,15.89,1.63,.62,.48,.041,0x6b4633,46)
+      box(p,s*5.83,front-.36,1.76,.72,.107,.308,red,59)
+      box(p,s*5.83,front-.36,1.84,.79,.415,.08,0xccb08a,53)
+      box(p,s*5.83,front-.36,1.63,.62,.48,.041,0x6b4633,46)
     }
     masonry(s*7.44,13.66,4.92,3.06,.03,11.24,cream,50)
     box(p,s*3.89,14.61,.48,.48,.94,3.88,red,50)
@@ -78,18 +80,18 @@ function* draw(b,d){
     if(d){
       yield
       // Guardian lions stand on the broad returns to the entrance stair.
-      box(p,s*3.73,15.58,1.88,1.61,.04,.91,0xe3ceb2,52)
-      box(p,s*3.73,15.58,1.81,1.57,.95,.102,white,54)
+      box(p,s*3.73,lion.v,1.88,lion.d,.04,.91,0xe3ceb2,52)
+      box(p,s*3.73,lion.v,1.81,lion.d-.04,.95,.102,white,54)
       for(const [y,h,w,id,c] of [[.13,.155,1.92,53,0xf1d296],[.716,.08,1.91,28,0xefca8c],[.796,.104,1.94,52,white]])
-        box(p,s*3.73,15.58,w,1.69,y,h,c,id)
-      box(p,s*3.73,16.392,1.47,.026,.33,.34,0xc59871,53)
-      box(p,s*3.73,16.411,1.39,.022,.367,.26,0xffdeb1,52)
-      carve(b,s<0?'singha':'singhini',p(s*3.73,15.56),1.052,p.a+s*.16,.683,white,51,0)
+        box(p,s*3.73,lion.v,w,lion.d+.08,y,h,c,id)
+      box(p,s*3.73,front+.01,1.47,.026,.33,.34,0xc59871,53)
+      box(p,s*3.73,front+.03,1.39,.022,.367,.26,0xffdeb1,52)
+      carve(b,s<0?'singha':'singhini',p(s*3.73,lion.v-.02),1.052,p.a+s*.16,.56,white,51,0)
       yield
-      b.beam(p(s*2.71,16.42),p(s*2.71,13.64),.57,1.46,.237,0xada496,52)
-      box(p,s*2.71,16.427,.219,.069,.108,.462,0x71605a,53)
-      for(const u of [-.108,.108])b.quad([[p(s*2.71+u,16.42),.107],[p(s*2.71+u,13.64),.107],[p(s*2.71+u,13.64),1.44],[p(s*2.71+u,16.42),.56]],0x494144,53)
-      for(let i=0;i<4;i++)box(p,s*1.31,16.41-.37*i,2.62,.041,.251+i*.21,.055,0xd5ba94,54)
+      b.beam(p(s*2.71,front),p(s*2.71,13.64),.57,1.46,.237,0xada496,52)
+      box(p,s*2.71,front+.007,.219,.069,.108,.462,0x71605a,53)
+      for(const u of [-.108,.108])b.quad([[p(s*2.71+u,front),.107],[p(s*2.71+u,13.64),.107],[p(s*2.71+u,13.64),1.44],[p(s*2.71+u,front),.56]],0x494144,53)
+      for(let i=0;i<4;i++)box(p,s*1.31,front+.01-.35*i,2.62,.041,.251+i*.21,.055,0xd5ba94,54)
       for(const [y,h,c,id] of [[1.1,.25,0x347278,50],[1.38,.14,gold,28],[3.71,.41,0xdbc596,27],[4.12,.23,gold,28]]){
         box(p,s*3,12.48,2.18,.17,y,h,c,id)
       }

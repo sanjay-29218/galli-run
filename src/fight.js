@@ -4,7 +4,7 @@ export const strikes={
   right:{contact:.21,end:.46,reach:1.29,damage:21},
   kick:{contact:.32,end:.71,reach:1.53,damage:30}
 }
-export const vulnerable=w=>!!w&&!w.dead&&!w.child&&!w.monk&&!w.animal&&!w.worshipper&&!w.job&&!w.sleep&&!w.hidden&&/^[MF]\d\d$/.test(w.kind)&&w.kind!=='M14'&&w.kind!=='M05'&&
+export const vulnerable=w=>!!w&&!w.role&&!w.dead&&!w.elder&&!w.child&&!w.monk&&!w.animal&&!w.worshipper&&!w.job&&!w.sleep&&!w.hidden&&/^[MF]\d\d$/.test(w.kind)&&w.kind!=='M14'&&w.kind!=='M05'&&
   !['wheel','offer','touch','pray','worship'].includes(w.task)
 export const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 export const bearing=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1])
@@ -30,7 +30,8 @@ export function attack(f,key){
   }
   f.t=0
   if(key==='dodge'){react(f,'dodge',.43);return}
-  f.action=key==='kick'||f.combo===2?'kick':f.combo?'right':'left'
+  f.finisher=f.combo===2
+  f.action=key==='kick'||f.finisher?'kick':f.combo?'right':'left'
   const move=strikes[f.action]
   f.contact=move.contact+(f.enemy?.32:0)
   f.end=move.end+(f.enemy?.48:0)

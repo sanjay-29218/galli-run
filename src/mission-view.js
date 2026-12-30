@@ -4,7 +4,7 @@ import {drawSymbol} from './symbols.js'
 
 // The start of a job is its own flat symbol from the maps (symbols.js), printed once into a small
 // atlas. No font, web requests, text sprites or separate materials for individual starts.
-const icons={roof:'bus',story:'story',momo:'momo',ring:'race',gully:'bicycle',walk:'walk',wonders:'wonders',flight:'flight',photo:'photo',taxi:'fare',flags:'flags'}
+const icons={roof:'bus',story:'story',momo:'momo',ring:'race',gully:'bicycle',walk:'walk',wonders:'wonders',flight:'flight',photo:'photo',taxi:'fare',flags:'flags'/*two*/,travel:'bus'/*one*/}
 const kinds=Object.keys(icons)
 function signs(){
   const canvas=document.createElement('canvas')
@@ -170,7 +170,7 @@ export function createMissionView(scene,{uniforms,small}){
         if(Math.hypot(x-eye.x,z-eye.z)>uniforms.sight.value)continue
         const y=alt??groundAt(x,z)+.066,air=alt>0,a=i?.36:1
         if(p.gate){
-          const r=air?p.radius*1.1:state.kind==='ring'?4.8:2.48
+          const r=air?p.radius*1.1:state.kind==='ring'/*city*/||p.wet||state.wet&&p===state/*end*/?4.8:2.48
           face(3,a,air?108:84,x,air?y-r:y-r*.88,z,r,2*r,Math.cos(p.heading),Math.sin(p.heading))
         }else if(air){
           face(3,.94,96,x,y-19,z,19,38)

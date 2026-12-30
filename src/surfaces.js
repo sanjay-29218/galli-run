@@ -1,5 +1,6 @@
 import {riverMask} from './streets-water.js'
-import {landShader,lawnShader} from './land-shader.js'
+/*city*/import {meadow} from './pokhara/green.js'
+/*end*/import {landShader,lawnShader} from './land-shader.js'
 import {cropShader,pathDust} from './ground-near.js'
 import {CanvasTexture,LinearMipmapLinearFilter,Vector2} from 'three'
 import {TILE} from './valley.js'
@@ -8,9 +9,12 @@ import {shadows,lighting} from './sunlight.js'
 import {floodShader} from './floodlights.js'
 export {streetLights} from './night.js'
 import {cloudDeck} from './sky.js'
+import {footpaths} from './plots.js'
+import {soils,bareness,unpaved,yards,patches,soaked} from './plots-shader.js'
 import {streetShader,brickFloor} from './streets-shader.js'
 import {facadeShader,flankShader} from './houses-shader.js'
-
+/*city*/import {rockShader,rockTint,rockLight,rockNoise} from './pokhara/torrent.js' // rock, white water, caves
+/*end*/
 // Multiscale occupancy field around the player. The red channel shades the bases of
 // walls and the green channel follows the eroded centre of the street. Mips give a soft
 // metre-scale falloff without running a screen-space blur every frame.
@@ -33,6 +37,10 @@ export function occlusion(data,index,small){
     const j0=radius==null?Math.floor(next.y/TILE)-1:Math.floor(center[1]/TILE)-radius
     const i1=radius==null?i0+Math.ceil(SPAN/TILE)+2:i0+radius*2
     const j1=radius==null?j0+Math.ceil(SPAN/TILE)+2:j0+radius*2
+    // plots: a trace of green keeps the paving on squares, which have no lane (src/plots-shader.js).
+    ctx.fillStyle='#050'
+    for(const p of index.places)if(p.radius<140&&Math.abs(p.at[0]-next.x-SPAN/2)<SPAN&&Math.abs(p.at[1]-next.y-SPAN/2)<SPAN){ctx.beginPath();ctx.arc(p.at[0],p.at[1],p.radius,0,7);ctx.fill()}
+    if(!small&&radius==null)for(let i=i0;i<=i1;i++){for(let j=j0;j<=j1;j++)footpaths(ctx,data,index,i,j);yield} // plots
     ctx.strokeStyle='#0f0'
     for(let i=i0;i<=i1;i++){
       const widths=new Map()
@@ -171,7 +179,7 @@ export const fragment=`
   varying vec2 vUV;
   varying float vTile;
   ${shadows}
-  // land: the last tiles turn into the map of the city (far-map.js), which lies in `scans`.
+  // land: the last tiles turn into the map of the city (far-map.js), which lies in scans.
   #define PLAN
   #if LEVEL == 0
   #define FLATREAD
@@ -196,7 +204,8 @@ export const fragment=`
   float hash(vec2 p){return textureLod(vapour,(floor(p)+.5)/256.,0.).a;}
   float noise(vec2 p){return textureLod(vapour,(p+.5)/256.,0.).a;}
   #endif
-  vec3 sampleSheet(sampler2D sheet,float cell,float cols,vec2 st,vec2 ux,vec2 uy){
+/*city*/  ${globalThis.POKHARA?rockNoise:''}
+/*end*/  vec3 sampleSheet(sampler2D sheet,float cell,float cols,vec2 st,vec2 ux,vec2 uy){
     vec2 index=vec2(mod(cell,cols),floor(cell/cols));
     // Inset at distance so neighbouring cells never leak into small windows.
     float border=min(.095,.005+.38*max(length(ux),length(uy)));
@@ -223,6 +232,7 @@ export const fragment=`
     return normalize(n*max(.35,sqrt(max(0.,1.-dot(slope,slope))))+(T*slope.x-B*slope.y)*inversesqrt(size));
   }
   ${brickFloor}
+  ${soils}
   // The central stone path, transverse bands and brick aprons in Patan
   // have their own geometry. Keep the flagstones aligned to the palace.
   vec3 paving(vec2 g,bool stone,bool hd,out vec3 bump){
@@ -394,11 +404,21 @@ export const fragment=`
     vec2 st=fract(vUV),ux=dFdx(vUV)*FINER,uy=dFdy(vUV)*FINER;
     // At the far edge aerial() returns only the valley. Skip lighting,
     // facade and surface reads once the blend has reached exactly one.
+    // It works that valley out for every dot, near or far: with a second copy here the
+    // program outgrew the registers of an Intel chip and ran half as fast.
+    vec3 shown=vec3(0.);
     #ifndef CROPS
-    if(dist>=(LEVEL==0?.86:.94)*sight){
-      gl_FragColor=vec4(valley(vec3(vP.x,groundRise,vP.z),vec3(0.,1.,0.),fogColor,dist),1.);
-      return;
-    }
+/*city*/${globalThis.POKHARA?`    // Far away a house keeps its paint and a lit and a shaded side (src/pokhara/green.js).
+    if(vP.y-groundRise>.5){
+      float cap=smoothstep(.45,.85,abs(face.y));
+      seen=vec4(1.,0.,0.,0.);
+      ownTone=mix(vec3(.31,.285,.25)*vTint,mix(vec3(.20,.198,.188),.36*vTint,.45),cap)*(.62+.55*max(0.,dot(face,solarDir)));
+    }else seen=vec4(0.,id==44.||id==45.||id==46.||id==62.||id==63.||id==65.||id==113.?0.:.7,0.,id==62.?1.:0.);
+`:''}/*end*/    #endif
+    #ifdef CROPS
+    {
+    #else
+    if(dist<(LEVEL==0?.86:.94)*sight){
     #endif
     float above=vP.y-groundRise;
     bool ground=above<.115 && face.y>.8 || (id==45.||id==46.)&&above<.6&&face.y>.45; // land: earth banks too
@@ -442,6 +462,7 @@ export const fragment=`
       vec3 detail;
       if(id==65.||id==113.){
         ${landShader}
+        ${yards}
       }else{
         // land: lawns take their own colour below.
         bool sward=(id==45.||id==63.)&&face.y>.45;
@@ -456,14 +477,15 @@ export const fragment=`
         }
       }
       ${lawnShader}
-      // Bumps from the scan, on whatever axes the texture runs along.
+/*city*/${globalThis.POKHARA?meadow:''}/*end*/      // Bumps from the scan, on whatever axes the texture runs along.
       vec2 tx=id==65.||id==113.?dFdx(vP.xz):ux,ty=id==65.||id==113.?dFdy(vP.xz):uy;
       n=reliefNormal(n,px,py,tx,ty,(detail.xy-.5)*(id==45.||id==63.?3.2:2.)*closeDetail); // land: turf stands higher
       rough=detail.z;
       if(id==56.)shine=1.;
       else if(id==52.)shine=.22;
     }
-    if(id==64.){
+/*city*/    ${globalThis.POKHARA?rockShader:''}
+/*end*/    if(id==64.){
       // Window wall: dark glass in slim frames, one pane per texture repeat.
       vec2 e=min(st,1.-st),aa=max(vec2(.035),vec2(fwidth(vUV.x),fwidth(vUV.y)));
       float bar=1.-min(smoothstep(.0,aa.x,e.x-.02),smoothstep(.0,aa.y,e.y-.02));
@@ -486,6 +508,7 @@ export const fragment=`
     #endif
     ${streetShader}
     ${pathDust}
+    ${patches}
     ${facadeShader}
     // After hours the roller comes down over the counter, one trade after another (night.js).
     if(night>.001&&shop){
@@ -497,7 +520,8 @@ export const fragment=`
       }
     }
     if(id==64.)col=tex*mix(vec3(1.),vTint,.35);
-    // The same atlas serves both the early landmark ids and the newer
+/*city*/    ${globalThis.POKHARA?rockTint:''}
+/*end*/    // The same atlas serves both the early landmark ids and the newer
     // photographed materials. Wall UVs are authored with different pitches.
     if((id==36.||id==54.)&&ground){
       vec2 g=vP.xz;
@@ -508,10 +532,21 @@ export const fragment=`
       vec3 bump;
       // Temple floors and some through ways meet at exactly the same
       // height in Bhaktapur. Use one finish across their shared surface.
-      vec3 tone=g.x>11000.?vec3(.91,.806,.75):vTint;
-      col=paving(g,stone,hd,bump)*mix(vec3(1.),tone,stone?.23:.55);
-      n=normalize(face+vec3(bump.r-.5,0.,.5-bump.g)*2.1*closeDetail);
-      rough=bump.b;
+      // plots: the wide sheet under an old town (src/land.js) carries a blue of nought.
+      bool wide=id==36.&&vTint.b<.03,sheet=wide&&!stone;
+      vec3 tone=g.x>11000.?vec3(.91,.806,.75):wide?vec3(.941,.906,.859):vTint;
+      float bare=0.,lost=0.;vec3 earth; // plots
+      if(sheet){
+        ${bareness}
+      }
+      if(bare<.996){
+        col=paving(g,stone,hd,bump)*mix(vec3(1.),tone,stone?.23:.55);
+        n=normalize(face+vec3(bump.r-.5,0.,.5-bump.g)*2.1*closeDetail);
+        rough=bump.b;
+      }else{n=face;rough=.95;}
+      if(sheet){
+        ${unpaved}
+      }
     }else if(hdWall){
       float tile=id==30.?7.:id==34.||id==50.||id==51.?5.:id==36.?0.:id==37.||id==59.?1.:
         id==38.||id==47.?2.:id==39.||id==58.?3.:6.;
@@ -579,12 +614,14 @@ export const fragment=`
     // The atlas and vertex tints are authored in display space. Decode once,
     // then evaluate exactly the same linear lighting as the glTF materials.
     col=sRGBTransferEOTF(vec4(clamp(col,0.,2.),1.)).rgb;
-    // Dark timber sheets already contain deep occlusion in their scans.
+/*city*/    ${globalThis.POKHARA?'vec3 dry=col;':''}
+/*end*/    // Dark timber sheets already contain deep occlusion in their scans.
     if(id>=27.&&id<=31.)col*=1.39;
     vec3 incident=cityIrradiance(vP,n,sh,occlusion*occlusion,night);
     if(night>.001)incident+=night*occlusion*flood(vec3(vP.x,above,vP.z),n,id);
     col*=incident;
-    vec3 eye=normalize(-vRelative);
+/*city*/    ${globalThis.POKHARA?rockLight:''}
+/*end*/    vec3 eye=normalize(-vRelative);
     bool gilt=id==32.||(id==56.&&vTint.r>1.3*vTint.b&&vTint.g>1.1*vTint.b)
       ||((id==40.||id==42.)&&vTint.r>.6&&vTint.b<vTint.r*.55&&vTint.g>vTint.r*.55);
     if(closeDetail>0.&&rough<.99&&shine==0.){
@@ -616,8 +653,10 @@ export const fragment=`
     }
     if(damp>.001||wet>.001){
       if(ground&&id!=45.&&id!=62.&&id!=63.&&id!=65.&&id!=113.&&id!=43.){
+        vec3 before=col; // plots
         if(LEVEL==2&&dist<90.)col=rainFilm(col,id,eye,dist,area,weathering,rough,n);
         else col=col*(1.-.45*sqrt(damp))+.06*fogColor*damp*pow(1.-max(0.,eye.y),5.);
+        ${soaked}
       }else col*=1.-wet*.24;
       if(LEVEL==2&&wet>.001&&abs(n.y)<.45&&dist<18.){
         float x=(vP.x+vP.z)*27.,seed=hash(vec2(floor(x),3.));
@@ -660,6 +699,8 @@ export const fragment=`
         col+=night*glow*window*lit*power*(.3+tex.r)*(1.45-1.1*panes)*(1.+2.2*smoothstep(90.,600.,dist));
       }
     }
-    gl_FragColor=vec4(aerial(col,vP,dist,sight,fogColor),1.);
+    shown=col;
+    }
+    gl_FragColor=vec4(aerial(shown,vP,dist,sight,fogColor),1.);
   }`
 

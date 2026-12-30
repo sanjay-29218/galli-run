@@ -9,9 +9,10 @@ function clock(t,precise=false){
   const s=precise?Math.floor(n/100):n
   return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+(precise?'.'+String(n%100).padStart(2,'0'):'')
 }
-const groups={story:'Around town',momo:'Momo',taxi:'Taxi',ring:'Ring Road',gully:'Gully',walk:'On foot',photo:'On foot',flight:'In the air',wonders:'Wonders',flags:'Flags'}
+const groups={story:'Around town',momo:'Momo',taxi:'Taxi',ring:'Ring Road',gully:'Gully',walk:'On foot',photo:'On foot',flight:'In the air',wonders:'Wonders',flags:'Flags'/*two*/,travel:'To the other city'/*one*/}
 function details(m){
-  if(m.kind==='taxi')return 'Pick up a passenger'
+/*two*/  if(m.kind==='travel')return m.price
+/*one*/  if(m.kind==='taxi')return 'Pick up a passenger'
   const info=[m.kind==='photo'?'Photo':groups[m.kind]]
   if(m.vehicle)info.push(label(m.vehicle))
   else if(m.kind==='photo')info.push('on foot')
@@ -20,13 +21,14 @@ function details(m){
 }
 export function jobGroups(list){
   const result=new Map([...new Set(Object.values(groups))].map(k=>[k,[]]))
-  const story='Mina’s kitchen'
+  const story=/*city*/globalThis.POKHARA?'Sunita’s veranda':/*end*/'Mina’s kitchen'
   if(list.some(m=>m.chapter))result.set(story,[])
   for(const m of list){
     const record=!m.unlocked?'After '+m.lockedBy:
       m.score!=null&&!m.done?m.score+' / '+m.steps.length:
       m.medal?medal(m.medal)+' · '+clock(m.best,true):m.done?'Complete':''
-    result.get(m.chapter?story:groups[m.kind]).push({name:m.chapter?m.chapter+' · '+m.title:m.title,ne:m.place,at:m.at,stop:m.at,
+/*city*/    if(m.shelf&&!result.has(m.shelf))result.set(m.shelf,[])
+/*end*/    result.get(/*city*/m.shelf??/*end*/(m.chapter?story:groups[m.kind])).push({name:/*city*/m.part?m.part+' · '+m.title:/*end*/m.chapter?m.chapter+' · '+m.title:m.title,ne:m.place,at:m.at,stop:m.at,
       fact:m.blurb,job:m.kind,record,detail:details(m),locked:!m.unlocked})
   }
   return [...result].sort(([a],[b])=>Number(b===story)-Number(a===story))
@@ -99,7 +101,7 @@ export function jobHUD(jobs,text){
       if(state&&!state.opening)$('toast').hidden=true
     }
     if(state&&!end.hidden)end.hidden=true
-    const flight=state?.kind==='flight'&&state.target&&s
+    const flight=/*city*/(/*end*/state?.kind==='flight'/*city*/||(s?.excursion||s?.beyond)&&state)/*end*/&&state.target&&s
     if(cue.hidden===!!flight)cue.hidden=!flight
     if(!state)return
     marks(state)
@@ -154,7 +156,8 @@ export function jobHUD(jobs,text){
         clearTimeout(timer);stage.classList.add('paid')
         timer=setTimeout(()=>stage.classList.remove('paid'),4500)
       }
-      balance=jobs.money;text('money',cash(balance));text('pauseMoney',cash(balance))
+      balance=jobs.money;if(jobs.work)jobs.work.balance(balance);else text('money',cash(balance))
+      text('pauseMoney',cash(balance))
     }
   }
   // The opening offer and its active instruction replace the old timed

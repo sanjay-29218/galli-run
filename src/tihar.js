@@ -37,7 +37,7 @@ export function tihar(scene,data,index,u,small){
         array.set(n===values.length?values:values.slice(0,n),end)
         buffer.addUpdateRange(end,n);end+=n
       },
-      flush(){geometry.setDrawRange(0,end/6);buffer.needsUpdate=true;obj.visible=end>0}
+      flush(){geometry.setDrawRange(0,end/6);if(end)buffer.needsUpdate=true;obj.visible=end>0}
     }
   }
   const near=stream(small?18000:60000),marks=stream(small?18000:60000,true)

@@ -7,10 +7,14 @@ import {BOUNDS,bikeFooting} from './vehicle-bounds.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {receiveCityShadows} from './sunlight.js'
 import {TILE} from './valley.js'
+import {parkedOn} from './plots.js'
 import {bridge,clear} from './streets-edge.js'
 import {meshContext} from './streets-mesh.js'
 
-const REACH=62,CELL=32,empty=[]
+/*city*/import {parked as kerbRow} from './pokhara/strip.js'
+import {rowOf} from './pokhara/row.js'
+/*end*/
+const REACH=62,FAR=14,CELL=32,empty=[]
 const cellKey=(i,j)=>i*65536+j
 // [model, weight, half-length along street, half-depth toward kerb,
 // collision radius, visible cap, local Z offset of footprint centre].
@@ -114,10 +118,15 @@ function layout(data,index,start,small){
     }
     return true
   }
-  function fill(ti,tj){
+/*city*/  // Lakeside: the closed row of scooters along the kerb (src/pokhara/strip.js).
+  if(globalThis.POKHARA)for(const [x,z,turn,n] of kerbRow(index,l=>ctx.get(l)))
+    add({name:n%5===2?'moto':'scooter',x,z,r:.5,turn,scale:1,y:index.level(x,z),row:n})
+/*end*/  function fill(ti,tj){
     const tag=ti+','+tj
     if(done.has(tag))return
     done.add(tag)
+    // plots: bikes left in yards and on parking ground.
+    if(data.count)for(const [x,z,turn,name] of parkedOn(ti,tj))if(!blocked(x,z,.6)&&!near(x,z,.4)&&!index.inside(x,z,.3))add({name,x,z,r:.5,turn,scale:1,y:index.level(x,z),plot:true})
     for(const lane of index.lanesIn(ti,tj)){
       if(lane.w<2||lane.k<2&&lane.w>=6)continue
       const next=random(lane.id+11),d=Math.sqrt(lane.d2),ux=lane.dx/d,uz=lane.dz/d
@@ -226,16 +235,19 @@ export function props(scene,models,uniforms,data,index,small,flattened=null){
     if(!models[name])continue
     caps[name]=base
     const max=small?Math.ceil(cap*.6):cap
-    kinds[name]={max,meshes:(flattened?flattened[name]:flatten(models[name],uniforms)).map(({geometry,material,finish})=>{
-      const mesh=new T.InstancedMesh(geometry,material,max)
+    const instanced=({geometry,material,finish})=>{
+      const mesh=new T.InstancedMesh(geometry,material,max/*city*/+(globalThis.POKHARA&&!small?7:0)/*end*/)
       mesh.count=0;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.userData.finish=finish;scene.add(mesh);return mesh
-    })}
+    }
+    // plots: bikes further off than FAR take the lighter shape, as those in traffic do.
+    kinds[name]={max,meshes:(flattened?flattened[name]:flatten(models[name],uniforms)).map(instanced),far:models[name].parked?.(1)?.map(instanced),m:0}
   }
   for(const [name,kind] of Object.entries(kinds))if(BIKES[name]){
     const scene=models[name].scene
     kind.axles=['wheel_F','wheel_R'].map(key=>scene?.getObjectByName?.(key)?.getWorldPosition(new T.Vector3()).z)
   }
-  const pitch=new T.Quaternion(),right=new T.Vector3(1,0,0)
+/*city*/  const lined=globalThis.POKHARA&&rowOf(scene,uniforms,small,small?170:640)
+/*end*/  const pitch=new T.Quaternion(),right=new T.Vector3(1,0,0)
   const last=[Infinity,Infinity],m=new T.Matrix4(),q=new T.Quaternion(),up=new T.Vector3(0,1,0),v=new T.Vector3(),k=new T.Vector3()
   // Returns true when the set changed, so the cached shadow map can follow.
   let turn=Q.turn
@@ -253,15 +265,16 @@ export function props(scene,models,uniforms,data,index,small,flattened=null){
   let generation=0
   function fill(p){
     vendors.length=debris.length=0;generation++
-    const found=[],reach=REACH*Q.props,n=Math.ceil(reach/CELL),i0=Math.floor(p[0]/CELL),j0=Math.floor(p[1]/CELL)
+    const found=[],reach=REACH*Q.props/*city*/,span=lined?small?85:Math.max(reach,230*Q.props):reach/*end*/,n=Math.ceil((/*city*/lined?span:/*end*/reach)/CELL),i0=Math.floor(p[0]/CELL),j0=Math.floor(p[1]/CELL)
     for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)for(const s of cells.get(cellKey((i0+i),(j0+j)))??empty){
       const d=Math.hypot(s.x-p[0],s.z-p[1])
-      if(d<reach)found.push([d,s])
+      if(d<reach/*city*/||s.row&&d<span/*end*/)found.push([d,s])
     }
     found.sort((a,b)=>a[0]-b[0])
-    for(const kind of Object.values(kinds))kind.n=0
+    for(const kind of Object.values(kinds))kind.n=kind.m=0
     const used={}
-    for(const [,s] of found){
+/*city*/    if(lined)lined.begin()
+/*end*/    for(const [d,s] of found){
       const options=choice[s.name]
       if(!small&&options&&!s.fixed){
         const name=options[Math.abs(Math.round(41*s.x+17*s.z))%options.length]
@@ -271,8 +284,11 @@ export function props(scene,models,uniforms,data,index,small,flattened=null){
       // Phones and failed packs show a left bike as the light one of its family.
       const as=kinds[s.name]?s.name:BIKES[s.name]?.family,kind=kinds[as],base=caps[as]
       if(!kind)continue
-      if((used[base]??0)>=kind.max)continue
-      used[base]=(used[base]??0)+1
+/*city*/      // The row takes none of the places of other bikes: seven of a kind at arm's length and seven
+      // light ones up to 14 m are the game's own models, the rest the plain shape.
+      const plain=lined&&s.row&&!s.q&&(small||Q.shader<1||d>FAR||((d>4?kind.m:kind.n)>=7))
+/*end*/      if(/*city*/!s.row&&/*end*/(used[base]??0)>=kind.max)continue
+      /*city*/if(!s.row)/*end*/used[base]=(used[base]??0)+1
       if(!s.fly&&!s.q&&!RIDES.includes(s.name)&&s.name!=='sack')vendors.push(s)
       const b=s.box??=shape(s)
       if(s.fallen||s.fixed&&s.dropped)debris.push(b)
@@ -285,12 +301,15 @@ export function props(scene,models,uniforms,data,index,small,flattened=null){
         v.y=y;rotation.multiply(pitch.setFromAxisAngle(right,-slope))
       }
       m.compose(v,rotation,k.setScalar(s.scale))
-      for(const mesh of kind.meshes){mesh.setMatrixAt(kind.n,m);mesh.userData.finish?.(kind.n,s)}
+/*city*/      if(plain){lined.put(m,s);s.drawn=generation;continue}
+/*end*/      const far=kind.far&&d>(s.plot?10:/*city*/s.row?4:/*end*/FAR),at=far?kind.m++:kind.n++
+      for(const mesh of far?kind.far:kind.meshes){mesh.setMatrixAt(at,m);mesh.userData.finish?.(at,s)}
       s.drawn=generation
-      kind.n++
     }
-    for(const kind of Object.values(kinds))for(const mesh of kind.meshes){mesh.count=kind.n;mesh.visible=kind.n>0;mesh.instanceMatrix.needsUpdate=true}
-  }
+    const show=(set,n)=>{for(const mesh of set??[]){mesh.count=n;mesh.visible=n>0;if(n)mesh.instanceMatrix.needsUpdate=true}}
+    for(const kind of Object.values(kinds)){show(kind.meshes,kind.n);show(kind.far,kind.m)}
+/*city*/    if(lined)lined.end()
+/*end*/  }
   function drop(s){const list=cells.get(cellKey(Math.floor(s.x/CELL),Math.floor(s.z/CELL)));const i=list?.indexOf(s);if(i>=0)list.splice(i,1)}
   // Everything within reach, nearest first.
   function around(x,z,reach,names){
@@ -301,7 +320,9 @@ export function props(scene,models,uniforms,data,index,small,flattened=null){
     }
     return out.sort((a,b)=>a[0]-b[0]).map(o=>o[1])
   }
-  const ride=(x,z)=>around(x,z,1.5,RIDES)[0]??null
+  // A toppled bike can settle sideways against the curb. Measure the
+  // rider's reach to its actual resting footprint, as for a walking collision.
+  const ride=(x,z)=>around(x,z,3,RIDES).find(s=>s.fallen?contact(s.box,x,z,null,1.5):Math.hypot(s.x-x,s.z-z)<1.5+s.r)??null
   function take(s){
     const i=flying.indexOf(s)
     if(i>=0)flying.splice(i,1)

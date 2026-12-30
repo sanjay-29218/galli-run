@@ -12,8 +12,9 @@ const sign="Yatra, 'Kohinoor Devanagari', 'Noto Sans Devanagari', Barlow, serif"
 const read='DM, system-ui, sans-serif'
 // What the row of symbols on the map switches on and off.
 const KINDS=[['temple','temple','Temples'],['square','palace','Squares'],['market','market','Markets'],['sight','viewpoint','Sights'],
-  ['job','delivery','Jobs'],['ride','heli','Rides'],['friend','friend','Friends']]
-const STORE='galli-map-hidden'
+  ['job','delivery','Jobs'],['ride','heli','Rides'],['game','football','Games'],['friend','friend','Friends']]
+/*city*/if(globalThis.POKHARA){KINDS.splice(-2,1);KINDS.splice(1,1,['service','hospital','Services'])}
+/*end*/const STORE='galli-map-hidden'
 export function filters(box,changed){
   let hidden=new Set()
   try{hidden=new Set(JSON.parse(localStorage.getItem(STORE))??[])}catch{}

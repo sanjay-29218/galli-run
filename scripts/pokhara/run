@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+export GALLI_CITY=pokhara
+exec node --import ./scripts/pokhara/register.mjs "$@"

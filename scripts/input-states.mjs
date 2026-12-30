@@ -1,12 +1,13 @@
 // Exercise the real keyboard listeners with a stopped simulation. Advance
 // it explicitly so recovery from a knockout cannot race a slow driver.
 import assert from 'node:assert/strict'
-import {gameURL,openBrowser,standIn} from './headless.mjs'
+import {gameURL,openBrowser,standIn,undrawn,waitForCity} from './headless.mjs'
 const b=await openBrowser(),errors=[]
 b.on('context',c=>c.setDefaultTimeout(120000))
 try{
   const p=await b.newPage({viewport:{width:1280,height:720}})
   p.on('pageerror',e=>errors.push(e.message))
+  if(process.env.GALLI_GPU==='software'){await p.addInitScript(undrawn);await p.addInitScript(waitForCity)}
   await p.addInitScript(standIn)
   // Load the full adult crowd used by play-fight before freezing frames.
   await p.addInitScript(()=>localStorage.setItem('galli-settings',JSON.stringify({quality:'high'})))
@@ -84,10 +85,13 @@ try{
         button('camera').click()
         expect(galliWhere().view===(view+i)%4,'camera')
       }
-      for(const id of ['info','credits']){
-        button(id).click();expect(button('guide').open,id)
-        button('dismiss').click();expect(!button('guide').open,'dismiss')
-      }
+      const osm=document.querySelector('a[href="https://www.openstreetmap.org/copyright"]')
+      expect(osm&&!osm.getClientRects().length&&!button('credits').getClientRects().length,'no playing credit')
+      button('info').click();expect(button('guide').open,'info')
+      button('settingsBtn').click();expect(button('options').open,'settings')
+      button('credits').click();expect(button('sources').open&&osm.getClientRects().length,'credits')
+      button('sources').close()
+      button('dismiss').click();expect(!button('guide').open,'dismiss')
       button('minibtn').click();expect(galliWhere().map,'minibtn')
       button('mapBtn').click();expect(!galliWhere().map,'mapBtn')
       if(state==='taxi'){

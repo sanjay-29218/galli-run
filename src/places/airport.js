@@ -42,10 +42,23 @@ for(let i=0;i<boundary.length;i++){
   }else fence.push(p)
 }
 fence.push(T(-44,192),T(-32,192),null,T(-19,192),T(0,184))
+// A gate in the fence wherever a mapped way crosses it: where, and how wide.
+const gates=[[4138,2017.8,5.4],[4900.6,365.1,3.4],[5462.3,446.4,5.4],[5517,-513,5.4],[5827.5,-349.1,5.4],[5858.7,32.1,3.4]]
+const gateposts=[]
+for(const [x,z,w] of gates)for(let i=1;i<fence.length;i++){
+  const p=fence[i-1],q=fence[i]
+  if(!p||!q)continue
+  const l=distance(p,q),f=frame(p,bearing(p,q)),u=((x-p[0])*(q[0]-p[0])+(z-p[1])*(q[1]-p[1]))/l
+  if(u<w/2||u>l-w/2||distance(f(u,0),[x,z])>1)continue
+  const ends=[f(u-w/2,0),f(u+w/2,0)]
+  gateposts.push(...ends.map(p=>[p,bearing(p,q)]))
+  fence.splice(i,0,ends[0],null,ends[1])
+  break
+}
 const solids=[domestic,...halls.map(h=>rect(T,...h)),...hangars.map(([x,z,w,d])=>rect(frame([x,z],shedAngle),w/2,d/2,w,d))]
 // Islands sit on the terminal side of the longitudinal public walkway.
 const counters=[15,31,39,55,63,79,103,151]
-const benches=[24,52,70,96,120,142,165],carts=[10,58,75,111,158]
+const benches=[24,52,70,96,120,142,165],carts=[10,58,75,114.7,158]
 for(const z of counters)solids.push(rect(T,-3.05,z,1.4,5.65))
 for(const z of benches)solids.push(rect(T,-13.2,z,.72,3.18))
 for(const z of carts)solids.push(rect(T,-13.2,z,1.3,1.5))
@@ -53,6 +66,7 @@ for(let i=1;i<fence.length;i++){
   const p=fence[i-1],q=fence[i]
   if(p&&q)solids.push(rect(frame(p,bearing(p,q)),distance(p,q)/2,0,distance(p,q),.35))
 }
+for(const [p,a] of gateposts)solids.push(rect(frame(p,a),0,0,.5,.5))
 const stands=[[152,-221,.61,0x457c79],[152,-178,.61,0xb45842],[152,-135,.61,0x495d88],
   [155,-84,1,0x43777e],[155,-23,1,0xb95747],[158,47,1.63,0x426889],[158,119,1.63,0x944859],
   [155,191,1,0xc27b44],[155,267,1.63,0x48776e],[155,333,1,0x5d5081]]
@@ -160,7 +174,7 @@ let art
 function section(name,at,radius,far,capacity,lo,hi){
   function* paint(b,d){
     art??=civic.airportArt({T,angle,frame,rect,distance,bearing,faces,paving,domestic,boundary,halls,hangars,
-      shedAngle,fence,counters,benches,carts,beds,entry,gate,stands,statue})
+      shedAngle,fence,gateposts,counters,benches,carts,beds,entry,gate,stands,statue})
     yield* art[name](b,d,rich,lo,hi)
   }
   return {name:airport.name,at,radius,far,paint,draw:withStatues(paint,capacity)}

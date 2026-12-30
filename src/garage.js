@@ -4,7 +4,7 @@
 const ink='#17110e'
 const wheel=(x,y,r,rim='#b9bdc0')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${ink}"/><circle cx="${x}" cy="${y}" r="${r*.62}" fill="${rim}"/><circle cx="${x}" cy="${y}" r="${r*.44}" fill="#5a5450"/><circle cx="${x}" cy="${y}" r="${r*.15}" fill="${rim}"/>`
 const shadow=(x,w)=>`<ellipse cx="${x}" cy="83" rx="${w}" ry="3.5" fill="#0006"/>`
-const jacket=(base,shade,light,trim)=>`
+export const jacket=(base,shade,light,trim)=>`
 <path d="M60 14V10a3.5 3.5 0 1 1 3.5 3.5" fill="none" stroke="#d8cab0" stroke-width="1.8" stroke-linecap="round"/>
 <path d="M60 14L38 25H82Z" fill="none" stroke="#c49a4a" stroke-width="2.6" stroke-linejoin="round"/>
 <path d="M48 18C40 21 32 23 28 28C23 35 19 54 16 70L29 74L36 50V82H84V50L91 74L104 70C101 54 97 35 92 28C88 23 80 21 72 18L60 24Z" fill="${base}"/>
@@ -18,7 +18,7 @@ const sticker=inside=>`<g transform="rotate(-7 60 46)"><circle cx="61.5" cy="48"
 <path d="M36 23.5A33 33 0 0 1 60 13" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></g><path d="M52 8L69 6L70 15L53 17Z" fill="#e9dcbc" opacity=".82"/>`
 const eight=shape=>Array.from({length:8},(_,i)=>`<g transform="rotate(${i*45} 60 46)">${shape}</g>`).join('')
 
-const pictures={
+export const pictures={
   teal:jacket('#17808a','#0f626c','#3fb0b4','#f7b71d'),
   saffron:jacket('#e08a1c','#b9660f','#f9bd55','#a52116'),
   shell:`<ellipse cx="60" cy="79" rx="38" ry="4" fill="#0006"/>

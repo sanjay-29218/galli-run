@@ -68,7 +68,7 @@ function rests(x,y,z,append){
 
 // Fast skinning into pre-sized Float32Arrays using the skeleton's boneMatrices directly,
 // matching SkinnedMesh.getVertexAttribute('position'|'normal') + applyMatrix4(mesh.matrixWorld).
-function skinMesh(mesh,g,tag,kind,role,out,onlyPosNorm){
+export function skinMesh(mesh,g,tag,kind,role,out,onlyPosNorm){
   mesh.skeleton.update()
   const bm=mesh.skeleton.boneMatrices,bind=mesh.bindMatrix.elements,inv=mesh.bindMatrixInverse.elements
   const mw=mesh.matrixWorld.elements,a=g.attributes
@@ -140,7 +140,7 @@ function skinMesh(mesh,g,tag,kind,role,out,onlyPosNorm){
 
 // All indices reference the same skinned buffers at each LOD. Pull just
 // the indices of the selected level, then bake with the actual skin weights.
-function bakePrep(source,kind,role,lit){
+export function bakePrep(source,kind,role,lit){
   const body=clone(source.scene),parts=[]
   body.traverse(o=>{if(o.isSkinnedMesh)parts.push(o)})
   const meshes=parts.filter((o,i)=>parts.findIndex(q=>q.material===o.material)===i)
@@ -230,7 +230,7 @@ function bakeFrom(prep,kind,role,lit,onlyPosNorm=false){
 
 // Region tags select body, face, cutout hair, textile, shell and
 // hardware. Apply the garment dye before lighting, preserving exposed skin.
-function riderMaterial(maps,lit,kind){
+export function riderMaterial(maps,lit,kind){
   const mat=receiveCityShadows(new T.MeshLambertMaterial({map:maps[0],side:T.DoubleSide,vertexColors:true}),lit)
   const patch=mat.onBeforeCompile
   mat.customProgramCacheKey=()=>'seats-2-'+kind

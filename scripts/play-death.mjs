@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {openBrowser,capturePage} from './headless.mjs'
 import {valley} from './load.mjs'
+import {stageBystanders} from './melee-fixture.mjs'
 import {cityIndex} from '../src/spatial.js'
 import {places} from '../src/places/index.js'
 process.env.GALLI_GPU??='metal'
@@ -11,17 +12,28 @@ const out='checks/death',index=cityIndex(valley(),places)
 mkdirSync(out,{recursive:true})
 const browser=await openBrowser()
 try{
-  const page=await capturePage(browser,1140,720),errors=[]
+  const page=await capturePage(browser,1140,720,false,true),errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   const run=(fn,arg)=>page.evaluate(fn,arg),key=k=>page.keyboard.press(k)
   const step=n=>run(n=>__probe.combatStep(n),n)
-  const shot=name=>page.screenshot({path:out+'/'+name+'.png',animations:'disabled'})
+  // Only CPU rasterisation is deferred between measured poses. Keep
+  // every step, including the passage through the resting crowd.
+  const paint=()=>run(()=>{window.paintView=true})
+  const shot=async name=>{
+    await page.screenshot({path:out+'/'+name+'.png',animations:'disabled'})
+    await run(()=>{window.paintView=false})
+  }
   const programs=await run(()=>{
     __probe.manualFrames(true)
     document.getElementById('mouseLook').click()
     window.place=(kind,x,z,yaw,job=null)=>{
-      const w=__probe.walkers().find(w=>w.kind===kind&&!w.job&&!w.dead&&!w.hidden&&!w.fight&&(kind!=='M02'||w.id%3!==1))
+      // An M02, M03 or F03 can be an elder. Preserve that protection and
+      // stage a different adult of the same strength when none is available.
+      const pool=__probe.walkers(),other={M02:'M08',M03:'M07',F03:'F08'}[kind]
+      const free=w=>!w.role&&!w.entry&&!w.job&&!w.dead&&!w.hidden&&!w.fight&&!w.worshipper&&(kind!=='M02'||w.id%3!==1)
+      const w=pool.find(w=>w.kind===kind&&free(w)&&(!other||w.elder===false))??
+        (other&&pool.find(w=>w.kind===other&&free(w)))
       if(!w)throw Error('No '+kind)
       Object.assign(w,{live:true,job,still:true,sleep:false,stuck:true,newPose:true,at:[x,z],pos:[x,z],yaw,
         task:null,twist:0,hop:0,off2:[0,0],jump:0,shove:[0,0],reaction:null,cross:null,kerb:0,paved:false})
@@ -96,12 +108,14 @@ try{
     }
     let state
     for(let i=0;i<55;i++){
+      if(!ride)await run(stageBystanders,false)
       state=await step(ride?1:2)
       if(state.bodies.length)break
     }
     assert(state.bodies.length,name+' '+JSON.stringify(state))
     assert(!state.foes.length)
     if(name==='punch')assert.equal(state.hero.action,'right')
+    await paint()
     state=await step(ride?1:5)
     assert(state.blood.spray>0)
     await shot(name+'-contact')
@@ -112,6 +126,7 @@ try{
       await run(()=>__probe.velocity(0))
     }
     await step(60)
+    await paint()
     await run(name=>{
       const {x,z,y,dx,dz}=actor.dead,g=__probe
       if(name==='wall'){g.look([x-1,y+1.54,z+2.63],[x,y+.14,z]);return}
@@ -120,15 +135,16 @@ try{
     },name)
     await shot(name+'-rest')
     const rest=await pose(name)
+    await paint()
     state=await step(480)
     assert(state.bodies[0].rest&&state.blood.pools>0)
     assert.deepEqual(await pose(name+' 8s'),rest)
     await shot(name+'-8s')
     assert.equal(await run(()=>__probe.info().stats.programs),startPrograms)
   }
-  await kill('punch',-250,238,'M02',Math.PI)
+  await kill('punch',-248,234,'M02',Math.PI)
   await kill('combo',-254,204,'M02',Math.PI)
-  await kill('kick',-250,238,'F03',Math.PI*.5)
+  await kill('kick',-248,234,'F03',Math.PI*.5)
   await kill('wall',-323,198.45,'M02',Math.PI)
   await kill('taxi',-249,232,'F03',0,false,0,'taxi')
   await run(()=>document.getElementById('blood').click())
@@ -137,6 +153,7 @@ try{
   const off=await step(7)
   assert.equal(off.bodies.length,1,JSON.stringify(off));assert.deepEqual(off.blood,{spray:0,marks:0,pools:0})
   await run(()=>__probe.velocity(0));await step(160)
+  await paint()
   await run(()=>{const {x,y,z}=actor.dead;__probe.look([x+1.9,y+3,z+1.7],[x,y+.15,z])})
   await shot('blood-off')
   assert(await run(()=>actor.dead&&!actor.stained))
@@ -159,7 +176,7 @@ try{
     const g=__probe,all=g.walkers()
     for(const w of all)if(w.live&&!w.job&&Math.hypot(w.pos[0]+254,w.pos[1]-226)<11)w.live=false
     const roles=['M02','F03','M08','M17','F06','M03']
-    const witnesses=place('F08',-253,223,1)
+    const witnesses=place('F02',-253,223,1)
     for(let i=0;i<6;i++){
       const x=-254+i*1.63,z=226+(i%2)*1.1
       window.actor=place(roles[i],x,z,i*.83)
@@ -168,6 +185,7 @@ try{
       g.velocity(0);g.combatStep(8)
     }
     g.combatStep(78)
+    window.paintView=true
     g.look([-248.5,7.65,227.6],[-248.25,.15,221.92])
     return {shocked:witnesses.reaction?.shock,scared:witnesses.lastLine,bodies:g.combat().bodies}
   })
@@ -189,6 +207,7 @@ try{
   })
   console.log('Passage',passage)
   assert(passage.min>.38&&passage.passed>1)
+  await paint()
   assert.equal((await step(3800)).bodies.length,6)
   await shot('six-passing')
   await run(()=>{const g=__probe;g.look(null);g.mount('taxi',[-249,280],Math.PI);g.combatStep(3)})
@@ -196,7 +215,7 @@ try{
   assert(await run(()=>__probe.walkers().every(w=>!w.dead&&!w.stained)))
   await key('r')
   assert.equal((await step(1)).blood.marks,0)
-  await kill('moto',-250,238,'M02',Math.PI*.5,true,1,'moto')
+  await kill('moto',-248,234,'M02',Math.PI*.5,true,1,'moto')
   await kill('asan',315,-159,'M02',Math.PI,false,1)
   await kill('steps',-1760.55,-975.22,'M02',Math.PI)
   await page.setViewportSize({width:390,height:844})

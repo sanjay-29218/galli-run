@@ -8,7 +8,9 @@ function shell(name,lod){
   if(cache.has(key))return cache.get(key)
   carvingsData??=globalThis.galliBlobSync?.('carvings')
   // Base64 from the source file, plain bytes in the built game.
-  const [n,data]=carvingsData[name][lod],bytes=typeof data==='string'?Uint8Array.from(atob(data),c=>c.charCodeAt(0)):data.slice()
+  const levels=carvingsData[name]
+  if(!levels[lod])return shell(name,2)
+  const [n,data]=levels[lod],bytes=typeof data==='string'?Uint8Array.from(atob(data),c=>c.charCodeAt(0)):data.slice()
   const mesh={n,pos:new Int16Array(bytes.buffer,0,n*6),normal:new Int8Array(bytes.buffer,0,n*12),indices:new Uint16Array(bytes.buffer,n*12)}
   cache.set(key,mesh)
   return mesh

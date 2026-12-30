@@ -19,21 +19,24 @@ CITIES = {
     # lon0, lat0, metres per degree, height of zero, then grids [name, cell, x0, z0, w, h, keep-out of the finer grid]
     'kathmandu': dict(lon=85.309, lat=27.706, kx=98627.5, kz=110814.7, zero=1315, eyes=[(-3600, 13000, -4700, 6000), (15, 200, 1600)],
         grids=[['rim', 32, -20480, -20480, 1536, 1280], ['range', 64, -90112, -106496, 3200, 1344], ['far', 256, -126976, -118784, 1136, 704]]),
-    'pokhara': dict(lon=83.9685, lat=28.2096, kx=98157.0, kz=110820.0, zero=790, eyes=[(-4000, 6000, -4000, 5000), (15, 200, 1600)],
-        grids=[['range', 48, -36864, -55296, 1408, 1280]]),
+    'pokhara': dict(lon=83.9685, lat=28.2096, kx=98170.9, kz=110822.8, zero=794.5, eyes=[(-4000, 6000, -4000, 5000), (15, 200, 1600)],
+        grids=[['rim', 32, -15360, -15360, 960, 960], ['range', 48, -36864, -55296, 1408, 1536]]),
 }
 
 # The radar model rounds the sharpest tips by up to 200 m. Known summits are drawn up to their
 # surveyed height, within half a kilometre of the highest point the model has there.
 SUMMITS = [(28.2563, 85.5172, 7227), (28.1739, 85.7794, 6966), (28.3925, 85.1272, 7422), (27.9560, 86.3360, 7134),
            (27.9881, 86.9250, 8849), (28.4950, 83.9494, 6993), (28.5181, 83.8061, 7219), (28.5358, 84.1217, 7937),
-           (28.5497, 84.5597, 8163), (28.4367, 84.6403, 7893), (28.5956, 83.8203, 8091)]
+           (28.5497, 84.5597, 8163), (28.4367, 84.6403, 7893), (28.5956, 83.8203, 8091),
+           (28.5850, 83.9900, 7555), (28.5400, 84.0800, 7525), (28.4900, 84.1900, 6983)]
 
 
 def sharpen(mos):
     mos = np.array(mos)
     for lat, lon, true in SUMMITS:
         i, j = int((29-lat)*3600), int((lon-83)*3600)
+        if i+45 > mos.shape[0] or j+45 > mos.shape[1]:
+            continue  # a city's own smaller mosaic (scripts/pokhara/range.mjs)
         part = mos[i-22:i+23, j-22:j+23]
         a, b = np.unravel_index(part.argmax(), part.shape)
         i, j = i-22+a, j-22+b

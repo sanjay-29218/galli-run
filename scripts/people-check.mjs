@@ -1,11 +1,11 @@
 // Walks, jogs and stands in real crowds: nobody may pass through the player, a wall or each other.
 //   GALLI_OUT=build.html node scripts/people-check.mjs [outDir]
 process.env.GALLI_GPU??='metal'
-const {openBrowser,capturePage}=await import('./headless.mjs')
+const {openBrowser,playPage}=await import('./headless.mjs')
 const out=process.argv[2],b=await openBrowser();let bad=0
 const spots=[['New Road',[455,668]],['Asan',[300,-160]],['Patan',[1590,3600]],['Thamel',[197,-997]],['Boudha',[5228,-1625]],['Bhaktapur',[11773,3765]]].filter(s=>!process.argv[3]||process.argv[3].split(',').includes(s[0]))
 try{
-  const p=await capturePage(b,1000,640)
+  const p=await playPage(b,1000,640)
   const device=await p.context().newCDPSession(p)
   await device.send('Emulation.setTouchEmulationEnabled',{enabled:true})
   const touch=(type,y)=>device.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:284,y}]:[]})

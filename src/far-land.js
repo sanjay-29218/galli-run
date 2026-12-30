@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {gunzipSync} from 'fflate'
-import {air} from './range/air.js'
+/*city*/import {pokharaLand} from './pokhara/green.js'
+/*end*/import {air} from './range/air.js'
 import packed from './far-heights.js'
 import {LAND,vec,num} from './land-tone.js'
 
@@ -22,7 +23,20 @@ export function valleyGrid(noise){
     map[k*4+2]=raw[count+k]
     map[k*4+3]=(rng=Math.imul(1664525,rng)+1013904223)>>>24
   }
-  const tex=new T.DataTexture(map,n,n)
+/*city*/  // Pokhara: 128 and more are roofs, less than 128 are the mapped woods, for every material.
+  if(globalThis.POKHARA){
+    const cover=globalThis.galliPack?.cover
+    for(let k=0;k<count;k++){
+      let wood=0
+      if(cover)for(let b=0;b<4;b++)for(let a=0;a<4;a++){
+        const i=((k%n)*80+a*20+10-5440+6016)>>3,j=((k/n|0)*64+b*16+8-7680+8192)>>3
+        if(i>=0&&j>=0&&i<1792&&j<2176&&cover[4*(i+j*1792)+3]>200)wood++
+      }
+      const roofs=map[k*4+1]
+      map[k*4+1]=roofs>25?128+(roofs>>1):Math.max(0,128+(roofs>>1)-wood*8)
+    }
+  }
+/*end*/  const tex=new T.DataTexture(map,n,n)
   tex.wrapS=tex.wrapT=T.RepeatWrapping
   tex.generateMipmaps=true;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter
   tex.needsUpdate=true
@@ -33,7 +47,7 @@ export function valleyGrid(noise){
 // coordinates, haze and lighting on the last city tile and on the relief (src/range/look.js).
 export const landColour=`
 float surveyMargin(vec2 p){
-  vec2 edge=min(p-vec2(-3649.,-4876.),vec2(13216.,6206.)-p);
+  /*city*/${globalThis.POKHARA?'vec2 rim=min(p-vec2(-5743.,-7802.),vec2(8001.,8821.)-p);return min(rim.x,rim.y);':''}/*end*/vec2 edge=min(p-vec2(-3649.,-4876.),vec2(13216.,6206.)-p);
   return min(min(edge.x,edge.y),max(6805.-p.x,min(p.y-1219.,5430.-p.y)));
 }
 uniform sampler2D vapour;
@@ -60,7 +74,7 @@ vec3 planned(vec2 g,vec2 over,vec2 deep,bool flat1){
   return textureLod(scans,at,size).rgb;
 }
 #endif
-// Fields, woods, farms and towns without light. lamps: what burns there after dark.
+/*city*/${globalThis.POKHARA?pokharaLand:`/*end*/// Fields, woods, farms and towns without light. lamps: what burns there after dark.
 // trace: how open, how wet the ground is, for the mist.
 vec3 country(vec3 p,vec3 normal,float dist,out vec3 lamps,out vec2 trace){
   vec2 uv=(p.xz-vec2(4800.,512.))/vec2(20480.,16384.)+.5;
@@ -185,4 +199,4 @@ vec3 valley(vec3 p,vec3 normal,vec3 haze,float dist){
   vec3 land=country(p,normal,dist,lamps,trace)*(bounce+direct*max(0.,dot(normal,solarDir)))+lamps*afterDark;
   vec4 way=airBetween(p.y,dist,(p-cameraPosition)/max(.01,dist),haze,.4+.7*trace.x+.8*trace.y);
   return land*way.a+way.rgb;
-}`
+}/*city*/`}/*end*/`

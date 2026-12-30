@@ -70,8 +70,10 @@ const whiteShrine=offset(palace,5.21,-28.36),mulShrine=offset(palace,8.6,27.6)
 block(whiteShrine,3.88);block(mulShrine,1.54)
 for(const s of signs){
   block(offset(hiti,0,6.66*s),13.54,.45)
-  block(offset(hiti,-6.55,s*4),.45,5.24)
 }
+// The way down lies where the mapped path comes in (OSM 40478), beside the middle.
+const mouth=[-.6,2.6]
+for(const [a,c] of [[-6.62,mouth[0]],[mouth[1],6.62]])block(offset(hiti,-6.55,(a+c)/2),.45,c-a)
 block(offset(hiti,6.55,0),.45,13.2)
 block(offset(hiti,5.44,0),2,6.3)
 // Facade frames for the close work: +v looks out of the wall.
@@ -617,7 +619,7 @@ function* draw(b,detail){
   b.flat(square(hiti,13.16,13.33),.103,0x887f70,33,undefined,1.7)
   for(const i of sides){
     const s=face(hiti,i)
-    const parts=i===2?[[-6.6,-1.38],[1.38,6.6]]:[[-6.6,6.6]]
+    const parts=i===2?[[-6.6,-mouth[1]],[-mouth[0],6.6]]:[[-6.6,6.6]]
     for(const [a,c] of parts){
       const f=offset(s,i%2?6.66:6.55,(a+c)/2)
       slab(f,.43,c-a,0,1.01,brick,37)
@@ -628,7 +630,7 @@ function* draw(b,detail){
   if(detail){
     slab(offset(hiti,5.64,0),1.44,6.1,0,1.13,ash)
     for(const k of signs)for(let j=0;j<3;j++){
-      slab(offset(hiti,-6.03+.27*j,k*(1.72+.31*j)),1.46,.67,0,.28+.26*j,stone)
+      slab(offset(hiti,-6.03+.27*j,(mouth[0]+mouth[1])/2+k*(1.94+.31*j)),1.46,.67,0,.28+.26*j,stone)
     }
     b.flat(square(hiti,8.32,7.63),.132,0x55584f,33,undefined,1.1)
     for(const v of [-2,0,2]){
@@ -805,7 +807,17 @@ function* spouts(b){
   const c=life(b,offset(hiti,-3.2,-4.4)),w=0xe8e2d4;c.box(0,0,1.9,1.9,.1,.3,0xa89e90,53);c.box(0,0,1.6,1.6,.4,.22,w,51);c.box(0,0,1.36,1.36,.62,.2,w,51);c.box(0,0,1.08,1.08,.82,.42,w,51);c.box(0,0,1.26,1.26,1.24,.1,w,51)
   c.turned(0,0,1.34,1,[[.5,0],[.52,.18],[.4,.42],[.18,.54],[.15,.56]],w,51,14);c.box(0,0,.3,.3,1.88,.16,w,51);c.turned(0,0,2.04,.62,[[.24,0],[.2,.25],[.13,.6],[.17,.64],[.06,.72],[0,1]],oldGold,56,9)
   for(const i of sides){const m=life(b,offset(hiti,-3.2,-4.4,i*tau/4));m.panel(0,.56,.34,.86,.36,0x2a2320);m.deity(0,.6,.86,.34,oldGold,56,1);m.altar(0,1.05,.1,.5,i)}yield
-  for(const i of sides){const m=life(b,face(hiti,i));m.wear(0,6.35,12.4,.2,.6,14);for(let k=0;k<6;k++)m.tuft(-5.4+k*2.1,6.6,1.15,.8,i+k)}
+  for(const i of sides){
+    // Here +v faces the wall, so the west side is a quarter turn. Keep
+    // mortar patches and plants on the two remaining sections of masonry.
+    const m=life(b,face(hiti,i))
+    const parts=i===1?[[-6.2,mouth[0]],[mouth[1],6.2]]:[[-6.2,6.2]]
+    for(const [a,c] of parts)m.wear((a+c)/2,6.35,c-a,.2,.6,Math.round((c-a)*14/12.4))
+    for(let k=0;k<6;k++){
+      const u=-5.4+k*2.1
+      if(i!==1||u<mouth[0]-.4||u>mouth[1]+.4)m.tuft(u,6.6,1.15,.8,i+k)
+    }
+  }
 }
 // Craft shops under the great bell and the flower-pot pond south of it.
 function* bellMarket(b){

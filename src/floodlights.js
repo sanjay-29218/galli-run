@@ -8,10 +8,11 @@ import {places} from './places/index.js'
 const focus={
   'Swayambhunath':[2,17],'Boudhanath':[3,32],'Dharahara':[4,16],
   'Narayanhiti Palace Museum':[5,106,894,-974],'Singha Durbar':[6,112,1488,892],
-  'Dasharath Rangasala':[7,134,580,1217],'Rani Pokhari':[8,16],
+  'TU International Cricket Ground, Kirtipur':[7,104],'Dasharath Rangasala':[7,134,580,1217],'Rani Pokhari':[8,16],
   'Pashupatinath':[9,65],'Siddha Pokhari':[0,0],'Tribhuvan International Airport':[0,0]
 }
-const profile=p=>focus[p.name]??[1,Math.min(p.radius,112)]
+/*city*/// Pokhara's lakeside is lit by its own lamps (`flood:[0,0]` on the place).
+/*end*/const profile=p=>focus[p.name]??/*city*/p.flood??/*end*/[1,Math.min(p.radius,112)]
 export function floodMaterial(base,p){
   const [kind,r,x=p.at[0],z=p.at[1]]=profile(p)
   if(!kind||!base.isShaderMaterial)return base

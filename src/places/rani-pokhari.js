@@ -21,7 +21,12 @@ const schools=[
 ]
 const tower=frame(771.1,-167.15,.264),statue=frame(629,-130.2,.027)
 const chapels=banks.map(b=>frame(...b.p(1,1),b.a))
-const solids=[rect(shrine,8,8),rect(statue,3.1,4.3),
+// The west door of the shrine stands open, as on the day of Bhai Tika: the causeway and its path
+// (OSM 871, 2099) lead into the chamber. One outline for the walls drawn and the walls felt.
+const room={door:1.68,sill:-3.45,side:2.55,back:.15,floor:2.76,lintel:6.12,ceiling:6.4}
+const sanctum=[[-4,-4],[4,-4],[4,4],[-4,4],[-4,room.door],[room.sill,room.door],[room.sill,room.side],[room.back,room.side],
+  [room.back,-room.side],[room.sill,-room.side],[room.sill,-room.door],[-4,-room.door]]
+const solids=[sanctum.map(q=>shrine.p(...q)),rect(statue,3.1,4.3),
   ...chapels.map(f=>rect(f,3.6,3.6)),...schools.map(f=>rect(f,f.w,f.d))]
 for(let i=0;i<4;i++){
   const b=banks[i],prev=banks[(i+3)%4],a=prev.p(prev.l,-prev.strip),c=b.p(0,-b.strip)
@@ -177,8 +182,45 @@ function* draw(B,detail){
     B.lathe(...shrine.p(u,v),[[.87,3.94],[.81,4.18],[.53,4.39],[.24,4.88]],white,50,detail?20:6,3)
     B.drum(...shrine.p(u,v),4.88,.25,.66,gold,56,0,detail?14:8)
   }
-  box(shrine,0,0,8,8,2.76,4.24,brick,59)
+  // Brick outside, limewash within; over the door and the chamber the wall is whole again.
+  const wide=(a,c)=>Math.hypot(a[0]-c[0],a[1]-c[1])
+  sanctum.forEach((a,i)=>{
+    const c=sanctum[(i+1)%12],inner=i>3&&i<11
+    B.wall(shrine.p(...a),shrine.p(...c),2.76,inner?room.ceiling:7,inner?0xe9dcc3:brick,inner?50:59,wide(a,c)/(inner?3:1.6),(inner?3.64:4.24)/(inner?3:1.6))
+  })
+  {
+    const at=(u,v)=>shrine.p(u,v),{door,sill,side,back,floor,lintel,ceiling}=room
+    B.wall(at(-4,door),at(-4,-door),lintel,7,brick,59,2.1,.55)
+    B.wall(at(sill,door),at(sill,-door),lintel,ceiling,0xe9dcc3,50,1.1,.1)
+    B.flat([at(-4,-door),at(sill,-door),at(sill,door),at(-4,door)],lintel,0x795844,30)
+    B.flat([at(sill,-side),at(back,-side),at(back,side),at(sill,side)],ceiling,0xd9c9a8,50,undefined,3)
+    B.flat([at(-4,-door),at(sill,-door),at(sill,door),at(-4,door)],floor+.025,trim,54,undefined,2)
+    B.flat([at(sill,-side),at(back,-side),at(back,side),at(sill,side)],floor+.025,0xd8b49c,54,undefined,2)
+    // The altar fills the back wall: its front is the wall of the chamber.
+    if(detail){
+      const west=frame(...shrine.p(back,0),shrine.a+pi/2)
+      box(west,0,.07,3.6,.16,floor,.95,0xb9573f,59,53)
+      box(west,0,.1,3.8,.24,floor+.95,.09,white,52)
+      for(const s of [-1,1])box(west,s*1.5,.07,.24,.14,floor+1.04,1.9,gold,27)
+      box(west,0,.07,3.4,.16,floor+2.94,.3,gold,28)
+      B.wall(west.p(-1.38,.03),west.p(1.38,.03),floor+1.04,floor+2.94,0x8f2f28,50,.9,.6)
+      // Balgopaleshwar: the linga of the shrine under its gilded canopy.
+      box(west,0,.12,1.1,.3,floor+1.04,.14,0x5d5852,53)
+      B.lathe(...west.p(0,.2),[[.3,floor+1.18],[.33,floor+1.26],[.2,floor+1.32],[.19,floor+1.32],[.19,floor+1.72],[.14,floor+1.86],[0,floor+1.92]],0x4c4843,53,18,1)
+      B.lathe(...west.p(0,.2),[[.2,floor+1.38],[.215,floor+1.41],[.2,floor+1.44]],gold,56,18,1)
+      B.lathe(...west.p(0,.2),[[.34,floor+2.36],[.3,floor+2.46],[.1,floor+2.6],[0,floor+2.78]],gold,56,14,1)
+      for(const s of [-1,1]){
+        B.drum(...west.p(s*.95,.13),floor+1.04,.06,.2,gold,56,.04,8)
+        B.drum(...west.p(s*.95,.13),floor+1.24,.03,.07,0xffd89a,89,.01,6)
+      }
+      B.drum(...at((sill+back)/2,0),ceiling-.62,.012,.62,dark,56,.012,5)
+      B.drum(...at((sill+back)/2,0),ceiling-.86,.16,.24,0xffe3a4,89,.12,10)
+      // The two leaves stand folded back against the front wall.
+      for(const s of [-1,1])B.wall(at(sill+.04,s*(door+.04)),at(sill+.04,s*(side-.02)),floor+.03,lintel-.1,0x9b7760,31,.5,1)
+    }
+  }
   sides(shrine,f=>{
+    const west=Math.abs(f.a-shrine.a-pi/2)<.01
     if(detail){
       for(const y of [6.48,6.87])box(f,0,5.19,10.56,.22,y,.13,y<6.6?0x704735:white,y<6.6?30:51)
       for(const u of [-2.92,2.92]){
@@ -190,8 +232,10 @@ function* draw(B,detail){
     panel(f,0,9.08,18.1,0,1.82,brick,59,9)
     if(detail)for(let i=0;i<4;i++)box(f,0,9.37-.08*i,18.72-.16*i,.64,i*.24,.22,trim,53)
     box(f,0,8.86,17.65,.35,1.81,.19,trim,53)
-    panel(f,0,4.03,8,2.76,4.24,brick,59,4,2)
-    panel(f,0,4.06,3.4,2.76,3.56,white,31)
+    if(west){
+      // Wooden frame around the opening.
+      for(const s of [-1,1])box(f,s*(room.door+.09),4.04,.18,.12,2.76,room.lintel-2.76,0x795844,30)
+    }else panel(f,0,4.06,3.4,2.76,3.56,white,31)
     panel(f,0,4.09,3.92,6.12,.51,white,28,3)
     if(detail)for(const u of [-3.7,-1.88,1.88,3.7]){
       box(f,u,4.23,.29,.39,2.76,3.97,white,27)
@@ -296,6 +340,7 @@ function* draw(B,detail){
 export const raniPokhari={
   name:'Rani Pokhari',ne:'रानी पोखरी',at:[624,-200],radius:166,far:600,
   ids:[1413199978,112448570,300634292,221690464],trees,solids,floor,
+  vaults:[{poly:[[-4,-room.door],[room.sill,-room.door],[room.sill,-room.side],[room.back,-room.side],[room.back,room.side],[room.sill,room.side],[room.sill,room.door],[-4,room.door]].map(q=>shrine.p(...q)),low:room.lintel}],
   visitors:[visitor(bridge.p(11,.92),1.5,'photo'),visitor(bridge.p(62,-.8),2.2,'listen')],
   stops:[[533,-202.25,'West gate'],[614,-132,'South bank'],[761,-168,'Ghantaghar']],draw:withStatues(draw)
 }

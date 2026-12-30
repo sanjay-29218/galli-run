@@ -4,11 +4,12 @@ import {existsSync,readFileSync} from 'node:fs'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {city} from './city.mjs'
 globalThis.galliHasTerrain=true
 
 export async function wheelChecks(index,data){
   const {rise,initTerrain}=await import('../src/terrain.js')
-  initTerrain(readFileSync(new URL('../data/terrain.bin',import.meta.url)))
+  initTerrain(readFileSync(city.packs+'/terrain.bin'))
   const {tyreSurface}=await import('../src/tyre-surface.js')
   const {fitStruts,settleWheels}=await import('../src/struts.js')
   const {footing}=await import('../src/cars-pro.js')

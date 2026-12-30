@@ -1,5 +1,6 @@
 // Repeat the same descents across the valley. At a roof edge, refusing an
 // unsafe exit is fine. Putting the pilot down inside the house is not.
+import {lake} from './ground.mjs'
 import assert from 'node:assert/strict'
 import {valley} from './load.mjs'
 import {cityIndex} from '../src/spatial.js'
@@ -14,7 +15,10 @@ let seed=Number(process.argv[2]??1203)
 const counts={seed,ditched:0,road:0,roof:0,edge:0,blocked:0}
 for(let i=0;i<1200;i++){
   seed=(Math.imul(seed,1664525)+1013904223)>>>0
-  const [x,z]=data.nodes[seed%data.nodes.length],at=[x+i%41-20,z+i%29-14]
+  let [x,z]=data.nodes[seed%data.nodes.length]
+  // Pokhara's one wide water has no streets on it: go out on the lake now and then.
+  if(lake&&i%40===0)[x,z]=[-2300+seed%1100,-600+(seed>>>12)%700]
+  const at=[x+i%41-20,z+i%29-14]
   s.mount('heli',at,0,80)
   for(let j=0;j<700;j++)s.step(1/60,null,{climb:-1})
   const r=s.state().ride
@@ -50,7 +54,7 @@ for(let i=0;i<1200;i++){
 console.log(counts)
 assert(counts.roof&&counts.road&&counts.ditched)
 for(const kind of ['plane','heli']){
-  s.mount(kind,[5497.54,-619.48],0,4)
+  s.mount(kind,lake?[-1800,-100]:[5497.54,-619.48],0,4)
   for(let i=0;i<240;i++)s.step(1/60,null,{climb:-1})
   const r=s.state().ride
   assert(r.ditched&&!r.landed&&!s.dismount(),kind+' resting on water')

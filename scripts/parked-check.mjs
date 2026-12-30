@@ -64,7 +64,7 @@ const nodes=Array.from({length:60},(_,i)=>[i*10-300,0]),ids=nodes.map((_,i)=>i)
 const data={nodes,stops:[0,2,3],route:ids.filter(n=>n!==27),roads:[[8,'Test',2,ids,true]],lengths:[1,1],bounds:[-500,-500,500,500]}
 const lane={from:30,to:31,a:[0,0],b:[10,0],dx:10,dz:0,d2:100,w:8}
 let wall,people
-const index={places:[],lanesIn:()=>[],raised:()=>null,level:()=>.06,wet:()=>false,
+const index={places:[],lanesIn:()=>[],raised:()=>null,bankWall:()=>null,column:()=>null,onlyFeet:()=>false,level:()=>.06,wet:()=>false,
   nearest:()=>null,closest:()=>({lane,t:0}),inside:(x,z,r=0)=>x+r>wall,push:(x,z,r)=>[Math.min(x,wall-r),z]}
 const sim=newSession(data,index),material=new T.MeshBasicMaterial(),matrix=new T.Matrix4()
 const box=(x,z,w,l,angle)=>({x,z,w,l,u:Math.sin(angle),v:Math.cos(angle)})

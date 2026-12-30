@@ -35,6 +35,7 @@ export function keeper(draw,{group,material,city,clutter}){
     drop(c);c.mesh=mesh;c.done=true
     if(mesh)group.add(mesh)
   }
+  const known=new Map(),near=(k,i,j)=>{let is=known.get(k);if(is===undefined)known.set(k,is=town(i,j));return is}
   const HALF=TILE/2,away=(p,x,z,w)=>Math.hypot(Math.max(x-p[0],0,p[0]-x-w),Math.max(z-p[1],0,p[1]-z-w))
   // True when something new stands, so the shadows are drawn again.
   return (p,budget=1.6,all=false)=>{
@@ -43,7 +44,7 @@ export function keeper(draw,{group,material,city,clutter}){
     let next=null,best=1e9
     for(let i=Math.floor((p[0]-reach)/TILE);i<=Math.floor((p[0]+reach)/TILE);i++)for(let j=Math.floor((p[1]-reach)/TILE);j<=Math.floor((p[1]+reach)/TILE);j++){
       const k=i*8192+j
-      if(!tiles.has(k)&&town(i,j)&&away(p,i*TILE,j*TILE,TILE)<reach)tiles.set(k,{i,j,eye:null,cells:[0,1,2,3].map(k=>({k,mesh:null,done:false,near:false}))})
+      if(!tiles.has(k)&&near(k,i,j)&&away(p,i*TILE,j*TILE,TILE)<reach)tiles.set(k,{i,j,eye:null,cells:[0,1,2,3].map(k=>({k,mesh:null,done:false,near:false}))})
     }
     for(const [k,t] of tiles){
       if(away(p,t.i*TILE,t.j*TILE,TILE)>reach+50){if(job?.t===t)job=null;t.cells.forEach(drop);tiles.delete(k);continue}

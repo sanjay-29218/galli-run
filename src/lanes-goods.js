@@ -526,7 +526,7 @@ function gas(u,d,y,c){
       const d=Math.sqrt(l.d2);if(d<9||l.w>5.5||l.k>1||!oldTown(...l.a))continue
       seed=l.id%9973;if(rnd(1)>.5)continue
       const m=.25+.5*rnd(2),x=l.a[0]+l.dx*m,z=l.a[1]+l.dz*m,u=[l.dz/d,-l.dx/d],hit=e=>{for(let q=.8;q<5;q+=.2)if(index.inside(x+u[0]*q*e,z+u[1]*q*e))return q;return 0}
-      const A=hit(1),B=hit(-1);if(!A||!B||index.raised(x,z)!==null||(index.roof(x+u[0]*(A+.3),z+u[1]*(A+.3))||9)<6.4||(index.roof(x-u[0]*(B+.3),z-u[1]*(B+.3))||9)<6.4)continue
+      const A=hit(1),B=hit(-1);if(!A||!B||index.raised(x,z)!==null||(index.deck(x+u[0]*(A+.3),z+u[1]*(A+.3))||9)<6.4||(index.deck(x-u[0]*(B+.3),z-u[1]*(B+.3))||9)<6.4)continue
       const p=[x+u[0]*(A+.1),z+u[1]*(A+.1)],q=[x-u[0]*(B+.1),z-u[1]*(B+.1)],W=A+B+.2,y=5.5+.5*rnd(3),sag=k=>y-.28*4*k*(1-k)
       const P=k=>[p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k],n=Math.max(4,Math.round(W/.55))
       for(let k=0;k<n;k++){

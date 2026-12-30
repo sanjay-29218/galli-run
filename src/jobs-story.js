@@ -1,4 +1,6 @@
-// Map bake
+/*city*/import {lakeFacts} from './pokhara/facts.js'
+import {lakeJobs,chapterTick} from './pokhara/jobs.js'
+/*end*/// Map bake
 const chapters={"steam":[[1385,42,-86,567],[139,248,171]],"parcel":[[995,997,1015,1006,1],[107,242,261,172]],"brass":[[93821,93825,94582,-94265],[194,177,540]],"spark":[[11643,11648,13145],[103,109]],"shower":[[-54036,53668,45081],[481,1064]],"lamps":[[-109128,-109124,-135451,-135443],[129,869,385]],"bus":[[996],[1542,1012,1013,1014],[1016,1017,1018,1019,1008,1009,1010,1011],[1007,2059]]}
 // End bake
 
@@ -86,10 +88,12 @@ const facts=[
   'The monastery looks south over Boudha from Kopan hill.'
 ]
 
+// The rides cost what the workshop asks for them.
+import {PRICE} from './economy/prices.js'
 export const stock=[
   ['teal','Peacock jacket',125,'coat'],['saffron','Marigold jacket',125,'coat'],
   ['shell','Midnight helmet',180,'hat'],['sun','Sunburst sticker',60,'decal'],['flower','Petal sticker',60,'decal'],
-  ['scooter','Chari 110 scooter',375,'ride'],['gorkha','Gorkha 350',720,'ride'],['taxi','Maya 800 taxi',950,'ride']
+  ['scooter','Chari 110 scooter',PRICE.chari,'ride'],['gorkha','Gorkha 350',PRICE.gorkha,'ride'],['taxi','Maya 800 taxi',PRICE.taxi,'ride']
 ]
 function thread({job,stop,index,lanePoint,places,spot}){
   const chain=[]
@@ -204,10 +208,11 @@ export function neighbourhood(ctx){
     if(m.deadline)s.timeLeft=m.deadline
   }
   function tick(s,m,t,p,dt,inside,hit){
-    if(m.vehicle&&m.kind!=='flight'&&(p.crash||s.passPay<150&&!hit))passes(s,p)
+/*city*/    if(globalThis.POKHARA&&chapterTick(s,m,t,p,say)===false)return false
+/*end*/    if(m.vehicle&&m.kind!=='flight'&&(p.crash||s.passPay<150&&!hit))passes(s,p)
     if(m.deadline){
       s.timeLeft=Math.max(0,m.deadline-s.time)||null
-      if(!s.timeLeft&&!s.late){s.late=true;say(m.id==='lamps'?'Lamps lit · finish for the fare':'Rain! Deliver for base pay')}
+      if(!s.timeLeft&&!s.late){s.late=true;say(/*city*/m.late?m.late:/*end*/m.id==='lamps'?'Lamps lit · finish for the fare':'Rain! Deliver for base pay')}
     }
     if(t.clue){
       s.hidden=s.time-s.since<30&&!s.auto
@@ -263,16 +268,18 @@ export function neighbourhood(ctx){
   function tips(s,m,hit){
     return s.extra+(hit?0:s.passPay)+(s.fired===true||s.trail>20||m.deadline&&!s.late?50:0)
   }
-  const jobs=[...thread(ctx),...bhaktapur(ctx)]
+  const jobs=/*city*/globalThis.POKHARA?lakeJobs(ctx):/*end*/[...thread(ctx),...bhaktapur(ctx)]
   const resume=saved.checkpoint
   const m=jobs.find(m=>m.chapter&&m.id===resume?.id)
   if(m&&Number.isInteger(resume.step)&&resume.step>0&&resume.step<m.steps.length&&
       Number.isFinite(resume.time)&&resume.time>=0)m.resume=resume
   function checkpoint(m,s,hit){
-    saved.checkpoint=m.resume=s.step===s.stepCount?null:{
+/*city*/    // Only from where one can stand and the vehicle of the job can too.
+    if(globalThis.POKHARA&&s.step<s.stepCount&&(m.steps[s.step-1].wet||m.vehicle&&!m.steps[s.step-1].by||m.steps[s.step].trip))return
+/*end*/    saved.checkpoint=m.resume=s.step===s.stepCount?null:{
       id:m.id,step:s.step,time:s.time,hit,fired:s.fired,trail:s.trail,passPay:s.passPay
     }
     if(m.resume)persist()
   }
-  return {jobs,start,tick,tips,wardrobe,buy,checkpoint,facts}
+  return {jobs,start,tick,tips,wardrobe,buy,checkpoint,facts:/*city*/globalThis.POKHARA?lakeFacts:/*end*/facts}
 }

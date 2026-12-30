@@ -2,7 +2,8 @@ import {inflateSync} from 'fflate'
 import {length} from './navigation.js'
 import {spec} from './vehicles.js'
 import {straits} from './straits.js'
-
+/*city*/import {landing,crossing,onIsle,onHill} from './pokhara/isle.js'
+/*end*/
 // Reverse Dijkstra, as in navigation.field. Two seeds let a tap land in
 // the middle of a long road. Yield between batches and cancel stale jobs.
 // What a stretch costs a car. Footpaths count eight times their length, and a gap that
@@ -15,7 +16,7 @@ function squeezes(index){
   const toll=(metres,kind,width,a,b)=>metres*(kind===0||width<2.8?8:width<4?1.4:1)+(tight.has(pair(a,b))?900:0)
   return [null,toll,(metres,kind,width,a,b)=>toll(metres,kind,width,a,b)+(kind===1&&width<6.5?metres*2+25:0)]
 }
-function* route(graph,hit,strait){
+export function* route(graph,hit,strait){
   const {lane,t}=hit,d=Math.sqrt(lane.d2)
   const cost=new Float64Array(graph.nodes.length).fill(Infinity),next=new Int32Array(cost.length).fill(-1),far=new Float64Array(cost.length)
   const ids=[],dist=[]
@@ -30,7 +31,8 @@ function* route(graph,hit,strait){
     }
     ids[i]=n;dist[i]=v
   }
-  offer(lane.from,t*d,-1,t*d);offer(lane.to,(1-t)*d,-1,(1-t)*d)
+  if(!hit.directed||lane.way>=0)offer(lane.from,t*d,-1,t*d)
+  if(!hit.directed||lane.way<=0)offer(lane.to,(1-t)*d,-1,(1-t)*d)
   let count=0
   while(ids.length){
     const n=ids[0],v=dist[0],last=ids.pop(),tail=dist.pop()
@@ -46,7 +48,8 @@ function* route(graph,hit,strait){
       ids[i]=last;dist[i]=tail
     }
     if(v>cost[n])continue
-    for(const [other,e] of graph.edges[n])offer(other,v+(strait?strait(e.metres,e.kind,e.width,n,other):e.metres),n,far[n]+e.metres)
+    if(graph.incoming)graph.incoming(n,v,offer)
+    else for(const [other,e] of graph.edges[n])offer(other,v+(strait?strait(e.metres,e.kind,e.width,n,other):e.metres),n,far[n]+e.metres)
     if(!(++count%256))yield
   }
   // `cost` picks the way, `far` is its real length.
@@ -58,15 +61,16 @@ export function waypoints(index,session,redraw,notify){
   const point=({lane:l,t})=>[l.a[0]+t*l.dx,l.a[1]+t*l.dz]
   let target=null,last,road,strait,held
   // 0 for what goes anywhere, 1 for a car, 2 for a bus.
-  const drives=s=>s.ride?.type!=='car'?0:spec(s.ride.kind).width>2.2?2:1
+  const drives=s=>/*city*/globalThis.POKHARA&&s.ride?.type==='bike'&&(spec(s.ride.kind).family??s.ride.kind)!=='cycle'?1:/*end*/s.ride?.type!=='car'?0:spec(s.ride.kind).width>2.2?2:1
   function clear(){target=null;redraw()}
   // A `quiet` target belongs to a job, which decides itself when one has arrived.
-  function mark(pos,name,quiet){
-    const hit=snap(pos),at=point(hit)
+  function mark(pos,name,quiet,trip){
+    const hit=trip?.hit??snap(/*city*/globalThis.POKHARA?landing(pos):/*end*/pos),at=point(hit)
     session.stop()
     held=last=null
-    const dest=target={hit,at,name:name||hit.lane.name||'Marked street',quiet}
-    find(dest,drives(session.state()))
+    const dest=target={hit,at,name:name||hit.lane.name||'Marked street',quiet/*city*/,to:pos/*end*/}
+    if(trip)Object.assign(dest,trip)
+    else find(dest,drives(session.state()))
     redraw()
   }
   function find(dest,car){
@@ -86,6 +90,7 @@ export function waypoints(index,session,redraw,notify){
   // Which street the player is on. At a junction or beside a second carriageway several are
   // within reach: take the one that is on the way, or the arrows turn round with every step.
   function stand(p,field,wide){
+    if(target.snap)return target.snap(p)
     const near=snap(p),[u,v]=point(near),close=Math.hypot(u-p[0],v-p[1])
     let best=near,least=Infinity
     const about=[]
@@ -123,24 +128,44 @@ export function waypoints(index,session,redraw,notify){
   function guide(s){
     if(!target)return
     // Getting into or out of a car can change the best way.
-    if(target.field&&target.car!==drives(s))find(target,drives(s))
+    if(target.field&&!target.snap&&target.car!==drives(s))find(target,drives(s))
     const {field,hit,at,name,wide}=target
-    if(!target.quiet&&length(s.pos,at)<(s.ride?9:4)){clear();notify('Arrived · '+name);return}
+/*city*/    // Over the water and on the island there are no streets to follow.
+    if(globalThis.POKHARA){
+      const over=crossing(s,target.to),there=onIsle(target.to)
+      // A job's mark up a stair or in a field: the last bit from the street goes straight there.
+      const gap=!there&&!onHill(target.to)&&target.quiet&&!s.ride?length(at,target.to):0,rest=length(s.pos,target.to)
+      s.beyond=!over&&gap>8&&rest<70&&(length(s.pos,at)<14||rest<gap||!!target.off&&rest<gap+25)
+      target.off=s.beyond;target.gap=gap>8?gap:0
+      const next=over??(s.beyond?target.to:null)
+      if(!target.quiet&&there){
+        if(length(s.pos,target.to)<5){clear();notify('Arrived · '+name);return}
+        if(!over&&!target.told&&length(s.pos,landing(target.to))<14){target.told=true;notify('Row across from this jetty.',4200)}
+      }
+      if(next&&!target.quiet&&onHill(target.to)&&rest<5){clear();notify('Arrived · '+name);return}
+      if(next){
+        s.waypoint=next;s.label=name;s.taskTarget=!!target.quiet;s.routing=false;s.field=field;s.goal=field?.goal
+        s.rail=s.pos;s.front=-1;s.lane=0;s.distance=length(s.pos,next);s.progress=0
+        return
+      }
+    }
+/*end*/    if(!target.quiet/*city*/&&!(globalThis.POKHARA&&(onIsle(target.to)||!s.ride&&onHill(target.to)))/*end*/&&length(s.pos,at)<(s.ride?9:4)){clear();notify('Arrived · '+name);return}
     s.waypoint=at;s.label=name;s.progress=0;s.taskTarget=!!target.quiet
     if(!field){s.routing=true;return}
     if(!last||last[0]!==s.pos[0]||last[1]!==s.pos[1]){last=s.pos.slice();road=stand(last,field,wide)}
     const {lane:l,t}=road,d=Math.sqrt(l.d2)
-    const here=m=>wide?strait[wide](m,l.k,l.w,l.from,l.to):m,back=field.cost[l.from]+here(t*d)<field.cost[l.to]+here((1-t)*d)
+    const dir=hit.directed?l.way:0
+    const here=m=>wide?strait[wide](m,l.k,l.w,l.from,l.to):m,back=dir<0||!dir&&field.cost[l.from]+here(t*d)<field.cost[l.to]+here((1-t)*d)
     const a=field.far[l.from]+t*d,b=field.far[l.to]+(1-t)*d
-    const same=l.id===hit.lane.id
+    const same=l.id===hit.lane.id&&(!dir||dir*(hit.t-t)>=0)
     s.rail=point({lane:l,t});s.field=field;s.goal=field.goal
     s.front=same?-1:back?l.from:l.to
     s.lane=same?Math.abs(t-hit.t)*d:back?a:b
     corner(s,field,l.w)
-    s.distance=s.lane+length(s.pos,s.rail)
+    s.distance=s.lane+length(s.pos,s.rail)/*city*/+(target.gap??0)/*end*/
     target.initial??=Math.max(.01,s.distance);s.progress=Math.max(0,1-s.distance/target.initial)
   }
-  return {mark,clear,guide,stop:p=>point(snap(p)),get goal(){return target?.field?.goal},get active(){return !!target},
+  return {route,mark,clear,guide,stop:p=>point(snap(p)),get goal(){return target?.field?.goal},get active(){return !!target},
     // The player's own pin, not a job's way.
     get pinned(){return !!target&&!target.quiet}}
 }

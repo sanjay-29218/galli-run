@@ -76,7 +76,7 @@ export function minimap(canvas,{data,tiles,places,aircraft,jobs,friends,cars,sta
     }
     friends?.()?.each?.(at=>put('friend',at,{edge:Infinity,big:size-2,gap:0}))
     for(const p of jobs?.()??[])if(!p.locked)put(jobSymbol[p.job]??'story',p.at,{edge:1.12})
-    for(const p of aircraft)put(p.icon==='heli'?'heli':'plane',p.at,{edge:1.25})
+    for(const p of aircraft)put(p.group==='game'?p.icon:p.icon==='heli'?'heli':'plane',p.at,p.group==='game'?{edge:1,gap:size}:{edge:1.25})
     for(const p of places)put(p.icon,p.at,{gap:size*1.35})
     for(const id of s.stamps??[])put('wonders',data.nodes[id],{big:size-4,colour:gold})
     for(const v of cars?.()??[])put(v.id,v.at,{big:v.id==='bicycle'?size+3:size,gap:size*.8})

@@ -4,6 +4,95 @@ In a disposable venv install numpy scipy tifffile imagecodecs, then run this fil
 import json
 import subprocess
 
+# An incremental bake for a new, isolated level site when only the previous
+# valley raster is available. Run from the root with --platform "place name".
+# Keep the other sites, river banks and every distant sample exactly as baked.
+def platform(name):
+    import math
+    import statistics
+    import struct
+    from pathlib import Path
+    points = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+import {places} from './src/places/index.js'
+import {valley} from './scripts/load.mjs'
+const site=places.find(p=>p.name===process.argv[1])
+if(!site||site.draped)throw Error('Expected a level site')
+const [x,z]=site.at
+const water=valley().shapes.filter(([k,r])=>k===1&&r.length>=100).flatMap(([,r])=>{
+  const ps=[]
+  for(let i=0;i<r.length;i+=2)if(Math.hypot(r[i]/10-x,r[i+1]/10-z)<800)ps.push([r[i]/10,r[i+1]/10])
+  return ps
+})
+console.log(JSON.stringify({x,z,r:site.radius,water,near:places.filter(p=>p!==site&&!p.draped).map(p=>[...p.at,p.radius])}))
+""", name]))
+    file = Path('data/terrain.bin')
+    src = file.read_bytes()
+    w, d, step = 568, 384, 32
+    h = []
+    delta = memoryview(src)[2*d:].cast('b')
+    for j, first in enumerate(struct.unpack_from('<384h', src)):
+        h.append(first)
+        for v in delta[j*(w-1):(j+1)*(w-1)]:
+            h.append(h[-1]+v)
+
+    def coord(k):
+        return (k%w*step-4352, k//w*step-5504)
+
+    def distance(k):
+        x,z = coord(k)
+        return math.hypot(x-points['x'], z-points['z'])
+
+    # Lock all vertices of every grid cell intersecting the platform.
+    patch = [k for k in range(w*d) if distance(k)<points['r']+400]
+    field, free = [], set()
+    for k in patch:
+        x,z = coord(k)
+        dx,dz = abs(x-points['x']),abs(z-points['z'])
+        level = math.hypot(max(0,dx-step),max(0,dz-step)) <= points['r']
+        locked = (any(abs(x-u)<=step and abs(z-v)<=step for u,v in points['water']) or
+                  any(math.hypot(x-u,z-v)<=r+48 for u,v,r in points['near']))
+        if level:
+            assert not locked, 'touching sites require the full bake'
+            field.append(k)
+        elif not locked and distance(k)<points['r']+340:
+            free.add(k)
+    height = round(statistics.median(h[k] for k in field))
+    if all(h[k]==height for k in field):
+        print('Already level',name)
+        return
+    for k in field:
+        h[k] = height
+    # Relax both triangles against the same 9.7% cap as the full bake.
+    # Relax only the three vertices contributing to the excessive grade.
+    triangles = [(k,k-1,k+w) for k in patch]+[(k,k+1,k-w) for k in patch]
+    for turn in range(1800):
+        worst = 0
+        for c,a,b in triangles:
+            dx,dz = h[a]-h[c], h[b]-h[c]
+            norm = math.hypot(dx,dz)
+            if norm<=.097*step*32:
+                continue
+            worst = max(worst,norm)
+            excess = (1-.097*step*32/norm)*.29
+            if a in free:
+                h[a] -= dx*excess
+            if b in free:
+                h[b] -= dz*excess
+            if c in free:
+                h[c] += (dx+dz)*excess
+        if worst<.0972*step*32:
+            break
+    h = list(map(round,h))
+    grade = max(math.hypot(h[a]-h[c], h[b]-h[c]) for c,a,b in triangles)/(step*32)
+    print(name,len(field),'vertices, level',height/32,'m, steepest grade',grade)
+    assert grade < .10, 'site too steep for incremental bake'
+    file.write_bytes(struct.pack('<384h',*h[::w])+bytes((h[k]-h[k-1])%256 for k in range(w*d) if k%w))
+
+import sys
+if len(sys.argv)==3 and sys.argv[1]=='--platform':
+    platform(sys.argv[2])
+    sys.exit()
+
 import numpy as np
 from scipy import ndimage as nd
 import tifffile
@@ -29,7 +118,7 @@ import {valley} from './scripts/load.mjs'
 const field=[]
 for(let z=-800;z<3500;z+=16)for(let x=3776;x<6200;x+=16)if(airport.bare(x,z))field.push([x,z])
 console.log(JSON.stringify({
-  field, sites:places.filter(p=>p!==airport).map(({at,radius,name})=>[...at,radius,name]),
+  field, sites:places.filter(p=>p!==airport&&!p.draped).map(({at,radius,name})=>[...at,radius,name]),
   water:valley().shapes.filter(([k])=>k===1).map(([,r])=>r)
 }))
 ''']))

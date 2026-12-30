@@ -73,7 +73,7 @@ const within=(f,[x,z])=>{
 const white=0xf4f3ef,glass=0x263d49,metal=0xa7b6ba,red=0xc33529,ink=0x252932,yellow=0xeaba4e
 
 export function airportArt({T,angle,frame,rect,distance,bearing,faces,paving,domestic,boundary,halls,hangars,
-    shedAngle,fence,counters,benches,carts,beds,entry,gate,stands,statue}){
+    shedAngle,fence,gateposts,counters,benches,carts,beds,entry,gate,stands,statue}){
 function* airfield(b,detail,rich){
   const field=[...boundary,T(-44,192),T(0,184),T(0,0)]
   b.flat(field,.025,0xa2afbc,63,faces(field),3)
@@ -162,6 +162,10 @@ function* airfield(b,detail,rich){
     for(const h of [2.25,2.62])b.wall(p,q,h,h+.065,ink)
     const f=frame(p,bearing(p,q)),n=Math.ceil(l/13)
     for(let j=0;j<n;j++)b.wall(f(j*l/n-.1,0),f(j*l/n+.1,0),2.15,2.8,ink)
+  }
+  for(const [p,a] of gateposts){
+    b.box(...p,.5,.5,0,2.7,0xcfc9c0,a,53,53)
+    b.box(...p,.66,.66,2.7,.16,0xb5afa6,a,54,54)
   }
 }
 

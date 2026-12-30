@@ -1,3 +1,4 @@
+import {city as region,lake} from './city.mjs'
 // Turns the downloaded OpenStreetMap area into data/valley.bin.
 //   node scripts/prepare.mjs
 import {readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs'
@@ -5,17 +6,18 @@ import {gunzipSync,gzipSync} from 'node:zlib'
 import {field,network,pathTo} from '../src/navigation.js'
 import {encode,TILE} from '../src/valley.js'
 const load=name=>JSON.parse(readFileSync('research/'+name+'.json'))
-const area=name=>JSON.parse(gunzipSync(readFileSync('research/osm/'+name))).elements
-const core=load('core'),green=load('green'),ghsl=load('heights-valley')
-const origin=[85.309,27.706],scale=[98627.5,110814.7]
+const area=name=>JSON.parse(gunzipSync(readFileSync(region.osm+'/'+name))).elements
+const core=lake?JSON.parse(gunzipSync(readFileSync(region.osm+'/roads.json.gz'))):load('core'),green=lake?null:load('green'),ghsl=lake?region:load('heights-valley')
+const {origin,scale}=region
 const project=p=>[Math.round((p.lon-origin[0])*scale[0]*100)/100,Math.round((origin[1]-p.lat)*scale[1]*100)/100]
 const num=x=>parseFloat(String(x).replace(',','.'))||0
 const [W,S,E,N]=ghsl.bounds
-const LIMIT=[85.272,27.65,85.443,27.75]
+const LIMIT=region.bounds
 const bounds=[(LIMIT[0]-origin[0])*scale[0],(origin[1]-LIMIT[3])*scale[1],(LIMIT[2]-origin[0])*scale[0],(origin[1]-LIMIT[1])*scale[1]].map(Math.round)
-const wing=[6805,1219,5430] // former eastern edge and the north/south limits of east-*.json.gz
-const within=([x,z])=>x>bounds[0]&&x<bounds[2]&&z>bounds[1]&&z<bounds[3]&&(x<wing[0]||z>wing[1]&&z<wing[2])
+const wing=region.wing // former eastern edge and the north/south limits of east-*.json.gz
+const within=([x,z])=>x>bounds[0]&&x<bounds[2]&&z>bounds[1]&&z<bounds[3]&&(!wing||x<wing[0]||z>wing[1]&&z<wing[2])
 function grid(x,z){
+  if(lake)return 6.2
   const lon=x/scale[0]+origin[0],lat=origin[1]-z/scale[1]
   return ghsl.rows[Math.floor((N-lat)/(N-S)*ghsl.rows.length)]?.[Math.floor((lon-W)/(E-W)*ghsl.rows[0].length)]||7
 }
@@ -23,9 +25,9 @@ const widths={trunk:14,trunk_link:8,primary:14,primary_link:8,secondary:10,secon
 const main=/^(primary|secondary|tertiary)(_link)?$/,drive=/^(trunk|primary|secondary|tertiary)(_link)?$/
 // Data for the old centre was downloaded first and is kept as it is, so the delivery
 // route and the hand-built temples stay in place.
-const seen=new Set(),groups=[[core.elements,true],[green.elements,true]]
-for(const f of readdirSync('research/osm').filter(f=>/^(roads|ground|buildings-)/.test(f)).sort((a,b)=>/^roads/.test(b)-/^roads/.test(a)))groups.push([area(f),false])
-for(const name of ['roads','buildings-00','buildings-01','buildings-10','buildings-11','ground'])groups.push([area('east-'+name+'.json.gz'),false])
+const seen=new Set(),groups=lake?[]:[[core.elements,true],[green.elements,true]]
+for(const f of readdirSync(region.osm).filter(f=>/^(roads|ground|buildings-)/.test(f)).sort((a,b)=>/^roads/.test(b)-/^roads/.test(a)))groups.push([area(f),false])
+if(!lake)for(const name of ['roads','buildings-00','buildings-01','buildings-10','buildings-11','ground'])groups.push([area('east-'+name+'.json.gz'),false])
 const ids=new Map(),nodes=[],roads=[],buildings=[],shapes=[],trees=[]
 const counts={closed:0,height:0,levels:0,either:0,highway:0,width:0}
 const ring=(geometry,old)=>{
@@ -55,7 +57,7 @@ function build(id,t,geometry,old){
   if(pts.length<3||!old&&(size(pts)<3||!within(c)))return
   const floors=num(t['building:levels']),h=num(t.height)
   const source=h>=2.4&&h<90?2:floors>0&&floors<30?1:0
-  const type=special.get(id)??(t.building==='temple'&&t.religion==='hindu'?1:0)
+  const type=(lake?null:special.get(id))??(t.building==='temple'&&t.religion==='hindu'?1:0)
   // Sheds, garages and small huts are one storey whatever the area average says.
   const low=/^(shed|garage|garages|hut|roof|carport|toilets|kiosk|greenhouse|farm_auxiliary|cabin|guardhouse)$/.test(t.building)
   const tall=source===2?h:source===1?floors*3.1:low?2.8:!old&&size(pts)<34?Math.min(5.6,grid(...c)):grid(...c)
@@ -98,7 +100,7 @@ for(const [list,old] of groups)for(const w of list){
       const g=m.geometry
       if(g.length<4||!same(g[0],g.at(-1))){clipped++;continue}
       if(t.building&&t.building!=='no'){if(!seen.has('way'+m.ref)){seen.add('way'+m.ref);build(m.ref,t,g,false)}}
-      else if(ground(t)>=0&&!seen.has('way'+m.ref))shapes.push([ground(t),ring(g,false).flat()])
+      else if(ground(t)>=0&&(lake||!seen.has('way'+m.ref)))shapes.push([ground(t),ring(g,false).flat()])
     }
     continue
   }
@@ -117,11 +119,14 @@ for(const [list,old] of groups)for(const w of list){
     // Each side of a divided road is mapped on its own, but often tagged with the full width.
     let width=Math.min(24,num(t.width)||(widths[t.highway]||3)*(!old&&(single||back)&&kind>1?.55:1))
     if(kind===3)width=single?Math.min(10.5,Math.max(7.5,width)):Math.min(16,Math.max(10,width))
+    if(lake&&!t.width&&kind===1&&t.highway==='residential')width=5.2
     roads.push([width,(/ring ?road|चक्रपथ/i.test(t.name)&&kind===3?'Ring Road':(t['name:en']||t.name||'').trim()),kind,line,+open,single?1:back?-1:0])
   }
   if(!w.geometry||w.nodes&&(w.nodes.length<4||w.nodes[0]!==w.nodes.at(-1)))continue
   if(t.building&&t.building!=='no')build(w.id,t,w.geometry,old)
-  else if(w.nodes&&ground(t)>=0)shapes.push([ground(t),ring(w.geometry,old).flat()])
+  // This intermittent outline marks the Seti flood bed, well above
+  // the gorge's perennial stream. Retain its footprint as a grassy bench.
+  else if(w.nodes&&ground(t)>=0)shapes.push([lake&&w.id===185481843?0:ground(t),ring(w.geometry,old).flat()])
 }
 // Rivers that are only mapped as a line get a plain channel of their usual width.
 const rivers={Bagmati:28,Bishnumati:16,'Dhobi Khola':10}
@@ -129,7 +134,7 @@ const banks=shapes.filter(s=>s[0]===1)
 const wet=(x,z)=>banks.some(([,r])=>{let on=false;for(let i=0,j=r.length-2;i<r.length;j=i,i+=2){if(r[i+1]>z*10!==r[j+1]>z*10&&x*10<(r[j]-r[i])*(z*10-r[i+1])/(r[j+1]-r[i+1])+r[i])on=!on}return on})
 let channels=0
 const waterways=new Set()
-for(const file of ['ground.json.gz','east-ground.json.gz'])for(const w of area(file)){
+for(const file of lake?['ground.json.gz']:['ground.json.gz','east-ground.json.gz'])for(const w of area(file)){
   if(waterways.has(w.id))continue
   waterways.add(w.id)
   const t=w.tags??{}
@@ -148,7 +153,7 @@ const tileOf=([x,z])=>(Math.floor(z/TILE)-tj0)*across+Math.floor(x/TILE)-ti0
 for(const b of buildings)b.t=tileOf(b.c)
 // Append the new survey. Even the tiles straddling the seam keep their
 // original run and building numbers, followed by a second run at the end.
-buildings.sort((a,b)=>(a.c[0]>=wing[0])-(b.c[0]>=wing[0])||a.t-b.t)
+buildings.sort((a,b)=>wing&&((a.c[0]>=wing[0])-(b.c[0]>=wing[0]))||a.t-b.t)
 const columns={nodes:[],trees:[],road:[],path:[],shape:[],edge:[],tiles:[],corners:[],ring:[],height:[],info:[],seed:[]}
 const chain=(list,out)=>{let x=0,z=0;for(const p of list){const a=Math.round(p[0]*100),b=Math.round(p[1]*100);out.push(a-x,b-z);x=a;z=b}}
 chain(nodes,columns.nodes);chain(trees,columns.trees)
@@ -170,14 +175,14 @@ for(let i=0;i<buildings.length;){
     for(const p of b.pts){columns.ring.push(p[0]-x,p[1]-z);x=p[0];z=p[1]}
   }
 }
-const stops=[13005769259,1803523644,31019262].map(id=>ids.get(id))
+const stops=region.stops.map(id=>ids.get(id))
 const graph=network(nodes,roads)
 const lengths=stops.slice(1).map((s,i)=>field(graph,s).cost[stops[i]])
 const route=stops.slice(1).flatMap((s,i)=>pathTo(field(graph,s),stops[i]).slice(i?1:0))
 if(!lengths.every(Number.isFinite))throw new Error('No continuous delivery path')
 const linked=field(graph,stops[1]).cost,ringRoad=roads.filter(r=>r[4]&&/ring ?road/i.test(r[1])&&r[2]===3)
 const out=encode({origin,scale,bounds,wing,grid:[ti0,tj0,across],counts,names,stops,route,lengths,timestamp:core.osm3s.timestamp_osm_base,
-  license:'© OpenStreetMap contributors, ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/ . Derived height estimates from EC JRC GHS-BUILT-H R2023A (2018), CC BY 4.0. Landmarks stylized.'},columns)
-mkdirSync('data',{recursive:true});writeFileSync('data/valley.bin',out)
+  license:'© OpenStreetMap contributors, ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/ .'+(lake?'':' Derived height estimates from EC JRC GHS-BUILT-H R2023A (2018), CC BY 4.0. Landmarks stylized.')},columns)
+mkdirSync(region.packs,{recursive:true});writeFileSync(region.packs+'/valley.bin',out)
 console.log({counts,lengths,routeNodes:route.length,buildings:buildings.length,roads:roads.length,nodes:nodes.length,linked:linked.reduce((n,c)=>n+Number.isFinite(c),0),
   ringRoad:ringRoad.length,ringLinked:ringRoad.filter(r=>Number.isFinite(linked[r[3][0]])).length,shapes:real.length,channels,clipped,trees:trees.length,corners:columns.ring.length/2,MB:out.length/1e6,gzipMB:gzipSync(out,{level:9}).length/1e6})

@@ -6,6 +6,7 @@ import {tint} from './batch.js'
 import {LAND} from './land-tone.js'
 import {kilnsIn} from './land-kiln.js'
 import {enclosed,compoundsIn,inYard} from './compounds.js'
+import {plotGround} from './plots.js'
 import {card,kindOf,planted,rowPiece,cabbage,strawStack} from './crops.js'
 
 const key=(i,j)=>i*8192+j
@@ -43,7 +44,7 @@ export function farmland(data,index,small){
     const info={strips,shapes:uses.get(id)??[],sites:index.places.filter(p=>(p.at[0]-x)**2+(p.at[1]-z)**2<(p.radius+70)**2)}
     cache.set(id,info)
     const corners=[corner(i,j),corner(i+1,j),corner(i+1,j+1),corner(i,j+1)]
-    if(oldTown(x,z)){info.brick=corners;return info}
+    if(/*city*/!globalThis.POKHARA&&/*end*/oldTown(x,z)){info.brick=corners;return info}
     const protectedGround=reserved(x-49,z-49,x+49,z+49)
     let count=0
     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
@@ -76,7 +77,8 @@ export function farmland(data,index,small){
       const cx=(a[0]+b[0]+c[0]+d[0])*2.5,cz=(a[1]+b[1]+c[1]+d[1])*2.5
       let cover=urban
       for(const m of info.shapes)if(m.type===3&&within(m.r,cx,cz))cover=0
-      const turn=Math.round(((angle/Math.PI+2)%1)*255)
+/*city*/      if(index.trodden?.(cx*.1,cz*.1))cover=255
+/*end*/      const turn=Math.round(((angle/Math.PI+2)%1)*255)
       // A reserve can cut a single plot out of a whole strip. Split only
       // those strips so the vast majority still cost one terrain quad.
       let mown=0
@@ -160,7 +162,8 @@ export function farmland(data,index,small){
   function* ground(batch,i,j){
     kilnsIn(batch,i,j)
     const {brick,strips}=parcels(i,j)
-    if(brick){batch.cut(brick.map(p=>[...p,0,p[0]/1.61,p[1]/1.61]),0xf0e7db,36);return}
+    if(!brick)plotGround(batch,i,j) // plots
+    if(brick){batch.cut(brick.map(p=>[...p,0,p[0]/1.61,p[1]/1.61]),0xf0e701,36);plotGround(batch,i,j);return} // plots: the shader ends this paving where a plot ends
     // Longitudinal breaks are in the shader, keeping the distant terrain
     // light. The same integer permutation chooses each row of near crops.
     let clear=null
@@ -183,9 +186,10 @@ export function farmland(data,index,small){
     }
   }
   function* dress(batch,i,j,lod){
-    compoundsIn(batch,i,j,lod,small?null:yard)
+    const plants=compoundsIn(batch,i,j,lod,small?null:yard) // plots
     if(!lod)return
     batch.solidCount=batch.data.length/10
+    plants?.();yield
     const {strips}=parcels(i,j),clear=clearer(i,j)
     for(const strip of strips)for(let k=0;k<strip.count;k++){
       const {a:A,b:B,c:C,d:D,count,r,cover}=strip,f=mix(r+k+1)

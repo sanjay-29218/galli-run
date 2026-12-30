@@ -86,14 +86,14 @@ export function torana(b,f,x,y,v,w,{gilt=false,steps=4}={}){
 }
 // Swept tile hips, freestanding gallery, carved tympana, diagonal tunal
 // struts, hanging bells and gilded ridge finials. Widths exclude ridge length.
-export function* tower(b,near,s,t,base,tiers,stretch=0){
+export function* tower(b,near,s,t,base,tiers,stretch=0,walk=1.1){
   const {box,masonry,roof}=t
   for(const [i,[w,W,y,h,r]] of tiers.entries()){
     masonry(0,0,w+stretch,w,base,y-base+.19,brick,59)
     roof(0,0,W+stretch,W,y,h,r,0,58,i%2?0xd6b498:tile)
     if(near)for(let j=0;j<4;j++){
       const f=s.frame(0,0,j*Math.PI/2),L=w+(j%2?0:stretch),D=(w+(j%2?stretch:0))/2
-      const l=L+(i?0:2.2),d=D+(i?0:1.1),E=D+(W-w)/2,A=L/2+(W-w)/2
+      const l=L+(i?0:2*walk),d=D+(i?0:walk),E=D+(W-w)/2,A=L/2+(W-w)/2
       for(const Y of [base+.03,y-.54,y-.25])box(f,0,d,l+.26,.29,Y,.19,wood,30)
       box(f,0,d,l+.31,.32,y-.36,.08,gold,28)
       const n=2*Math.ceil(l/3.4)+1

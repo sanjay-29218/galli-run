@@ -1,7 +1,9 @@
 import {animalRenderer} from './animals-render.js'
 import {streetObstacles,clear} from './streets-edge.js'
 import {CARS} from './car.js'
-
+/*city*/import {egrets,ducks,buffalo} from '../data/pokhara/life.js'
+import {herd} from './pokhara/hills/index.js'
+/*end*/
 const TAU=Math.PI*2
 const clamp=x=>Math.max(0,Math.min(1,x))
 const hash=n=>{
@@ -64,7 +66,10 @@ const pashu=(u,v)=>[3912+.8*u-.6*v,-495+.6*u+.8*v]
 const sway=(u,v)=>[-1835.35+u,-989.75+v]
 // Feeding grounds, in pockets between the shrines. Each grid is yawed in
 // world space, jittered, thinned and checked against the live city index.
-const feeding=[
+const feeding=/*city*/globalThis.POKHARA?[
+  // Bindhyabasini’s court, the island temple, the ghat and the pagoda.
+  [[1532,-3120],[1549,-3121],[1540,-3142]],[[-1457.5,238.5],[-1461.4,243.6]],[[-1262,184],[-1256,193]],[[-2309,957],[-2310,941]]
+]:/*end*/[
   [[-240,190],[-232,195],[-254,203]],
   [[5224,-1671],[5237,-1669],[5269,-1708],[5182,-1729]],
   [[1579,3647],[1577,3659],[1584,3614],[1585,3600]],
@@ -169,6 +174,7 @@ function flockSites(index,small){
 
 export function createHabitat(index,small){
   const detail=!small&&(globalThis.galliLevel??2)===2
+  const habitats=(index.places??[]).filter(p=>p.animals)
   const actors=[],cells=new Map(),candidates=[],events=[],flock=flockSites(index,small)
   const max=small?12:28,range=small?57:83
   let refresh=0,time=0,lastX=Infinity,lastZ=Infinity,lastYaw=0,prevX=0,prevZ=0,edge=range
@@ -204,7 +210,7 @@ export function createHabitat(index,small){
     const turn=Math.atan2(ux,uz)+(hash(id+8)<.5?0:Math.PI)
     const cable=crossWire(index,l)
     if(cable)add(list,'crow',cable[0],cable[1],turn,id+99,cable[2])
-    const outer=distance(x,z,950,700)>3200**2
+    const outer=/*city*/globalThis.POKHARA?distance(x,z,1500,-900)>2300**2:/*end*/distance(x,z,950,700)>3200**2
     const chance=hash(id+9)
     const kind=outer&&chance<.24?(chance<.13?'goat':'hen'):chance>.72&&l.w>=3.6?'cow':'dog'
     const side=hash(id+10)<.5?1:-1
@@ -214,14 +220,16 @@ export function createHabitat(index,small){
       const u=t*d+n*1.68
       for(let j=0;j<(verge?4:1);j++){
         const v=side*(j%2?-1:1)*(l.w*.5+(verge?radii[kind]+.39+(j>=2?.86:0):-.37-(n%2)*.59))
-        if(add(list,kind,l.a[0]+ux*u+uz*v,l.a[1]+uz*u-ux*v,turn,id+n*24))break
+        const x=l.a[0]+ux*u+uz*v,z=l.a[1]+uz*u-ux*v
+        if(!habitats.some(p=>p.bare?.(x,z))&&add(list,kind,x,z,turn,id+n*24))break
       }
     }
     return list
   }
   function cross(a){
     const hit=index.nearest(a.x,a.z,mainRoad)
-    if(!hit||hit.d>hit.lane.w*.5+2.35)return
+    // Right on the middle line there is no way across to take.
+    if(!hit||!hit.d||hit.d>hit.lane.w*.5+2.35)return
     const {lane:l,t}=hit
     // Never cut through a divider, a trunk road or a junction. Both
     // verges and the whole route must be clear before leaving the kerb.
@@ -282,7 +290,17 @@ export function createHabitat(index,small){
     }
   }
   const fixed=[]
-  // The raised stair treads and the ledge at the Swayambhu lookout.
+/*city*/  if(globalThis.POKHARA){
+    for(const [x,z,yaw] of egrets)add(fixed,'egret',x,z,yaw,54000+fixed.length)
+    for(const [x,z] of ducks)add(fixed,'duck',x,z,0,55000+fixed.length,.03)
+    // Coat 3 is the water buffalo.
+    for(const [x,z,yaw] of buffalo){const a=add(fixed,'cow',x,z,yaw,56000+fixed.length);if(a){a.coat=3;a.scale*=1.06}}
+    for(const [kind,x,z,yaw] of herd)add(fixed,kind,x,z,yaw,58000+fixed.length) // the hill villages
+    // Kali, black with one white sock, looks at the view from the pagoda.
+    const kali=add(fixed,'dog',-2303.6,946.8,-1.2,57000,Math.max(.002,index.level(-2303.6,946.8)))
+    if(kali)kali.coat=1
+  }else{
+/*end*/  // The raised stair treads and the ledge at the Swayambhu lookout.
   for(const [u,v] of [[17,3],[18,-2],[-4,16],[4,16],[26,10],[36.3,8.6],[43,9.8],[56,12],[78,15.6],[105,19],[143,44],[204,59]])
     add(fixed,'monkey',...sway(u,v),2.4,50000+fixed.length)
   for(const u of [-2,5,10])add(fixed,'monkey',...sway(u,39),Math.PI,51000+fixed.length,78.27).rail=Math.PI/2
@@ -300,9 +318,16 @@ export function createHabitat(index,small){
   for(const [u,v] of [[35,-36],[36,-20],[36,4],[37,15],[55,13],[56,19],[58,43],[41,68],[43,76]])
     add(fixed,'egret',...pashu(u,v),u<50?.98:-2.22,54000+fixed.length)
   for(let i=0;i<8;i++)add(fixed,'duck',585+Math.sin(i*13)*9,-168+Math.cos(i*5)*5,0,55000+i,.099-.107)
-  // Drift with the observer's sky instead of snapping the thermal to a tile.
-  const kites=Array.from({length:small?1:3},(_,j)=>{
-    const a=individual('kite',0,104+j*8,0,0,63001+j)
+/*city*/  }
+  for(const place of habitats)for(const [kind,x,z,perch] of place.animals){
+    const seed=57000+fixed.length
+    add(fixed,kind,x,z,hash(seed)*TAU,seed,perch)
+  }
+/*end*/  // Drift with the observer's sky instead of snapping the thermal to a tile.
+  const kites=Array.from({length:/*city*/globalThis.POKHARA?small?2:5:/*end*/small?1:3},(_,j)=>{
+    const a=individual('kite',0,/*city*/globalThis.POKHARA?46+j*19:/*end*/104+j*8,0,0,63001+j)
+/*city*/    if(globalThis.POKHARA)a.scale=1.25+.16*j
+/*end*/
     a.perch=a.y;return a
   })
   function stream(x,z,occupied){
@@ -340,7 +365,7 @@ export function createHabitat(index,small){
     edge=actors.length===max?Math.sqrt(actors[max-1].d2):range
   }
   const heard={t:-1e9,x:0,z:0},chance=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v)}
-  function update(p,camera,dt,{hour=12,rain=0,night=0,ride,speed=0,noise,occupied}={}){
+  function update(p,camera,dt,{hour=12,rain=0,night=0,ride,speed=0,noise,occupied,panorama=0}={}){
     const x=p[0],z=p[1],dark=night>.45||hour<6||hour>=19,fast=ride&&ride.type!=='air'&&Math.abs(speed)>5
     time+=dt;refresh-=dt
     if(refresh<=0||distance(x,z,lastX,lastZ)>144){stream(x,z,occupied);refresh=.2}
@@ -359,6 +384,7 @@ export function createHabitat(index,small){
       if(kind==='kite'||kind==='duck'){
         if(kind==='kite'){
           const j=a.id-63001,snap=distance(x,z,a.hx,a.hz)>135**2||!a.rest
+          if(!j)a.hy+=(a.perch-37*panorama-a.hy)*(snap?1:dt*.62)
           const follow=snap?1:dt*.25
           a.hx+=(x+j*17-a.hx)*follow;a.hz+=(z-j*21-a.hz)*follow;a.rest=1
         }
@@ -544,15 +570,27 @@ export function createHabitat(index,small){
     }
     return out
   }
-  return {actors,birds:flock.birds,update,near,shoo,events:()=>events.splice(0)}
+  // A goat that has run away (src/talk): put where there is room for it, or null; `gone` leaves again.
+  let strays=0
+  function guest(x,z,yaw,gone){
+    if(gone)fixed.splice(fixed.indexOf(gone)>>>0,1)
+    const a=gone?null:add(fixed,'goat',x,z,yaw,70000+strays++)??null
+    lastX+=40
+    return a
+  }
+  return {actors,birds:flock.birds,update,near,shoo,guest,events:()=>events.splice(0)}
 }
 
 export function createAnimals(scene,models,lit,index,small){
   const habitat=createHabitat(index,small),draw=animalRenderer(scene,models,lit,small)
   let time=0
-  return {actors:habitat.actors,near:habitat.near,shoo:habitat.shoo,events:habitat.events,update(p,camera,dt,conditions){
+  // Guests belong to someone else, who moves them (the dog pack of src/events); they are only drawn here.
+  const guests=[],all=[]
+  return {goat:habitat.guest,guest(kind,x,z,id){const a=individual(kind,x,index.level(x,z),z,0,id);guests.push(a);return a},leave(a){const i=guests.indexOf(a);if(i>=0)guests.splice(i,1)},
+    actors:habitat.actors,near:habitat.near,shoo:habitat.shoo,events:habitat.events,update(p,camera,dt,conditions){
     habitat.update(p,camera,dt,conditions)
     time+=dt
-    draw(habitat.actors,habitat.birds,time)
+    if(guests.length){all.length=0;for(const a of habitat.actors)all.push(a);for(const a of guests)all.push(a)}
+    draw(guests.length?all:habitat.actors,habitat.birds,time)
   }}
 }

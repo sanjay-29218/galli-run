@@ -194,11 +194,12 @@ function nodePlayer(){
   }
 }
 async function pagePlayer(browser){
-  const {capturePage}=await import('./headless.mjs')
+  const {capturePage,undrawn}=await import('./headless.mjs')
   // On software GL avoid rendering hundreds of intermediate frames while
   // the QA page loads. Restore normal visibility before the first input.
   const context=await browser.newContext({viewport:{width:580,height:360}})
   await context.addInitScript(()=>Object.defineProperty(document,'hidden',{configurable:true,get:()=>performance.getEntriesByName('open:drawn').length>0}))
+  if(process.env.GALLI_GPU==='software'&&!process.env.MONKEY_SHOTS)await context.addInitScript(undrawn)
   const p=await capturePage(context,580,360),errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   await p.evaluate(()=>{

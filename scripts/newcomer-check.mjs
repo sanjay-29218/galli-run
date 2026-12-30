@@ -1,7 +1,7 @@
 // GALLI_OUT=... node scripts/newcomer-check.mjs laptop [picture directory]
 // Run laptop, phone and retina separately. Laptop includes the rides on a
 // second visit. Use rides alone to test an immediate Play on a fresh visit.
-import {openBrowser,gameURL,standIn} from './headless.mjs'
+import {openBrowser,gameURL,standIn,deferStreet,holdStills} from './headless.mjs'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const device=process.argv[2]??'laptop',phone=device==='phone',retina=device==='retina'
@@ -15,6 +15,10 @@ async function play(){
   p.on('pageerror',e=>errors.add(e.message))
   p.on('console',m=>{if(m.type()==='error')errors.add(m.text().slice(0,200))})
   if(!phone)await p.addInitScript(standIn)
+  if(process.env.GALLI_GPU==='software'){
+    await p.addInitScript(deferStreet)
+    holdStills(p)
+  }
   const key=k=>p.keyboard.press(k),el=s=>p.locator(s),visible=s=>el(s).isVisible()
   const check=(ok,msg)=>{if(!ok){errors.add(msg);console.log(msg)}}
   const click=async s=>{const l=el(s);await l[phone?'tap':'click']({timeout:8000})}
@@ -93,7 +97,7 @@ async function play(){
      await shot(kind);console.log(kind,await p.evaluate(()=>galliWhere()))
      await p.keyboard.down('Shift');await p.waitForTimeout(3500);await p.keyboard.up('Shift');await key('r')
    }
-   for(const [name,at] of [['road',[2486.58,5782.44]],['roof',[429.09,-2817.52]],['water',[5497.54,-619.48]]]){
+   for(const [name,at] of [['road',[2486.58,5782.44]],['tight-roof',[429.09,-2817.52]],['roof',[438,-2827]],['water',[5497.54,-619.48]]]){
      await p.evaluate(pos=>{
        __probe.goto(pos,0);__probe.mount('heli',pos,0,80)
        for(let i=0;i<70;i++){
@@ -104,7 +108,11 @@ async function play(){
      await p.waitForTimeout(name==='water'?300:900);await shot(name)
      const r=await p.evaluate(()=>__probe.pose().ride)
      console.log(name,r?.landed,r?.y)
+     // The stair room blocks the original approach. Land and walk out on
+     // the clear terrace just to its north-east, above the same street.
+     if(name==='tight-roof')check(!r.landed&&r.agl>2,'rotor through the rooftop room')
      if(name==='roof'){
+       check(r.landed&&r.y>10,'rooftop landing')
        await key('e')
        await p.waitForFunction(()=>{const s=__probe.pose();return !s.ride&&s.y>10&&s.beside==='heli'},null,{timeout:5000})
        await shot('roof-exit');await key('e')
@@ -178,6 +186,10 @@ async function play(){
    check(await el('#mapSearch').inputValue()==='Patan','Backspace blocked')
    await key('ArrowLeft');check(await el('#mapSearch').evaluate(e=>e.selectionStart===4),'caret blocked')
    await key('Escape')
+   check(!await visible('#atlasUI')&&!await visible('#guide'),'Escape in search must return to the street')
+   check(await el('#mapSearch').inputValue()==='','Escape did not clear the search')
+   await click('#minibtn')
+   if(!await visible('#mapSearch'))await click('#placesBtn')
    await el('#mapSearch').fill('Patan');await key('Enter')
    await inspect('card','#atlasUI');await shot('card')
    check(!await visible('#placeList'),'results still reachable behind place card')

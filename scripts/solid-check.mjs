@@ -1,5 +1,7 @@
 // node scripts/solid-check.mjs [seed] [--mesh | --drive | --focus | --roads] [--all]
+// --trial n replays one drive of a seed step by step.
 // Mesh findings are survey candidates, not a reason to seal a mapped passage.
+import {lake} from './ground.mjs'
 import {execFileSync} from 'node:child_process'
 import {CARS} from '../src/car.js'
 import assert from 'node:assert/strict'
@@ -12,7 +14,10 @@ import {outline} from '../src/vehicles.js'
 import {props} from '../src/props.js'
 import {compoundSolids} from '../src/compounds.js'
 import {margin} from '../src/survey.js'
-const data=valley(),index=cityIndex(data,places)
+const data=valley(),city=cityIndex(data,places)
+let index=city
+// Pokhara: points in the middle of what is drawn there, and stairs to walk up at every rate.
+const lakeTargets=[[981,1127],[4475,2355],[-1489.1,232.4],[-2332,950],[-3809,1089],[1540.5,-3130.5],[-1943,-4051],[1603,-2352]]
 const fmt=p=>p.map(x=>+x.toFixed(2)).join(',')
 const all=process.argv.includes('--all')
 function survey(p){
@@ -164,6 +169,28 @@ function widths(reference){
   }
   return {total,result,stopped}
 }
+// Whose wall stands in the way of a lane.
+function blame(id,r){
+  const {a,dx,dz,d2}=index.lane(id),n=Math.ceil(Math.sqrt(d2)*4),found=new Set()
+  for(const p of places){
+    if(!p.solids?.length)continue
+    const one=cityIndex.solo??=new Map()
+    if(Math.hypot(a[0]-p.at[0],a[1]-p.at[1])>p.radius+Math.sqrt(d2))continue
+    if(!one.has(p))one.set(p,p.solids)
+    for(const poly of one.get(p))for(let j=0;j<=n;j++)if(touches(poly,a[0]+dx*j/n,a[1]+dz*j/n,r)){found.add(p.name);break}
+  }
+  return [...found].join(' + ')||'a garden wall'
+}
+function touches(poly,x,z,r){
+  let odd=false
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const [u,v]=poly[i],dx=poly[j][0]-u,dz=poly[j][1]-v
+    if((v>z)!==(poly[j][1]>z)&&x<u+dx*(z-v)/dz)odd=!odd
+    const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)))
+    if((x-u-t*dx)**2+(z-v-t*dz)**2<r*r)return true
+  }
+  return odd
+}
 function buried(id){
   const {a,dx,dz,d2}=index.lane(id)
   for(let j=0,n=Math.ceil(Math.sqrt(d2)*4);j<=n;j++){
@@ -174,7 +201,25 @@ function buried(id){
   }
   return false
 }
-if(process.argv.includes('--roads')){
+if(process.argv.includes('--roads')&&lake){
+  // Pokhara has no older state to compare with. Its mapped houses alone are the measure: a street
+  // that they leave open must not be narrowed by a wall, fence or landmark of our own.
+  index=cityIndex(data,[],false)
+  const bare=widths()
+  index=city
+  const now=widths(bare.result.pinched)
+  for(const kind of ['taxi','bus','bike','pinched']){
+    const before=new Set(bare.result[kind]),added=now.result[kind].filter(id=>!before.has(id))
+    console.log(kind,now.total[kind]??now.total.bike,'roads, narrow by mapped houses',before.size,'with our own walls',now.result[kind].length,'new',added.length)
+    if(kind!=='bus')for(const id of added)console.log(id,index.lane(id).name||'-',index.lane(id).w,fmt(index.lane(id).a),blame(id,kind==='taxi'?CARS.taxi.width/2:.38))
+    if(added.length&&kind!=='bus')process.exitCode=1
+  }
+  for(const kind of Object.keys(now.stopped)){
+    const newly=now.stopped[kind].filter(id=>!bare.stopped[kind].includes(id)&&!buried(id))
+    console.log(kind,'stalled at pinch points',now.stopped[kind].length,'new',newly.join(','))
+    if(newly.length)process.exitCode=1
+  }
+}else if(process.argv.includes('--roads')){
   if(process.argv.includes('--snapshot'))console.log(JSON.stringify(widths()))
   else{
     // Run this detector with the original world modules, without changing
@@ -211,6 +256,19 @@ if(process.argv.includes('--roads')){
   if(!process.argv.includes('--drive')&&!process.argv.includes('--focus'))for(const p of places)survey(p)
   if(!process.argv.includes('--mesh'))drive()
 }
+function climbs(s){
+  // Eight sides of each hilltop: from outside in to its middle, and back out.
+  for(const p of places.filter(p=>p.floor&&p.stops?.length))for(const fps of [15,120]){
+    const [x,z]=p.stops[0];s.abandon();s.visit([x,z],0)
+    const y=s.state().y
+    for(let k=0;k<16;k++){
+      const a=k*Math.PI/8
+      for(let j=0;j<fps*2;j++)s.step(1/fps,[Math.sin(a),-Math.cos(a),4.2])
+      const q=s.state()
+      assert(q.pos.every(Number.isFinite)&&q.y>-90,p.name+' lost the walker at '+fmt(q.pos))
+    }
+  }
+}
 function drive(){
   const seed=+process.argv[2]||2929
   let state=seed
@@ -219,7 +277,7 @@ function drive(){
   const cost=s.state().field.cost
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
   let trials=0,frames=0,exits=0,relocated=0
-  const focus=process.argv.includes('--focus')
+  const focus=process.argv.includes('--focus'),replay=process.argv.includes('--trial')?+process.argv[process.argv.indexOf('--trial')+1]:-1
   for(let i=0;!focus&&i<3000;i++){
     const kind=kinds[i%kinds.length],fps=[15,24,30,60,90,120][Math.floor(rand()*6)]
     const p=places[i%places.length],lane=index.lane(Math.floor(rand()*index.laneCount))
@@ -230,6 +288,7 @@ function drive(){
     const steer=rand()*2-1,speed=6+rand()*15
     if(margin(data,...at)<45)continue
     const foot=kind==='foot',h=near||foot?angle:Math.atan2(lane.dx,-lane.dz)+(rand()-.5)*1.3
+    if(replay>=0&&i!==replay)continue
     // Independent bike envelope, including the tips of the grips.
     const probes=foot?[[0,0,.4]]:['moto','scooter','danfe'].includes(kind)?[[0,.62,.38],[0,0,.36],[0,-.6,.38]]:outline(kind)
     const points=({pos:[x,z],heading:h})=>{
@@ -248,6 +307,7 @@ function drive(){
     }
     trials++
     const input={throttle:1,steer,boost:true,drift:i%4===0}
+    if(replay>=0)console.log(kind,fps,near?p.name:lane.name,'from',fmt(at),'heading',h.toFixed(2),'steer',steer.toFixed(2),'speed',speed.toFixed(1))
     const note=(fault,n,q)=>{
       if(!n)return
       totals[fault]=(totals[fault]??0)+1
@@ -258,31 +318,35 @@ function drive(){
     for(let j=0;j<fps*1.4;j++){
       s.step(1/fps,foot?[Math.sin(h),-Math.cos(h),7]:null,input)
       const q=s.state()
+      if(replay>=0)console.log(j,fmt(q.pos),'y',q.y.toFixed(2),'v',(q.ride?.v??q.speed).toFixed(1),'wall',index.inside(...q.pos,.36)?1:0,'wet',index.wet(...q.pos)?1:0,'lane',index.nearest(...q.pos)?.d.toFixed(1))
       frames++
       jump=Math.max(jump,q.y-prev.y)
       if(index.wet(...q.pos)&&q.y<.3){
         const hit=index.nearest(...q.pos)
         if((!hit||hit.d>hit.lane.w/2)&&!q.water&&!q.airborne&&!q.ride?.flooding&&!q.ride?.wading)water++
       }
+      // Test the volume the walker occupies, including during a jump.
+      // Vehicles still have to clear the footprint of every low wall.
+      const y=q.ride?0:q.y,y0=prev.ride?0:prev.y
       for(const [x,z,r] of !foot&&!q.ride?[[...q.pos,.4]]:points(q)){
-        if(!index.inside(x,z,Math.max(0,r-.025)))continue
+        if(!index.inside(x,z,Math.max(0,r-.025),null,y))continue
         let lo=0,hi=r
         for(let n=0;n<6;n++){
           const mid=(lo+hi)/2
-          if(index.inside(x,z,mid))hi=mid
+          if(index.inside(x,z,mid,null,y))hi=mid
           else lo=mid
         }
         // Report mapped squeezes separately. The wall at the actual
         // lane centre must be at least this close (25 mm tolerance).
         const lane=r<=.4&&index.nearest(x,z,l=>Number.isFinite(cost[l.from]))
-        if(lane&&lane.d<(foot?.45:.3)&&index.inside(lane.lane.a[0]+lane.t*lane.lane.dx,lane.lane.a[1]+lane.t*lane.lane.dz,lo+.025))
+        if(lane&&lane.d<(foot?.45:.3)&&index.inside(lane.lane.a[0]+lane.t*lane.lane.dx,lane.lane.a[1]+lane.t*lane.lane.dz,lo+.025,null,y))
           squeezed=Math.max(squeezed,r-lo)
-        else if(r-lo>peak){peak=r-lo;where=[x,z]}
+        else if(r-lo>peak){peak=r-lo;where=[x,z,y]}
       }
       // A chord crossing solid material with both endpoints outside.
-      if(!index.inside(...q.pos)&&!index.inside(...prev.pos)){
+      if(!index.inside(...q.pos,0,null,y)&&!index.inside(...prev.pos,0,null,y0)){
         const n=Math.ceil(dist(q.pos,prev.pos)/.09)
-        for(let k=1;k<n;k++)if(index.inside(...q.pos.map((x,i)=>x+(prev.pos[i]-x)*k/n))){tunnel++;break}
+        for(let k=1;k<n;k++)if(index.inside(...q.pos.map((x,i)=>x+(prev.pos[i]-x)*k/n),0,null,y+(y0-y)*k/n)){tunnel++;break}
       }
       const stopped=!foot&&q.speed<.05&&dist(q.pos,prev.pos)<.001
       prev=q
@@ -319,6 +383,7 @@ function drive(){
     }
   }
   console.log({seed,trials,frames,exits,relocated,totals},worst)
+  if(replay>=0)return
   // Block every door including ones directly on a lane. A fallback
   // must also clear the vehicle the player is about to park.
   let blocked=0,attempts=0
@@ -365,22 +430,29 @@ function drive(){
   // Fixed points taken from the geometry, independent of solid outlines.
   const frame=(x,z,a)=>(u,v)=>[x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)]
   const airport=frame(4692.52,655.67,Math.atan2(1245.8,3073.84)),palace=frame(1261,839.5,.229)
-  const targets=[palace(222,48),palace(222,-48),airport(115,-190),airport(116,15),airport(112,110),
-    airport(149.5,-78.4),airport(156.7,-81),airport(106,-230),airport(135,-90),[480,447],[711,453],[697,699],[482,655]]
-  for(const v of [-11.5,9.5])targets.push(frame(4433,537,-.44)(6,v))
+  const targets=lake?lakeTargets:[palace(222,48),palace(222,-48),airport(115,-190),airport(116,15),airport(112,110),
+    airport(149.5,-78.4),airport(156.7,-81),airport(106,-230),airport(135,-90),[484,442],[705,447],[697,695],[481,650]]
+  if(!lake)for(const p of [[480,447],[711,453],[697,699],[482,655]])assert(!index.inside(...p),'ghost plinth at '+fmt(p))
+  if(!lake)for(const v of [-11.5,9.5])targets.push(frame(4433,537,-.44)(6,v))
   // Both gatehouse paths and the mission bends must have physical
   // clearance even without the walker's allowance for tight lanes.
-  for(const [id,r] of [[102801,.4],[103494,.4],[55864,1],[55865,1],[107181,.4],[107180,.4],[49606,.4],[140337,.38],[140339,.38],[140340,.38]]){
+  if(!lake)for(const [id,r] of [[102801,.4],[103494,.4],[55864,1],[55865,1],[107181,.4],[107180,.4],[49606,.4],[140337,.38],[140339,.38],[140340,.38]]){
     const {a,dx,dz,d2}=index.lane(id),n=Math.ceil(Math.sqrt(d2)*10)
     for(let j=0;j<=n;j++){
       const x=a[0]+dx*j/n,z=a[1]+dz*j/n
       assert(!index.inside(x,z,r),'blocked lane '+id+' at '+fmt([x,z]))
     }
   }
+  // Both former temple centres now lie in the paved courts of the mapped
+  // models. The shrines must block, the old points must stand open and dry.
+  if(lake)for(const p of [[-1475,238],[1543,-3114]]){
+    assert(index.raised(...p)>.4&&!index.column(...p)&&!index.inside(...p),'blocked temple court '+fmt(p))
+  }
   const missed=targets.filter(p=>!index.inside(...p))
   console.log({shoves,through,targets:targets.length,missed:missed.map(fmt)})
+  if(lake)climbs(s)
   const steps=frame(11872.83,3830.82,.347)
-  for(const fps of [15,30,60,120]){
+  if(!lake)for(const fps of [15,30,60,120]){
     s.visit(steps(0,13))
     for(let j=0;j<fps*7;j++)s.step(1/fps,[Math.sin(.347),-Math.cos(.347),2])
     console.log('Nyatapola ascent',fps,fmt(s.state().pos),s.state().y.toFixed(2))
@@ -388,7 +460,7 @@ function drive(){
   }
   // Check an actual descent, including the touchdown state and dismount.
   for(const fps of [15,120]){
-    s.mount('heli',[4910,790],0,9)
+    s.mount('heli',lake?[749,1367]:[4910,790],0,9)
     for(let j=0;j<fps*6;j++)s.step(1/fps,null,{climb:-1})
     assert(s.state().ride.landed&&s.dismount(),'helicopter landing at airport '+fps)
   }

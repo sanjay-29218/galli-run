@@ -42,10 +42,10 @@ function contacts(kinds){
 }
 
 if(render){
-  const {openBrowser,capturePage}=await import('./headless.mjs')
+  const {openBrowser,rulesPage}=await import('./headless.mjs')
   const b=await openBrowser()
   try{
-    const page=await capturePage(b,640,400)
+    const page=await rulesPage(b,640,400)
     cam=await page.evaluate(contacts,kinds)
     assert(cam.contacts>50&&Number.isFinite(cam.toeMmPerFrame))
     console.log('low toe drift mm/frame',round(cam.toeMmPerFrame),'samples',cam.contacts)

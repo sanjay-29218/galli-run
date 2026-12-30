@@ -3,7 +3,7 @@
 // Nothing may end up inside anything else, and a hard hit has to hurt.
 import {mkdirSync} from 'node:fs'
 process.env.GALLI_GPU??='metal'
-const {openBrowser,capturePage}=await import('./headless.mjs')
+const {openBrowser,rulesPage}=await import('./headless.mjs')
 const {CARS}=await import('../src/car.js')
 const out=process.argv[2]??'checks/crash';mkdirSync(out,{recursive:true})
 const spots={Kalanki:[-2712,1423],Koteshwor:[3999,3024],Araniko:[9745,3766]}
@@ -12,7 +12,7 @@ let bad=0
 const browser=await openBrowser()
 try{
   await Promise.all(Object.entries(spots).map(async([place,at])=>{
-    const page=await capturePage(browser,960,600)
+    const page=await rulesPage(browser,960,600)
     page.on('pageerror',e=>{bad++;console.log(e.message)})
     await page.evaluate(()=>{__probe.setTime(11,'paused',true);__probe.manualFrames(true)})
     for(const kind of ['moto','taxi'])for(const way of ['head-on','behind','side']){
@@ -45,7 +45,7 @@ try{
         for(let i=0;i<150;i++){
           const p0=g.pose();if(p0.ride&&i<50)g.velocity(Math.max(p0.ride.v,log.hit==null?V:-9))
           const f=g.combatStep(1),p=g.pose();log.hp=Math.min(log.hp,f.hp)
-          if(log.hit==null&&(f.hp<from||!p.ride||p.ride.v<3)){log.hit=i;window.SHOT=1;if(i<120){g.combatStep(6);log.shot=document.querySelector('#world').toDataURL('image/png')}}
+          if(log.hit==null&&(f.hp<from||!p.ride||p.ride.v<3)){log.hit=i;window.SHOT=1;if(i<120){window.renderScene=true;g.combatStep(6);log.shot=document.querySelector('#world').toDataURL('image/png');window.renderScene=false}}
           const h=p.ride?.heading??p.heading,me=p.ride?{x:p.pos[0],z:p.pos[1],fx:Math.sin(h),fz:-Math.cos(h),l,w}:null
           if(me)for(const c of g.cars()){const d=depth(me,c);if(d>log.deep){log.deep=+d.toFixed(2);log.who=c.kind+(c.parked?' parked':'')+' @'+i}log.end=i===149&&d>.05?+d.toFixed(2):log.end}
         }

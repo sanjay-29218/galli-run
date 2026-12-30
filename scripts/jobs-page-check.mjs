@@ -3,7 +3,7 @@
 //   node scripts/jobs-page-check.mjs outDir id:keys,id:auto,id:touch,…
 // Start it several times for several groups. GALLI_LIMIT is the time allowed in seconds.
 process.env.GALLI_GPU??='metal';process.env.GALLI_LIMIT??='420'
-const {openBrowser,gameURL}=await import('./headless.mjs'),{mkdirSync}=await import('node:fs')
+const {openBrowser,waitForCity,gameURL}=await import('./headless.mjs'),{mkdirSync}=await import('node:fs')
 const out=process.argv[2]??'checks/jobs-page',plan=process.argv[3].split(',').map(t=>t.split(':'))
 mkdirSync(out,{recursive:true})
 const b=await openBrowser(),pages={}
@@ -12,6 +12,7 @@ async function open(touch){
   const p=await b.newPage({viewport:touch?{width:844,height:390}:{width:960,height:540},hasTouch:touch,isMobile:touch})
   p.on('pageerror',e=>{bad++;console.log('ERROR',e.message)})
   await p.addInitScript(()=>localStorage.getItem('galli-settings')??localStorage.setItem('galli-settings','{"quality":"medium"}'))
+  if(process.env.GALLI_GPU==='software')await p.addInitScript(waitForCity)
   await p.goto(gameURL+'#qa');await p.waitForFunction(()=>window.__probe?.jobs.list().some(m=>m.chapter),null,{timeout:60000})
   await p.evaluate(()=>{
     document.getElementById('loading')?.remove()

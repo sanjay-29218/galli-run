@@ -6,7 +6,9 @@ const n=court(11872.83,3830.82,.347),{p}=n
 n.steps.push([-3,18,35,57,.077,0xe6cfc1,36])
 const plinth=terraces(n,21.6,5,1.46,1.38,6,2.96)
 n.block(0,0,6.9,6.9)
-for(let i=0;i<5;i++)for(const side of signs)n.block(2.22*side,10.09-i*1.46,1.24,1.23)
+// INSIDES: the top pair stands forward of its terrace, so that one can walk round behind it.
+const post=i=>10.09-i*1.46+(i===4?.9:0)
+for(let i=0;i<5;i++)for(const side of signs)n.block(2.22*side,post(i),1.24,1.23)
 // Small Ganesh houses hold the four corners of the lowest terrace. The low
 // brick stage where half the town sits in the evening is in open ground.
 for(const u of signs)for(const v of signs)n.block(u*10.02,v*10.02,1.3,1.3)
@@ -31,11 +33,12 @@ function* nyatapola(b,near){
     t.roof(u*10.02,v*10.02,1.85,1.85,2.65,.62,.05,0,58,0xe4c0a2,4);t.crown(u*10.02,v*10.02,3.2,.3)
   }
   if(near)yield
-  yield* tower(b,near,n,t,6.98,tiers)
+  yield* tower(b,near,n,t,6.98,tiers,0,1.3)
   for(let i=0;i<5;i++){
-    const z=10.09-i*1.46,y=1.48+i*1.38
+    const z=post(i),y=1.48+i*1.38
     for(const side of signs){
       const x=2.22*side,f=n.frame(x,z)
+      if(i===4)t.masonry(x,z,1.34,1.35,y-1.4,1.4,ash,53)
       t.masonry(x,z,1.34,1.35,y,.32,ash,53)
       t.masonry(x,z,1.43,1.42,y+.32,.13,stone,54)
       if(!near)continue
@@ -66,7 +69,7 @@ function* carvings(b){
 function* stairway(b){
   const f=n.frame(0,0),l=life(b,f)
   for(let i=0;i<5;i++){
-    const z=10.09-i*1.46,y=1.48+i*1.38
+    const z=post(i),y=1.48+i*1.38
     for(const s of signs){
       const x=s*2.22
       l.tika(x,z+.66,y+.33,.06);l.altar(x,z+.78,y-.02,.8,i*3+s);l.garland(x,z+.52,y+(i?1.35:1.75),.3,i)

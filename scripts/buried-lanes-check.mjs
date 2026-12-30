@@ -1,10 +1,36 @@
 // Some mapped lanes run with their very centre through a wall. A two-wheeler may squeeze past a
 // corner there, but never ride into the wall or stay in it.   node scripts/buried-lanes-check.mjs [--all]
+import './ground.mjs'
 import assert from 'node:assert/strict'
 import {valley} from './load.mjs'
 import {places} from '../src/places/index.js'
 import {cityIndex} from '../src/spatial.js'
 import {newSession} from '../src/session.js'
+
+// The valley can have no buried lanes. Ride a straight test street into two
+// walls: the first clips the centre by 10 cm, the second blocks it completely.
+{
+  const route=Array.from({length:51},(_,i)=>i)
+  // The delivery route has a side street for its bonus stamp at node 26.
+  const nodes=route.map(i=>[0,25-i])
+  nodes.push([10,-1])
+  const street={nodes,roads:[[2,'',1,route,true],[2,'',1,[26,51],true]],route,stops:[0,25,50],lengths:[25,25],
+    bounds:[-64,-64,64,64],count:0,shapes:[],extras:()=>[]}
+  const walls=[[[-.1,2],[2,2],[2,0],[-.1,0]],[[-2,-5],[2,-5],[2,-7],[-2,-7]]]
+  const index=cityIndex(street,[{solids:walls}],false),rider=newSession(street,index)
+  rider.mount('scooter',[0,8],0)
+  let passed=false
+  for(let i=0;i<360;i++){
+    rider.step(1/60,null,{throttle:rider.state().speed<4?1:0})
+    const [x,z]=rider.state().pos
+    if(z< -1)passed=true
+    assert(z>=-5,'rode through the blocking wall')
+    assert(Math.abs(x)<.2,'left the lane instead of squeezing past the corner')
+  }
+  assert(passed,'could not squeeze past a shallow wall')
+  assert(!index.inside(...rider.state().pos),'stuck inside the blocking wall')
+}
+
 const data=valley(),index=cityIndex(data,places),session=newSession(data,index),cost=session.state().field.cost
 const deep=(x,z)=>{
   if(!index.inside(x,z))return 0

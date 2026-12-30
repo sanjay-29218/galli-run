@@ -13,7 +13,7 @@ export function recordings(){
       const raw=atob(encoded);bytes=new Uint8Array(raw.length)
       for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
     }else bytes=await globalThis.galliBlob?.('foley')
-    return split(bytes,ranges)
+    if(bytes)return split(bytes,ranges)
   })
 }
 export function voices(){

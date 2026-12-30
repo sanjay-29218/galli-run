@@ -52,9 +52,12 @@ export async function prepareBlocks(city,camera,small,initial){
   view.updateProjectionMatrix()
   let title=menu()
   do{
-    const [x,z]=title?[-321,277]:state.pos
+    const [x,z]=title?(/*city*/globalThis.POKHARA?[-1120,493]:/*end*/[-321,277]):state.pos
     const h=rise(x,z)+state.y
-    if(title){
+    /*city*/if(globalThis.POKHARA&&title){
+      view.position.set(x,25+rise(x,z),z)
+      view.lookAt(-1130,32+rise(-1130,160),160)
+    }else /*end*/if(title){
       view.position.set(x,18+rise(x,z),z)
       view.lookAt(-298,8+rise(-298,204),204)
     }else{
@@ -94,16 +97,16 @@ export function startTextureUploads(renderer,textures,known=new Set()){
 // instead would leave us waiting on a second set of programs at the first draw.
 export function warmGraphics(renderer,scene,camera,materials,textures,passes,shadows,preupload=null){
   const target=new WebGLRenderTarget(1,1),known=preupload?.known??new Set()
-  function compile(group){
+  function compile(group,owner=scene){
     const previous=renderer.getRenderTarget()
     renderer.setRenderTarget(target)
-    try{return renderer.compileAsync(group,camera,scene)}
+    try{return renderer.compileAsync(group,camera,owner)}
     finally{renderer.setRenderTarget(previous)}
   }
   // Start linking the big street programs before any blocks have been meshed.
   // Three keys programs by the attributes too, so the stand-in needs a position.
   const block=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(9,3))
-  const street=Promise.all([compile(new Mesh(block,materials)),passes()])
+  const street=Promise.all([compile(new Mesh(block,materials)),passes(compile)])
   const uploads=preupload?preupload.done:startTextureUploads(renderer,textures,known).done
   async function initial(){
     performance.mark('open:actors')

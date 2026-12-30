@@ -1,3 +1,5 @@
+// Approach each obstruction from a range of bearings with both aircraft.
+import {lake} from './ground.mjs'
 // Aircraft meet every pole, cable, tree and monument that is drawn. The street's own code puts them in
 // the way: blocks built on the spot round the airfields, and the ready-made ones of the first picture.
 //   node scripts/airspace-check.mjs
@@ -5,6 +7,9 @@ import assert from 'node:assert/strict'
 import {bakeStart} from './bake-start.mjs'
 // First, because it lays the ground (TERRAIN) that the other modules read when they load.
 const ready=await bakeStart()
+// The first Lakeside view faces open water. Also bake a street inland to
+// exercise at least as many live posts and spans as the Kathmandu fixture.
+const inland=[1462,-1750],street=lake?await bakeStart(inland):null
 const {airspace}=await import('../src/flight-space.js')
 const {boardUp,flyStep,CRAFT}=await import('../src/flight.js')
 const {valley}=await import('./load.mjs')
@@ -56,11 +61,17 @@ function stream([x,z],heading,baked){
   }
 }
 // 1. The start square comes ready-made. What its blocks draw must be in the way all the same.
-const head=JSON.parse(Buffer.from(ready.buffer,ready.byteOffset+4,ready.readUInt32LE(0)))
-const blocks=head.filter(e=>/^B:.*,1$/.test(e.key)).map(e=>e.key.slice(2).split(',').map(Number))
-const start=data.nodes[data.stops[0]],posts=[],drawn=[]
+const blocks=[],posts=[],drawn=[]
 note(posts)
-stream(start,-1.07,ready.buffer.slice(ready.byteOffset,ready.byteOffset+ready.length))
+function checkStart(start,pack){
+  const head=JSON.parse(Buffer.from(pack.buffer,pack.byteOffset+4,pack.readUInt32LE(0)))
+  const detail=head.filter(e=>/^B:.*,1$/.test(e.key))
+  assert(detail.length,'no ready-made street at '+start)
+  blocks.push(...detail.map(e=>e.key.slice(2).split(',').map(Number)))
+  stream(start,-1.07,pack.buffer.slice(pack.byteOffset,pack.byteOffset+pack.length))
+}
+checkStart(data.nodes[data.stops[0]],ready)
+if(lake)checkStart(inland,street)
 const given=wires.slice(),near=(a,b)=>a.every((n,i)=>Math.abs(n-b[i])<.03)
 let poles=0,spans=0,missing=0
 const expected=[]
@@ -83,8 +94,8 @@ assert(poles>=12&&spans>=8,'the start blocks lost their poles')
 assert.equal(missing,0);assert(drawn.length);assert.equal(through,0)
 // 2. Take off among blocks that are built on the spot.
 const world={bounds:data.bounds,ground:(x,z)=>index.raised(x,z)??0,roof:index.roof,hit:(...a)=>index.hit(...a)??space.hit(...a)}
-for(const [x,z,h] of [[-180,256,.4],[680,650,2.3],[4955,505,4.2],[4935,555,1.956]]){
-  const kind=x===4935?'plane':'heli',before=wires.length
+for(const [x,z,h] of lake?[[202,620,.4],[749,1367,2.3],[2985,-317,4.2],[4520,2520,1.956]]:[[-180,256,.4],[680,650,2.3],[4955,505,4.2],[4935,555,1.956]]){
+  const kind=x===(lake?4520:4935)?'plane':'heli',before=wires.length
   if(kind==='heli')stream([x,z],h)
   const r=boardUp(kind,[x,z],index.level(x,z),h)
   for(let j=0;j<720;j++)flyStep(r,1/60,{throttle:kind==='plane'?1:0,climb:1},world)
@@ -104,7 +115,7 @@ assert.equal(stopped,new Set(wires.map(w=>w.join())).size)
 // Only start clear of other geometry. No part of the swept footprint may
 // enter the solid, even when the plane loses speed and starts to stall.
 let runs=0
-for(const place of places.filter(p=>/^(Swayambhunath|Boudhanath|Pashupatinath|Dharahara)$/.test(p.name))){
+for(const place of places.filter(p=>(lake?/^(World Peace Pagoda|Pumdikot Shiva|Sarangkot View Tower|Tal Barahi|Pokhara Airport)$/:/^(Swayambhunath|Boudhanath|Pashupatinath|Dharahara)$/).test(p.name))){
   const [x,z]=place.at,y=index.roof(x,z)-6
   const initial=runs
   for(const kind of Object.keys(CRAFT))for(let i=0;i<48;i++){

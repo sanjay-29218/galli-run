@@ -1,9 +1,9 @@
 // Someone stops in the middle of a busy road: traffic must get round them,
 // without touching them, each other or a wall. node scripts/dodge-check.mjs [seconds]
-import {valley} from './load.mjs';import {cityIndex} from '../src/spatial.js';import {places} from '../src/places/index.js'
+import {lake} from './ground.mjs';import {broad} from './pokhara/sites.mjs';import {valley} from './load.mjs';import {cityIndex} from '../src/spatial.js';import {places} from '../src/places/index.js'
 import {network} from '../src/navigation.js';import {within} from '../src/survey.js';import {createTraffic,intersects} from '../src/traffic.js';import {CARS} from '../src/car.js'
 const d=valley(),ix=cityIndex(d,places),g=network(d.nodes,d.roads,within(d)),fps=15,seconds=+(process.argv[2]||150)
-const sites={Sallaghari:[9853,3693],NewRoad:[312,604],Kalanki:[-2707,1423],Tinkune:[3995,2296],Patan:[1570,3645],Araniko:[9745,3766],Bhaktapur:[11345,3717]}
+const sites=lake?broad:{Sallaghari:[9853,3693],NewRoad:[312,604],Kalanki:[-2707,1423],Tinkune:[3995,2296],Patan:[1570,3645],Araniko:[9745,3766],Bhaktapur:[11345,3717]}
 let worst=0
 for(const [site,at] of Object.entries(sites))for(const kind of ['taxi','moto','walk']){
   let l,near=Infinity

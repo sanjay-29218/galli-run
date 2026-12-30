@@ -1,7 +1,9 @@
+import {cricketGround} from './tu-cricket-art.js'
+import {shaft} from './dharahara-art.js'
 import {airportArt} from './airport-art.js'
 import {lettering} from './lettering.js'
 import * as temples from './civic-temples.js'
-export default {airportArt,colonnade,guardhouse,shah,monarch,lettering,...temples}
+export default {shaft,cricketGround,airportArt,colonnade,guardhouse,shah,monarch,lettering,...temples}
 
 // Paired banded shafts, scroll capitals and the relief beneath the flag.
 function* colonnade(b,p,a){

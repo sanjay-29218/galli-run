@@ -5,22 +5,24 @@ import {CARS} from './car.js'
 import {handling} from './handling.js'
 import {limitWing,margin,within} from './survey.js'
 import {swimmer,swimPace} from './swim.js'
-import {bank,roofStep} from './flight.js'
+import {bank,CRAFT,roofExit,roofStep} from './flight.js'
 import {rise} from './terrain.js'
 // Metres per second. An easy run leaves time to see the street.
 export const PACE=4.2,WALK=1.5,SPRINT=7
 // STEP is the highest edge one can step onto; anything taller is a wall.
-const BODY=.4,EDGE=30,STEP=.42,JUMP=4.3,GRAVITY=13.5
+/*city*/const deep=globalThis.POKHARA // ground below the street: gorge and caves
+/*end*/// In a jump the hands help: with it one gets over walls of up to 1.1 m.
+const BODY=.4,EDGE=30,STEP=.42,HANDS=.12,JUMP=4.3,GRAVITY=13.5
 // Deepest bed a vehicle can ford, in metres, and the speed at which it runs off a bank.
 const FORD=.48,PLUNGE=8
-const PLACES=['Kasthamandap','Indra Chowk','Asan']
+const PLACES=/*city*/globalThis.POKHARA?['Lakeside','Prithvi Chowk','Mahendra Pul']:/*end*/['Kasthamandap','Indra Chowk','Asan']
 // The player walks freely; walls and street furniture are solid. The lane
 // network guides: it gives the distance, the arrows and the optional auto-run.
 export function newSession(data,index=cityIndex(data),graph=network(data.nodes,data.roads,within(data)),fields) {
   const [start,shop,end]=data.stops
   const [pickup,delivery]=fields??[field(graph,shop),field(graph,end)]
   const bonus=[...graph.edges[data.route[26]].keys()].find(n=>!data.route.includes(n))
-  const stamps=[data.route[9],bonus,data.route[50]]
+  const stamps=[data.route[9],/*city*/globalThis.POKHARA?data.route[26]:/*end*/bonus,data.route[50]]
   const [bx,bz,cx,cz]=data.bounds,bounds=[bx+EDGE,cx-EDGE,bz+EDGE,cz-EDGE]
   const wing=data.wing&&[data.wing[0]-EDGE,data.wing[1]+EDGE,data.wing[2]-EDGE]
   const clamp=(x,z)=>limitWing(Math.min(bounds[1],Math.max(bounds[0],x)),Math.min(bounds[3],Math.max(bounds[2],z)),wing)
@@ -28,7 +30,22 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
   // `lead` is the stretch of open ground to cover before joining a lane.
   let pos=data.nodes[start].slice(),heading=-.592,speed=0,travel=0,lead=[],errand=false,ride=null
   // Height above the street, for stairs, terraces and hills.
-  let y=0,vy=0,onRoof=false
+  let y=0,vy=0,onRoof=false,lift=null
+  const interior=()=>!ride&&!onRoof&&index.interior?.(...pos)
+  function takeLift(a){
+    if(lift||vy||auto||!a.trip||!interior()?.acts.includes(a)||Math.abs(y-a.y)>.45||length(pos,a.at)>a.r)return false
+    stop()
+    lift={...a.trip,t:0}
+    pos=lift.cab.slice();heading=lift.heading
+    follow()
+    return true
+  }
+  function ascend(dt){
+    lift.t=Math.min(10,lift.t+dt)
+    const t=lift.t/10
+    y=lift.from+(lift.to-lift.from)*t*t*(3-2*t)
+    if(t===1){pos=lift.door.slice();lift=null;follow()}
+  }
   const events=[],swim=swimmer(events)
   let flood=0
   // Obstacles near a point, as [x, z, radius]. The scene fills this in; a rider
@@ -56,9 +73,11 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     }
     return false
   }
-  function reset(){
-    swim.reset();flood=0
-    onRoof=false;phase=0;time=0;travel=0;ride=null;y=vy=0;guide=walker(graph,start);pos=data.nodes[start].slice();heading=-.592
+/*city*/  let excursion=null
+/*end*/  function reset(){
+/*city*/    excursion=null
+/*end*/    swim.reset();flood=0
+    lift=null;onRoof=false;phase=0;time=0;travel=0;ride=null;y=vy=0;guide=walker(graph,start);pos=data.nodes[start].slice();heading=-.592
     goal=pickup;loose=new Set(stamps);events.length=0;stop()
   }
   // Some mapped lanes squeeze past or under a building. Their centre line stays open.
@@ -103,14 +122,14 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     return true
   }
   function run(){
-    if(ride||swim.water||onRoof)return false
+    if(ride||swim.water||onRoof||interior())return false
     if(phase===2){reset();return true}
     if(auto){stop();follow();return true}
     if(!join())return false
     goal=normal();auto=true;return true
   }
   function go(id){
-    if(ride||swim.water||onRoof||!Number.isInteger(id)||!Number.isFinite(pickup.cost[id]))return false
+    if(ride||swim.water||onRoof||interior()||!Number.isInteger(id)||!Number.isFinite(pickup.cost[id]))return false
     if (id===guide.a&&length(pos,data.nodes[id])<.02)return false
     if(!join())return false
     goal=id===normal().goal?normal():field(graph,id)
@@ -118,7 +137,7 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
   }
   // Walk straight to an open spot nearby, off the lanes if need be.
   function walkTo(target){
-    if(ride||swim.water||onRoof||length(pos,target)>60)return false
+    if(ride||swim.water||onRoof||interior()||length(pos,target)>60)return false
     let spot=null
     for(let r=0;r<4&&!spot;r+=.5)for(let a=0;a<6.28;a+=r?.8:7){
       const x=target[0]+Math.sin(a)*r,z=target[1]+Math.cos(a)*r
@@ -130,14 +149,19 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     goal=normal();lead=[...path,spot];errand=true;auto=true
     return true
   }
-  const ground=(x,z)=>onRoof?index.roof(x,z)??0:(!ride?index.bankWall(x,z):null)??index.raised(x,z)??0
+  function ground(x,z,support=false){
+    if(onRoof)return index.roof(x,z,y)??0
+    if(ride)return index.raised(x,z,0)??0
+    return index.bankWall(x,z)??index.raised(x,z,y,support?BODY-.001:0,vy?STEP+HANDS:0)??0
+  }
   // Too tall to step onto, or a slope steeper than one can walk up.
   function steep(x,z,dx,dz){
     const h=ground(x,z)
     if(swim.wet&&h>STEP&&index.bankWall(x,z))return false
     if(swim.water||swim.pull)return h>Math.max(1.15,y+STEP)&&!index.column(x,z)
-    if(h-y>STEP)return true
-    const d=Math.hypot(dx,dz)
+    if(h-y>(vy?STEP+HANDS:STEP))return true
+/*city*/    if(deep&&!vy&&index.deep.some(d=>d.barred?.(x,z,y)))return true // railings and shrines below ground
+/*end*/    const d=Math.hypot(dx,dz)
     return h>y+.02&&d>0&&ground(x+dx/d*1.2,z+dz/d*1.2)-y>1.5
   }
   // Settle onto the ground: up steps smoothly, off edges with gravity.
@@ -167,7 +191,9 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
       ride.wading=false
       flood=0
     }
-    const h=ground(...pos)
+    // Land on a sill as soon as the leading foot reaches it. Keep its
+    // support until the trailing foot is clear of the far edge.
+    const h=ground(...pos,true)
     if(col&&!ride){
       if(vy||!swim.water&&y>col.surface+.45){
         vy-=GRAVITY*dt;y+=vy*dt
@@ -182,12 +208,16 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     if(!vy&&!swim.pull&&swim.wet&&h>y+STEP)swim.climb()
     swim.tick(dt,null,0)
     if(vy||y>h+.45){
+      if(vy&&!ride&&h-y>STEP&&h-y<=STEP+HANDS){y+=STEP;return}
       vy-=GRAVITY*dt;y+=vy*dt
-      if(y<=h){if(vy<-7)events.push(['land',-vy]);y=h;vy=0}
+      if(y<=h){if(vy<-7)events.push(['land',-vy]);y=h;vy=0/*city*/
+        // Whoever falls into the Seti or the sinkhole is carried off.
+        if(deep&&y<-3&&index.deep.some(d=>d.torrent?.(...pos)))events.push(['swept'])
+      /*end*/}
     }
     else{vy=0;y+=(h-y)*(1-Math.exp(-dt*16));if(Math.abs(h-y)<.002)y=h}
   }
-  function jump(){if(swim.water?.swimming)return swim.dive();if(swim.water&&swim.water.depth>.45)return false;if(ride||vy||swim.pull||y>ground(...pos)+.1)return false;if(auto){stop();follow()}vy=JUMP;y+=.01;return true}
+  function jump(){if(swim.water?.swimming)return swim.dive();if(swim.water&&swim.water.depth>.45)return false;if(ride||lift||vy||swim.pull||y>ground(...pos,true)+.1)return false;if(auto){stop();follow()}vy=JUMP;y+=.01;return true}
   // Keep full clearance unless the mapped centre itself lacks room.
   // Derive the available radius from the wall at the projected centre.
   // At a pinched corner slide back towards the centre, never through
@@ -205,13 +235,12 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     const {a,dx,dz}=hit.lane,u=a[0]+dx*hit.t,v=a[1]+dz*hit.t
     if(!index.inside(u,v,r)||index.wet(x,z)&&!dry(x,z))return null
     const p=index.push(u,v,r),room=p?r-Math.hypot(p[0]-u,p[1]-v):0
-    // Rigid wheels cannot both pivot about an exact centre point.
-    // Allow for their lateral offset on bends within the 30 cm strip.
+    // At a bend the wheels can straddle the centre line. The wall
+    // clearance at the centre is still the minimum for either wheel.
     if(ride?.type==='bike'){
       const across=Math.sin(ride.course)*dz+Math.cos(ride.course)*dx
       if(across*across>hit.lane.d2*.05)return null
-      const radius=room-hit.d
-      if(radius>0)return index.push(x,z,radius)
+      if(room>0)return index.push(x,z,room)
       if(buried(u,v))return null
       // Off centre at a corner: only as far back towards the centre as the corner asks.
       for(const k of [0,.25,.5,.75]){
@@ -238,11 +267,27 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     const ds=Math.hypot(dx,dz),from=pos
     let [x,z]=clamp(from[0]+dx,from[1]+dz)
     if(onRoof){
-      if(roofStep(index,x,z,ground(...pos))){pos=[x,z];return length(from,pos)}
+      // At a parapet or the wall of a roof room, slide along it.
+      const h=ground(...pos)
+      for(const a of [0,.7,-.7,1.35,-1.35]){
+        const k=Math.cos(a),[u,v]=clamp(from[0]+(dx*k-dz*Math.sin(a))*k,from[1]+(dx*Math.sin(a)+dz*k)*k)
+        if(!roofStep(index,u,v,h))continue
+        pos=[u,v];return length(from,pos)
+      }
       if(!vy||!index.column(x,z)||index.inside(x,z,BODY))return 0
       onRoof=false
     }
-    let met=obstacles(x,z)
+    // A wall, a stair rail and the street below can share the same x,z.
+    // Keep each substep in its own storey even where a mapped lane is near.
+    if(interior()){
+      const q=index.push(x,z,BODY,y)
+      if(!q||length(q,from)>ds*1.6+.02||Math.abs(ground(...q)-y)>(vy?1.15:.65))return 0
+      pos=q
+      return length(q,from)
+    }
+    let met=/*city*/deep&&!swim.water&&y<-2.2?[]:/*end*/obstacles(x,z)
+    // Over a railing at the kerb.
+    if(vy)met=met.filter(o=>!(o.low<=y+STEP+HANDS))
     // A solid reports the point of itself closest to the walker, so from inside it that is
     // the walker's own place and gives no way out. Thrown onto the fallen bike, or stepping
     // out of a cart: walk free of it first, it is solid again from outside.
@@ -273,11 +318,20 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     const lane=onLane(x,z)
     // Squeeze only where the actual centre line needs it. A walker
     // crossing the lane cannot use its entire width to bypass a fence.
-    if(!lane||index.inside(x,z,BODY)){
+    if(/*city*/!(deep&&!swim.water&&y<-2.2)&&/*end*/(!lane||index.inside(x,z,BODY))){
       const mode=vy&&y>STEP||swim.water||swim.pull?'vault':swim.wet||y>STEP?'climb':'walk'
-      const out=squeeze(x,z,BODY,lane)??index.push(x,z,BODY,mode)
+      // At a corner a shove can move the nearest point along the lane to
+      // somewhere wider. Prefer full clearance when the wall only grazes us.
+/*city*/      const clearStep=deep&&lane&&index.push(x,z,BODY,y,mode)
+/*end*/      const out=/*city*/clearStep&&Math.hypot(clearStep[0]-x,clearStep[1]-z)<.12?clearStep:/*end*/squeeze(x,z,BODY,lane)??index.push(x,z,BODY,y,mode,y+(vy?STEP+HANDS:STEP),...from)
       if(out&&Math.hypot(out[0]-from[0],out[1]-from[1])<=ds*1.6+.02)[x,z]=out
       else{
+        // Off the end of a bridge the bank asks for more than one stride sideways. Take it
+        // in strides; only water gives way like this, never a wall.
+        if(out&&ds>0&&(out[0]-from[0])*dx+(out[1]-from[1])*dz>0){
+          const k=ds/length(from,out),q=[from[0]+(out[0]-from[0])*k,from[1]+(out[1]-from[1])*k]
+          if(length(from,out)<.6&&!index.inside(...q,BODY)&&!index.wet(...q)&&!steep(...q,q[0]-from[0],q[1]-from[1])){pos=q;return ds}
+        }
         const hit=onLane(...from)
         if(!hit)return 0
         const {dx:u,dz:v,d2}=hit.lane,k=(dx*u+dz*v)/d2
@@ -375,10 +429,12 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     // Mapped archways are already cut out of the wall polygons.
     // A lane centre can pass close enough to a wall to hide a bumper.
     // The water's edge stops a slow vehicle like a kerb. Only one at speed, or already in, goes on.
-    let out=index.push(x,z,r,ride&&(Math.abs(ride.v)>PLUNGE||ride.wading||ride.flooding)?'drive':null)
+    let out=index.push(x,z,r,0,ride&&(Math.abs(ride.v)>PLUNGE||ride.wading||ride.flooding)?'drive':null)
+    // Doorways into courtyards are for people.
+    if(ride&&out&&index.onlyFeet(...out))return null
     if(ride?.type==='bike'&&r<=.38&&(!out||out[0]!==x||out[1]!==z))
       out=squeeze(x,z,r,onLane(x,z,.3))??out
-    return out&&!ride?.flooding&&ground(...out)-y>STEP+.1?null:out
+    return out&&!ride?.flooding&&/*city*/(/*end*/ground(...out)-y>STEP+.1/*city*/||deep&&ground(...out)<y-1.2)/*end*/?null:out
   }
   // Hands off the bars, the bike settles along the street and round its bends.
   function assist(dt,input){
@@ -435,12 +491,21 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     if(typeOf(kind)==='air')return {at:at.slice(),heading:facing}
     const probes=outline(kind),open=(x,z,h)=>{
       const s=Math.sin(h),c=Math.cos(h),base=ground(x,z)
-      return probes.every(([u,v,r])=>{
+/*city*/      if(deep&&base< -1.2)return false // a cave entrance is no place to park
+/*end*/      return probes.every(([u,v,r])=>{
         const a=x+s*v+c*u,b=z-c*v+s*u,q=index.push(a,b,r)
-        return q&&length(q,[a,b])<.005&&ground(a,b)<=base+STEP+.1&&!obstacles(a,b,true).some(([m,n,w])=>Math.hypot(a-m,b-n)<r+w)
+        return q&&!index.onlyFeet(a,b)&&length(q,[a,b])<.005&&ground(a,b)<=base+STEP+.1&&!obstacles(a,b,true).some(([m,n,w])=>Math.hypot(a-m,b-n)<r+w)
       })
     }
     if(open(...at,facing))return {at:at.slice(),heading:facing}
+    // In a car park away from the lane network the next bay is often free.
+    // Search it before sending the rider all the way out to a mapped street.
+    if(index.closest(...at,linked)?.d>12){
+      for(let d=1;d<=10;d++)for(let i=0;i<16;i++){
+        const a=facing+i*Math.PI/8,x=at[0]+d*Math.sin(a),z=at[1]-d*Math.cos(a)
+        if(open(x,z,facing))return {at:[x,z],heading:facing}
+      }
+    }
     for(let d=2;d<=60;d+=2)for(const side of [1,-1]){
       const hit=index.closest(at[0]+Math.sin(facing)*d*side,at[1]-Math.cos(facing)*d*side,linked)
       if(!hit)continue
@@ -459,12 +524,12 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
   function mount(kind,at,facing,height,body){
     // Some road endpoints lie outside the playable survey. Resolve a
     // handover there before testing the doors or constraining the wheels.
-    if(margin(data,...at)<EDGE&&typeOf(kind)!=='air'){
+    if((margin(data,...at)<EDGE/*city*/||deep&&index.raised(...at,0)<-1.2/*end*/)&&typeOf(kind)!=='air'){
       const q=spot(kind,clamp(...at),facing)
       at=q.at;facing=q.heading
     }
     swim.reset();flood=0
-    onRoof=false;stop();goal=normal();ride=begin(kind,at,facing,height??ground(...at))
+    lift=null;onRoof=false;stop();goal=normal();ride=begin(kind,at,facing,height??ground(...at))
     y=ground(...at)
     if(body)ride.fleet=body
     // Pull a tightly parked bike or car out toward the lane.
@@ -484,12 +549,19 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
   }
   // Appear somewhere else, for the map and for missions.
   let onVisit
-  function visit(at,facing=heading,roofY){
-    onVisit?.()
+  function visit(at,facing=heading,roofY,foot=0){
+/*city*/    excursion=null
+/*end*/    onVisit?.()
     swim.reset();flood=0
+    lift=null;y=0
+    const site=!ride&&index.interior?.(...at)
+    if(site&&foot>0){
+      const rest=site.restore(...at,foot)
+      at=rest.at;y=rest.y
+    }
     onRoof=!ride&&roofY!=null&&roofStep(index,...at,roofY)
     stop();goal=normal();vy=0
-    pos=onRoof?at.slice():index.push(at[0],at[1],BODY,ride?null:'walk')
+    pos=onRoof?at.slice():index.push(at[0],at[1],BODY,y,ride?null:"walk")
     // No room there at all, deep inside a block of houses: the closest street.
     if(!pos){const {lane,t}=index.closest(at[0],at[1],linked);pos=[lane.a[0]+lane.dx*t,lane.a[1]+lane.dz*t]}
     heading=facing;y=ground(...pos)
@@ -515,11 +587,11 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
       return body.every(([a,b,r])=>(u-a)**2+(v-b)**2>=(r+BODY)**2)
     }
     const roof=type==='air'&&height>ground(...pos)+.4
-    let out=null
-    for(const [u,v] of doors(kind)){
-      const x=at[0]+Math.cos(h)*u+Math.sin(h)*v,z=at[1]+Math.sin(h)*u-Math.cos(h)*v
-      if(roof?roofStep(index,x,z,height):exit(x,z)){out=[x,z];break}
-    }
+    const beside=doors(kind).map(([u,v])=>[at[0]+c*u+s*v,at[1]+s*u-c*v])
+    // Beside a stair tower the doors may open onto its wall: any clear spot round the hull.
+    let out=roof?roofExit(index,at,height,beside,(x,z)=>
+      CRAFT[kind].body?.some(([ahead,w,low])=>low<1.9&&Math.hypot(x-at[0]-s*ahead,z-at[1]+c*ahead)<w+BODY)):
+      beside.find(p=>exit(...p))??null
     if(roof&&!out)return null
     onRoof=roof
     // No door is clear, or it opens over water: the closest dry ground.
@@ -565,7 +637,16 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
   }
   // `direction` steers a walker: [x, z, pace]. `input` drives a bike.
   function step(dt,direction,input={}){
-    move(dt,direction,input)
+    if(lift)return ascend(dt)
+/*city*/    if(input.excursion){
+      if(!excursion)swim.reset()
+      excursion=input.excursion
+      travel+=length(pos,excursion.pos)
+      pos=excursion.pos;heading=excursion.heading;speed=Math.abs(excursion.v)
+      y=excursion.y-rise(...pos);vy=0;time+=dt
+      return
+    }
+/*end*/    move(dt,direction,input)
     if(auto&&margin(data,...pos)<EDGE){pos=clamp(...pos);stop();follow()}
     if(ride?.type!=='air')settle(dt)
   }
@@ -598,7 +679,7 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
     const nearestStop=data.stops.findIndex(n=>length(pos,data.nodes[n])<26)
     if(nearestStop!==-1)street=PLACES[nearestStop]
     const detour=goal!==normal()
-    const label=detour?(loose.has(goal.goal)?'Gold stamp':'Explore'):phase===0?'Indra Chowk':phase===1?'Asan':'Delivered!'
+    const label=detour?(loose.has(goal.goal)?'Gold stamp':'Explore'):phase===0?(/*city*/globalThis.POKHARA?'Prithvi Chowk':/*end*/'Indra Chowk'):phase===1?(/*city*/globalThis.POKHARA?'Mahendra Pul':/*end*/'Asan'):'Delivered!'
     const lane=w.distance(goal),total=data.lengths[Math.min(phase,1)]
     const progress=phase===2?1:Math.max(0,1-w.distance(normal())/total)
     let dir=null
@@ -616,16 +697,16 @@ export function newSession(data,index=cityIndex(data),graph=network(data.nodes,d
       }
     }
     // `rail` is where the arrows start; `lane` is the distance left from there.
-    return {...swim.state(),pos,y,onRoof,airborne:vy!==0,ride,rail:w.point(),front,field:goal,goal:goal.goal,heading,dir,speed,approach,moving,auto,phase,lane,
-      stamps:loose,progress,detour,label,street:street||'Old Kathmandu',travel,time,distance:lane+length(pos,w.point())}
+    return {...swim.state(),pos,y,onRoof,lift,interior:interior()?.name,airborne:vy!==0,ride,/*city*/excursion,/*end*/rail:w.point(),front,field:goal,goal:goal.goal,heading,dir,speed,approach,moving,auto,phase,lane,
+      stamps:loose,progress,detour,label,street:street||(/*city*/globalThis.POKHARA?'Pokhara':/*end*/'Old Kathmandu'),travel,time,distance:lane+length(pos,w.point())}
   }
   function nudge(dx,dz,h=heading){
-    if(ride)return
+    if(ride||lift)return
     if(auto)stop()
     heading=h
     if((dx||dz)&&stride(dx,dz))follow()
   }
-  return {set onVisit(fn){onVisit=fn},step,state,nudge,slow,go,walkTo,visit,jump,ashore,flooded,mount,dismount,leavable,abandon,spot,stop(){stop();goal=normal();follow()},run,reset,events,stamps,graph,free,standingSpot,
+  return {set onVisit(fn){onVisit=fn},takeLift,step,state,nudge,slow,go,walkTo,visit,jump,ashore,flooded,mount,dismount,leavable,abandon,spot,stop(){stop();goal=normal();follow()},run,reset,events,stamps,graph,free,standingSpot,
     get walkingPosition(){return ride?null:pos},
     set obstacles(fn){obstacles=fn},set contact(fn){contact=fn},
     nearest:(p,r)=>nearest(graph,p,pickup,r),

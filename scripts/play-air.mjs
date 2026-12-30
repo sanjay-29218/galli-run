@@ -1,11 +1,11 @@
 // Gets into the helicopter at the old town, flies to a famous place, and drives a taxi.
 process.env.GALLI_GPU??='metal'
-const {openBrowser,capturePage}=await import('./headless.mjs')
+const {openBrowser,playPage}=await import('./headless.mjs')
 const {mkdirSync}=await import('node:fs')
 const out=process.argv[2];mkdirSync(out,{recursive:true})
 const b=await openBrowser()
 try{
-  const p=await capturePage(b,1280,800);p.on('pageerror',e=>console.log('PAGE ERROR',e.message));p.on('console',m=>/error|warn/i.test(m.type())&&console.log(m.type(),m.text().slice(0,300)))
+  const p=await playPage(b,1280,800);p.on('pageerror',e=>console.log('PAGE ERROR',e.message));p.on('console',m=>/error|warn/i.test(m.type())&&console.log(m.type(),m.text().slice(0,300)))
   const pose=()=>p.evaluate(()=>{const q=window.__probe.pose(),i=window.__probe.info();return {pos:q.pos.map(v=>Math.round(v)),y:+q.y.toFixed(1),v:+q.speed.toFixed(1),beside:q.beside,ride:q.ride?.kind,agl:q.ride?.agl?.toFixed?.(0),fps:i.fps,slow:i.slow,draws:i.stats.calls,tris:i.stats.tris}})
   const shot=async n=>{await p.screenshot({path:`${out}/${n}.png`});console.log(n,JSON.stringify(await pose()))}
   await p.evaluate(()=>window.__probe.goto([-183,256],.3));await p.waitForTimeout(1200);await shot('heli-1')

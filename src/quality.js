@@ -173,20 +173,28 @@ const median=a=>a.length?a.slice().sort((x,y)=>x-y)[a.length>>1]:0
 const DEARER={medium:1.5,high:2.5,ultra:1.6}
 // Holds the frame time. Small steps change the size of the inner picture; when that is not
 // enough, or there is plenty left, the level moves by one, slowly and never back and forth.
+//   `sharp()` is the size below which the picture is not shrunk for 60 a second, only for 30.
+// Without it (Kathmandu) 60 are tried for at any size.
 //   `set(level)` changes the level and answers when it is in force, `resize(scale)` the inner picture.
-export function pilot({gpu='',set,resize,least=()=>Q.least,most=()=>Q.most,store={read,write},start=Q.name,beat=()=>0,now=Date.now}){
+export function pilot({gpu='',set,resize,least=()=>Q.least,most=()=>Q.most,sharp=()=>0,store={read,write},start=Q.name,beat=()=>0,now=Date.now}){
   let level=NAMES.indexOf(start),scale=recipe(start).start,times=[],work=[],chipTimes=[],since=0,calm=0,ease=0,patience=2,tried=99,low=0,high=0,busy=false,stop=NAMES.length-1
   // A screen held to 30 pictures a second is no reason to show less.
   let quickest=Infinity
+  // On Low with `sharp`, where even the smallest picture misses 60 a second, 30 are held instead, and what
+  // that leaves of the chip goes into a sharper picture. `doubt` grows with every wrong return.
+  let half=false,missed=0,easier=0,doubt=6
   const WEEK=7*864e5;let stopAt=0
   const known=store.read()
   if(known.gpu===gpu&&Number.isInteger(known.stop)&&now()-known.stopAt<WEEK){stop=Math.max(level,known.stop);stopAt=known.stopAt}
   // What the next larger inner picture costs next to this one.
   const grown=s=>(.25+.75*Math.min(1,s+.08)**2)/(.25+.75*s*s)
   const remember=()=>{suits=NAMES[level];store.write({...store.read(),gpu,level:NAMES[level],stop,stopAt});globalThis.dispatchEvent?.(new Event('galli-advice'))}
+  const floor=()=>half||level?least():Math.min(most(),Math.max(least(),sharp()))
+  // The chip's time at another size of the inner picture.
+  const at=(ms,to)=>ms*(.25+.75*to*to)/(.25+.75*scale*scale)
   const wipe=()=>{times.length=work.length=chipTimes.length=0;since=0}
   function rescale(value){
-    value=Math.min(most(),Math.max(least(),Math.round(value*25)/25))
+    value=Math.min(most(),Math.max(floor(),Math.round(value*25)/25))
     if(Math.abs(value-scale)<.03)return false
     scale=value;resize(scale);return true
   }
@@ -203,10 +211,10 @@ export function pilot({gpu='',set,resize,least=()=>Q.least,most=()=>Q.most,store
     }finally{busy=false;calm=8;low=high=0;wipe()}
   }
   return {
-    get level(){return NAMES[level]},get scale(){return scale},get busy(){return busy},
+    get level(){return NAMES[level]},get scale(){return scale},get busy(){return busy},get half(){return half},
     get last(){return {frame:+median(times).toFixed(1),script:+median(work).toFixed(1),chip:+median(chipTimes).toFixed(1)}},
     // Taken over by hand, or the window changed.
-    reset(name){level=NAMES.indexOf(name);scale=recipe(name).start;low=high=0;calm=4;wipe()},
+    reset(name){level=NAMES.indexOf(name);scale=recipe(name).start;low=high=0;calm=4;half=false;missed=easier=0;wipe()},
     forget(){stop=NAMES.length-1;stopAt=0;remember()},
     chip(ms){chipTimes.push(ms)},
     // One picture: milliseconds since the last one and the script's share. `settled` is false
@@ -218,7 +226,7 @@ export function pilot({gpu='',set,resize,least=()=>Q.least,most=()=>Q.most,store
       const sorted=times.slice().sort((a,b)=>a-b),n=sorted.length,mid=sorted[n>>1]
       quickest=Math.min(quickest,sorted[Math.floor(n*.12)])
       const late=sorted[Math.floor(n*.8)],own=median(work),timed=chipTimes.length>=2
-      const goal=beat()>28&&quickest>28?1000/30:1000/60,g=timed?median(chipTimes):null
+      const slow=beat()>28&&quickest>28,goal=slow||half?1000/30:1000/60,g=timed?median(chipTimes):null
       wipe()
       // 1. The inner picture. About a quarter of the work does not depend on its size.
       // An idle chip clocks itself down and reads slow: on time is on time, whatever it says.
@@ -230,19 +238,33 @@ export function pilot({gpu='',set,resize,least=()=>Q.least,most=()=>Q.most,store
         if(tried<6)patience=Math.min(64,patience*2)
         ease=0;tried=99
         rescale(scale*Math.max(.72,Math.min(.95,want)))
-      }else if(under&&scale<most()&&!(timed&&scale>=Q.start&&g*grown(scale)>goal*.8)){
+      }else if(under&&scale<most()&&!(timed&&(half||scale>=Q.start)&&g*grown(scale)>goal*(half?.64:.8))){
         if(++ease>=patience){ease=tried=0;rescale(scale+.08)}
       }
       tried++
       if(calm>0){calm--;return}
       if(!settled)return
+      // Low has nothing below it: choose between 60 small pictures and 30 sharper ones.
+      if(level===0&&!slow&&sharp()){
+        if(!half){
+          missed=mid>goal*1.42&&scale<=floor()+.03?missed+1:0
+          if(missed>=4){
+            half=true;missed=easier=0;ease=0;tried=99;patience=2
+            if(timed)rescale(Math.sqrt(Math.max(.05,(.6*2*goal/at(g,1)-.25)/.75)))
+            return
+          }
+        }else{
+          easier=timed&&at(g,Math.max(least(),sharp()))<1000/60*.7&&own<1000/60*.7?easier+1:0
+          if(easier>=doubt){half=false;easier=missed=0;doubt=Math.min(96,doubt*2);ease=0;tried=99;patience=2;rescale(floor());return}
+        }
+      }
       // 2. The level. Down after three slow windows in a row, up after ten easy ones.
-      const smallest=scale<=least()+.03||!over
+      const smallest=scale<=floor()+.03||!over
       // Neither the chip nor the script is busy: the pictures wait for something else.
       const ours=!timed||g+own>goal*.9
       low=mid>goal*1.62&&smallest&&ours||own>goal*1.44?low+1:Math.max(0,low-1)
       if(low>=3&&level>0){stop=level-1;stopAt=now();move(level-1);return}
-      if(level<stop&&scale>most()-.03){
+      if(!half&&level<stop&&scale>most()-.03){
         const next=DEARER[NAMES[level+1]]
         const easy=late<goal*1.12&&own*1.5<goal*.8&&(!timed||g*next<goal)
         high=easy?high+1:0

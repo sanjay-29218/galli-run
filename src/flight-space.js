@@ -2,7 +2,7 @@
 // wires that the scene draws. Long spans are indexed in each crossed cell.
 const crowns={pipal:[14,5],jacaranda:[11,4],bottlebrush:[6,2],silkoak:[17,2.5],pine:[18,2.5],ashoka:[9,1.3],camphor:[10,3.5],palm:[7,2],bamboo:[9,2],eucalyptus:[21,2.6],bare:[11,3]}
 const cell=x=>Math.floor(x/16)
-export function airspace(trees,parked,traffic){
+export function airspace(trees,parked,traffic,vehicles){
   const spans=new Map()
   function wire([x,z],[u,v],h,g,sag){
     const dx=u-x,dz=v-z,d=dx*dx+dz*dz
@@ -48,6 +48,8 @@ export function airspace(trees,parked,traffic){
     for(const a of traffic()){
       if(y<a.y+11&&y+3.5>a.y&&(x-a.x)**2+(z-a.z)**2<(r+(a.kind==='jet'?19:14))**2)return false
     }
+    // Nobody sets a helicopter down on a jeep.
+    if(vehicles?.(x,z,y,1.5))return false
     return null
   }
   return {hit,obstructed,wire}

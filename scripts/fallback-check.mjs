@@ -2,18 +2,19 @@
 // Play at once and checks that the city, crowd and traffic arrive. node scripts/fallback-check.mjs outDir
 import {mkdirSync} from 'node:fs'
 process.env.GALLI_GPU??='metal'
-const {gameURL,openBrowser}=await import('./headless.mjs')
-const {webkit}=await import('playwright')
+const {gameURL,openBrowser,openWebKit}=await import('./headless.mjs')
 const out=process.argv[2]??'checks/fallback';mkdirSync(out,{recursive:true})
 let bad=0
 const cases=[
   ['no-worker',openBrowser,()=>{delete window.Worker}],
   ['worker-throws',openBrowser,()=>{window.Worker=class{constructor(){throw new Error('blocked')}}}],
   ['no-inflate',openBrowser,()=>{delete window.DecompressionStream}],
-  ['webkit',()=>webkit.launch(process.env.WEBKIT?{executablePath:process.env.WEBKIT}:{}),null],
+  ['webkit',openWebKit,null],
 ]
 const only=process.env.ONLY
-await Promise.all(cases.filter(c=>!only||c[0]===only).map(async([name,open,init])=>{
+// A cold start needs the chip to itself to measure the nine-second window.
+for(const [name,open,init] of cases){
+  if(only&&name!==only)continue
   let b;const errors=[]
   try{
     b=await open()
@@ -35,5 +36,5 @@ await Promise.all(cases.filter(c=>!only||c[0]===only).map(async([name,open,init]
   }catch(e){errors.push(e.message);console.log('BAD ',name,e.message.slice(0,400),errors.slice(0,3).join(' | '))}
   finally{await b?.close()}
   if(errors.length)bad++
-}))
+}
 process.exitCode=bad?1:0

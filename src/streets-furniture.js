@@ -5,6 +5,7 @@ import {protectedFront,inSight,crossesSight,sites,spans} from './streets-sight.j
 import {board,destination} from './streets-signs.js'
 import {bridge,clear,solid} from './streets-edge.js'
 import {hash,courtSurface,material} from './streets-mesh.js'
+import {hump,drain,HUMP,SLAB,TILT} from './streets-wear.js'
 
 // A lamp's place in its road decides its colour: white LED or old sodium, and one in 14 is dead.
 const spacing=l=>l.name==='Ring Road'?34:32
@@ -231,27 +232,28 @@ export function wear(b,f,index){
   // No manholes in gravel. The surface shader draws cracks and tar patches.
   const n=Math.floor(d/18)+1,kind=material(l,oldTown(...l.a))
   if(kind===93||kind===94)return
-  // A hump of asphalt before the school or the junction, its paint half gone.
-  if(l.k<3&&d>26&&hash(l.id*57+5)<.24&&(kind===91||kind===92||kind===90)){
-    const s=d*(.35+.3*hash(l.id+77)),m=Math.max(4,Math.round(l.w/.55)),top=h+.062
-    if(clear(index,at(s,0),r*.9,l))for(let j=0;j<m;j++){
-      const a=-r+.12+(l.w-.24)*j/m,e=-r+.12+(l.w-.24)*(j+1)/m,c=j%2?0xd9b04a:0x4b4a47
-      for(const k of [-1,1])b.quad([[at(s+k*.46,a),h+.002],[at(s+k*.46,e),h+.002],[at(s+k*.1,e),top],[at(s+k*.1,a),top]],c,116)
-      b.quad([[at(s-.1,a),top],[at(s-.1,e),top],[at(s+.1,e),top],[at(s+.1,a),top]],c,116)
+  // A hump of asphalt before the school or the junction, its paint half gone. Humps and
+  // drains are laid out in streets-wear.js, where feet and wheels find them too.
+  const s=hump(l,index)
+  if(s!==null){
+    const m=Math.max(4,Math.round(l.w/.55)),top=h+HUMP.high,{half,crown,verge}=HUMP
+    for(let j=0;j<m;j++){
+      const a=-r+verge+(l.w-2*verge)*j/m,e=-r+verge+(l.w-2*verge)*(j+1)/m,c=j%2?0xd9b04a:0x4b4a47
+      for(const k of [-1,1])b.quad([[at(s+k*half,a),h+HUMP.low],[at(s+k*half,e),h+HUMP.low],[at(s+k*crown,e),top],[at(s+k*crown,a),top]],c,116)
+      b.quad([[at(s-crown,a),top],[at(s-crown,e),top],[at(s+crown,e),top],[at(s+crown,a),top]],c,116)
     }
   }
   // The drain beside the way under loose slabs, some tilted, some gone.
-  if(l.k===1&&l.w>=2.8&&d>12&&hash(l.id*31+9)<.62&&kind!==96&&kind!==36){
-    const side=l.id%2?1:-1,t=side*(r+.27),steps=Math.floor((d-3)/.98)
-    const free=Array.from({length:steps},(_,i)=>{const p=at(1.95+i*.98,t);return clear(index,p,.24,l)&&!index.wet(...p)})
-    for(let i=0;i<steps;i++){
+  const slabs=drain(l,index)
+  if(slabs){
+    const {side,t,lie}=slabs
+    for(let i=0;i<lie.length;i++){
+      if(!lie[i])continue
       const s=1.5+i*.98,roll=hash(l.id*131+i)
-      // No single slab lying about: only runs of at least three.
-      if(!free[i]||!(free[i-1]&&(free[i-2]||free[i+1])||free[i+1]&&free[i+2]))continue
       b.flat([at(s,t-.23),at(s+.98,t-.23),at(s+.98,t+.23),at(s,t+.23)],h+.004,0x4a463f)
-      if(roll<.045)continue
-      const tilt=roll>.86?.05:0,c=[0xe6dece,0xd3cab9,0xeee7d9,0xc2bbad][Math.floor(roll*37)%4]
-      const y=h+.026,A=[at(s+.03,t-.25),y+tilt],B=[at(s+.93,t-.25),y],C=[at(s+.93,t+.25),y+.006],D=[at(s+.03,t+.25),y+.005+tilt]
+      if(lie[i]===1)continue
+      const tilt=lie[i]===3?TILT:0,c=[0xe6dece,0xd3cab9,0xeee7d9,0xc2bbad][Math.floor(roll*37)%4]
+      const y=h+SLAB.high,A=[at(s+.03,t-.25),y+tilt],B=[at(s+.93,t-.25),y],C=[at(s+.93,t+.25),y+.006],D=[at(s+.03,t+.25),y+.005+tilt]
       b.quad([A,B,C,D],c,48,.3,.17,i*.37,roll)
       b.quad([[at(s+.03,t-side*.25),0],[at(s+.93,t-side*.25),0],[at(s+.93,t-side*.25),y],[at(s+.03,t-side*.25),y+tilt]],0x8f897e,49,.3,.03)
     }

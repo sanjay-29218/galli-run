@@ -49,6 +49,12 @@ assert(Math.abs(area-12*827)<1e-6)
 for(const place of places){
   const {at:[x,z],radius,name}=place,h=rise(x,z)
   if(place===airport)continue
+  if(place.draped){
+    // The Khula Manch deck has a constant world height across a slope.
+    const deck=(x,z)=>rise(x,z)+place.floor(x,z)
+    for(let u=-6;u<=6;u++)assert(Math.abs(deck(598+u,155)-deck(598,155))<1e-7,name)
+    continue
+  }
   for(let i=0;i<72;i++)for(const t of [.25,.5,.75,1]){
     const a=i*Math.PI/36
     assert(Math.abs(rise(x+radius*t*Math.sin(a),z+radius*t*Math.cos(a))-h)<1e-8,name)
@@ -58,7 +64,7 @@ for(let i=0;i<=3400;i++)for(const side of [-23,0,23]){
   const u=i/3400
   assert(Math.abs(rise(4273.51+1245.8*u+.927*side,2706.85-3073.84*u+.376*side)-rise(...airport.at))<1e-8)
 }
-console.log(places.length,'places and 3.32 km runway level')
+console.log(places.length,'places checked and 3.32 km runway level')
 const grades=[]
 let worst
 for(const [,name,,ids] of city.roads)for(let i=1;i<ids.length;i++){

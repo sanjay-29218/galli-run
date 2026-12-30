@@ -4,7 +4,7 @@ import {handling} from './handling.js'
 import * as T from 'three'
 import {BIKES} from './ride.js'
 import {receiveCityShadows} from './sunlight.js'
-import {rise,projectTerrain} from './terrain.js'
+import {rise,projectTerrain,terrainVertex,terrainUniforms} from './terrain.js'
 import {gunzipSync} from 'fflate'
 import {Q} from './quality.js'
 import {hash} from './streets-mesh.js'
@@ -24,11 +24,11 @@ export async function loadCabin(small,context){
   }
   const url=URL.createObjectURL(new Blob([await bytes('cabin')],{type:'text/javascript'}))
   try{
-    const {aircraftKit,cockpits,fleetView,bikeLamps,bikeShed,handling:motion,cityLights}=await import(url)
+    const {aircraftKit,cockpits,fleetView,bikeLamps,bikeShed,handling:motion,cityLights,damage}=await import(url)
     Object.assign(handling,motion)
     lampsFor=bikeLamps
     const createAircraft=aircraftKit(three,projectTerrain,rise,receiveCityShadows)
-    return {cityLights:cityLights({...three,Points:T.Points,Vector2:T.Vector2},{Q,rise,hash,spotHash,lampLook}),createAircraft,fleetView,bikes:small?null:bikeShed(three,{receive:receiveCityShadows,lit:context.lit,sky:context.sky}),cockpit:await cockpits(three,receiveCityShadows,rise,projectTerrain,small?null:await bytes('instruments'),{...context,bytes})}
+    return {damage:hosts=>damage(three,{receive:receiveCityShadows,terrainVertex,terrainUniforms,...hosts}),cityLights:cityLights({...three,Points:T.Points,Vector2:T.Vector2},{Q,rise,hash,spotHash,lampLook}),createAircraft,fleetView,bikes:small?null:bikeShed(three,{receive:receiveCityShadows,lit:context.lit,sky:context.sky}),cockpit:await cockpits(three,receiveCityShadows,rise,projectTerrain,small?null:await bytes('instruments'),{...context,bytes})}
   }finally{URL.revokeObjectURL(url)}
 }
 
@@ -294,6 +294,7 @@ export function rider(root,model,models,uniforms,fitting){
       forearm.updateMatrixWorld(true)
     })
   }
+  pose.machine=()=>bikes[shown]?.scene
   pose.warmBikes=warmBikes
   // The close-up bikes serve the rider's own view too, without his head.
   pose.inside=false

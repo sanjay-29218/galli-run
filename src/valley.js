@@ -81,9 +81,11 @@ export function openValley({head,c,start,first,kind}){
   const key=new Map(),seams=new Map()
   for(let t=0,id=0;t<first.length-1;t++){
     id+=c.tiles[t*2]
-    // A tile on a survey seam can span two non-contiguous runs.
+    // A tile on a survey seam can span several runs, and the made-up houses
+    // (scripts/fill-houses.mjs, bit 32 of `kind`) stand in runs behind all others.
     const k=key.get(id)
     if(k===undefined)key.set(id,t)
+    else if(seams.has(k))seams.get(k).push([first[t],first[t+1]])
     else seams.set(k,[[first[k],first[k+1]],[first[t],first[t+1]]])
   }
   const shapes=[];let p=0

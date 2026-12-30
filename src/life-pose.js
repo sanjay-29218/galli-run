@@ -91,11 +91,24 @@ export function gestures(rig,female){
       if(w.job.stool)kit('stool',0,0,0)
       if(w.job.bench)kit('bench',0,0,0)
     }
+/*city*/    if(globalThis.POKHARA&&w.job?.vest)kit('vest',0,y+.03,.01)
+/*end*/    if(task==='point'||task==='selfie')task={name:task,t,weight:pulse(t%7,.2,5.6)}
+    // A specialised action can use the same joint solver and restoration
+    // as an ordinary gesture, including on a skipped crowd frame.
+    if(typeof task==='function')return task({left,right,legs,turn,back,head,pelvis,grip,target,q,X,Y},t,w)
     if(typeof task==='object'){social(task,sit,kit);return}
     const glance=.12*Math.sin(t*.93)+.05*a
     turn(neck,q.setFromAxisAngle(Y,glance))
     const curl=(l,r)=>{for(const j of l.fingers)j.rotateZ(r*(/\d\d$/.test(j.name)?1:.58))}
     switch(task){
+      case 'pass':{
+        const k=w.job.kick,backSwing=pulse(k,-.43,.02,.18),swing=pulse(k,-.12,.49,.13)
+        legs[1].reach(target.set(-.095,.112+.19*backSwing+.16*swing,.49*swing-.39*backSwing),1,.1)
+        turn(spine,q.setFromAxisAngle(X,.16-.12*swing))
+        turn(head,q.setFromAxisAngle(X,.28+.1*backSwing))
+        turn(left.upper,q.setFromAxisAngle(X,.36*swing-.2*backSwing))
+        break
+      }
       case 'read':{
         const z=.357+.014*b,p=y+.057+.017*a
         for(const l of [left,right])grip(l,l.sign*.212,p,z,-l.sign*.044,.029,.063)
@@ -278,6 +291,7 @@ export function expressivePose(model,bone,female,rig=limbs(bone,model),choice){
     lens.rotation.x=Math.PI/2;lens.position.set(.021,.056,.007)
     // Its back lies on the palm, so it can never leave the hand.
     phone.position.set(.082,.031,.012);phone.rotation.x=Math.PI/2
+    phone.userData.personal=lens.userData.personal=true
     phone.add(lens);phone.visible=false;right.end.add(phone)
   }
   const at=(x,y,z)=>{
@@ -389,6 +403,12 @@ export function expressivePose(model,bone,female,rig=limbs(bone,model),choice){
           open=1;forward=-.1;lift(l,.3)
           hand(l,l.sign*.13,1.83,.04,-l.sign*.35,1,-.1,0,.2,1,.25)
         }
+        break
+      case 'chair':
+        hip.position.y+=(.512-hip.position.y)*weight
+        tilt(back,.12);tilt(head,-.09)
+        for(const l of legs)l.reach(at(l.sign*.14,.11,.39),weight,.24)
+        for(const l of arms)hand(l,l.sign*.15,.59/size,.32,0,-.15,1,0,1,0)
         break
       case 'sit':
 {

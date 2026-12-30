@@ -103,6 +103,9 @@ Single commands, with their arguments:
 | `node scripts/play-fly.mjs out` | Test flight over every built place; `PICTURES=1` saves a picture of each, `PLACES=0,8` picks some. |
 | `node scripts/net-check.mjs`, `play-friends.mjs out` | Rooms, limits and messages against a local Worker; two players in the page. |
 | `node scripts/passages-check.mjs` | Archways where a lane runs under a building: walk and drive each both ways. |
+| `node scripts/roofs-check.mjs` | Roof rooms are solid where they are drawn: walkers, helicopters, landing beside one, stepping out, the camera. |
+| `node scripts/underfoot-check.mjs` | Drain slabs and speed humps are as high underfoot as in the picture. |
+| `node scripts/openings-check.mjs` | No wall of a hand-built place stands on a mapped lane; its gates and passages are open as drawn. |
 | `node scripts/places-check.mjs` | Famous places stream in one step per picture without a gap. |
 | `node scripts/air.mjs`, `flight-check.mjs` | Random flights, take-off, landing, stalls. |
 | `node scripts/traffic-check.mjs`, `dodge-check.mjs` (traffic gets round a stopped player), `ends-check.mjs` (traffic you drive along with does not stop where its route ended), `missions-check.mjs`, `animals-check.mjs`, `sound-check.mjs`, `light-check.mjs` | One per system. |
@@ -112,6 +115,7 @@ Single commands, with their arguments:
 | `node scripts/soak.mjs` | Laps of the valley; memory must settle. |
 | `node scripts/perf.mjs` | Frame times on desktop and in a phone-sized window with a 4× slower processor. |
 | `node scripts/jobs-play-check.mjs` | Every job except the fight, the album and the flags, played from its real start to its end by Auto and by three scripted people (careful, good, quick), in Node without traffic or people. Writes `checks/jobs-play/table.md` with times against medals and pay. About a minute. |
+| `node scripts/story-check.mjs [chapter,…] [--texts] [--other] [--trace]` | The long story: length of lines, choices without a consequence, places, room for whoever speaks, then every chapter played to its end in Node. `--other` takes the second choice everywhere. `node scripts/play-story.mjs out` looks at the menu, a scene and a choice in the page. |
 | `node scripts/jobs-page-check.mjs out id:keys,id:touch,id:auto` | The same for a few named jobs in the real page at real speed, with traffic and people. |
 | `node scripts/play-jobs.mjs out` | One job of every kind from start to finish in the page. |
 | `node scripts/play-air.mjs out` | Boards the helicopter, flies, lands, takes a taxi. |
@@ -161,7 +165,10 @@ Browser checks use `GALLI_OUT` to pick the build to test.
 - Streets, engines, horns, bells, birds and rain are CC0 or CC-BY recordings, many from Nepal (`assets/CREDITS.md`). Still synthesised: the radio, the title music, Tihar lamps and damaru, the turbine and the turbo.
 - Fight moves are animated by hand in `src/fight-pose.js`: the avatar library has no recordings of fighting.
 - Traffic can still bunch up for a while at the busiest old-town junctions.
-- After the map changes, bake in this order: `scripts/prepare.mjs` → `passages-check.mjs --bake` → `facades.mjs --map` → `src/dressing-layout.js` → `scripts/straits.mjs` → `missions-check.mjs --bake` → `src/land-use.js` → `src/land-layout.js`. After places or ground change: `scripts/terrain.py` (needs numpy, scipy, tifffile, imagecodecs) → `scripts/far-land.mjs` → `scripts/mountains.py` and `scripts/mountains.mjs` → `terrain-check.mjs`. Building numbers of the first 248,583 must stay as they are; new areas are appended. `scripts/east-check.mjs old-valley.bin` proves it.
+- After the map changes, bake in this order: `scripts/prepare.mjs` → `scripts/fill-houses.mjs` → `passages-check.mjs --bake` → `facades.mjs --map` → `src/dressing-layout.js` → `scripts/straits.mjs` → `missions-check.mjs --bake` → `src/land-use.js` → `src/land-layout.js` → `scripts/plots.mjs`. After places or ground change: `scripts/terrain.py` (needs numpy, scipy, tifffile, imagecodecs) → `scripts/far-land.mjs` → `scripts/mountains.py` and `scripts/mountains.mjs` → `terrain-check.mjs`. Building numbers of the first 248,583 must stay as they are; new areas are appended. `scripts/east-check.mjs old-valley.bin` proves it.
+- Pictures from a fixed camera (`__probe.look`): vehicles, detailed parked bikes too, fade out about 140 m from the player (`src/lens.js`). Call `__probe.goto` first, as `scripts/plots-views.mjs` does, or they are missing.
+- 129 houses are made up, because OpenStreetMap has holes in dense old-town blocks: Kathmandu 43, Bhaktapur 19, Patan 42, Kirtipur 17, Thimi 8. They stand behind all mapped ones in `data/valley.bin`, carry bit 32 of `info`, and the header's `invented` counts them. The empty ground east of Asan is a barracks in OpenStreetMap, so it stays without houses and has a wall, gates and a flagpole instead.
+- `facades.mjs --map`, `dressing-layout.js` and `land-use.js` no longer give the committed files even from the old map, because the code under them moved on. For the 129 houses only their own rows were changed, by hand. A full bake changes the fronts of many houses, so look before keeping it. `src/shop-map.js` numbers the shops round the Boudha stupa after the last house: when houses are appended those numbers move too (`shops-check.mjs` tells).
 - Weather and the time of day are simulated. Nothing is fetched while playing.
 
 - Raising the level in Settings gives the finer picture at once; the closest vehicle models come with the next visit, and Settings says so.

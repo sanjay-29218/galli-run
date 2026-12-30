@@ -41,6 +41,7 @@ export function chooseVehicle(cars,x,z,yaw,parked=null,index){
   return best
 }
 export function takePrompt(c){
+  if(c.mine)return 'Your '+c.mine.name
   return refusal(c)||'Take '+(c.kind==='moto'?'motorbike':c.called??label(c.kind))
 }
 

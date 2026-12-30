@@ -34,7 +34,7 @@ function snapshot(){
       for(const c of cars)if(Math.abs(c.x-u)<.12&&Math.abs(c.z-v)<.12)c.drawn=true
     }
   })
-  return {cars,eye:cam.position.toArray(),matrix:cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse).toArray()}
+  return {level:galliWhere().level,active:q.cars().filter(c=>!c.parked).length,cars,eye:cam.position.toArray(),matrix:cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse).toArray()}
 }
 function count({cars,eye,matrix}){
   const m=new Matrix4().fromArray(matrix),rects=[],shown=[]
@@ -86,12 +86,16 @@ try{
       await p.evaluate(async n=>{
         for(let j=0;j<n;j++){
           __probe.combatStep(4)
+          if(!j&&n===45){
+            const {yaw,heading}=__probe.pose()
+            if(Math.cos(yaw-heading)<.9999)throw Error('Old camera bearing after map jump')
+          }
           if(j%8===0)await new Promise(r=>setTimeout(r,0))
         }
       },frames)
-      const sample=count(await p.evaluate(snapshot))
+      const frame=await p.evaluate(snapshot),sample=count(frame)
       results.push(sample)
-      console.log(site,'NESW'[i],seconds,...sample)
+      console.log(site,'NESW'[i],seconds,...sample,frame.level,frame.active,'active',frame.cars.length,'nearby')
       if(dir)await p.screenshot({path:dir+'/'+site+'-'+'NESW'[i]+seconds+'.jpg',quality:88})
     }
   }

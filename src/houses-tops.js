@@ -1,7 +1,7 @@
 import {dish,planter} from './houses-fittings.js'
 import {tint} from './batch.js'
 import {style} from './houses-style.js'
-import {faces} from './houses-map.js'
+import {layout} from './houses-rooms.js'
 
 // What stands on a flat roof. One layout per house, made from its footprint and number alone:
 // the detailed house, the plain one and the one in the distance draw the same things in the
@@ -40,52 +40,20 @@ export function deck(batch,pts,faces,h,color,id,wide){
 }
 
 export function tops(batch,pts,plan,lod,mask){
-  const {h,cap,area,seed,paint,trim,s,family,flank}=plan,m=pts.length
-  if(area<20||h<5||m>16)return
+  const {h,cap,seed,paint,trim,family,flank}=plan,m=pts.length
   // The blocks packed for the first picture stay small: from the start square only roof lines show.
   const level=globalThis.galliLevel??2,packed=globalThis.__galliBake,fine=lod===2&&!packed,near=lod>(packed?1:0),rich=level>0
-  const roll=k=>{const v=Math.imul(seed^Math.imul(k+1,0x5bd1e995),0x2c1b3c6d);return ((v^v>>>15)>>>0)%100}
-  const inside=(x,z,room)=>{
-    let hit=false,d=1e9
-    for(let i=0,j=m-1;i<m;j=i++){
-      const a=pts[j][0]-x,b=pts[j][1]-z,u=pts[i][0]-x,v=pts[i][1]-z,dx=u-a,dz=v-b
-      if(b>0!==v>0&&a-b*dx/dz>0)hit=!hit
-      const t=Math.max(0,Math.min(1,-(a*dx+b*dz)/(dx*dx+dz*dz||1)))
-      d=Math.min(d,(a+dx*t)**2+(b+dz*t)**2)
-    }
-    return hit&&d>=room*room
-  }
-  // The squarest corner away from the street carries the stairs; it gives the axes of the roof.
-  let best=-1,score=0,U=0,V=0,ux,uz,vx,vz
-  for(let i=0;i<m;i++){
-    const p=pts[i],q=pts[(i+1)%m],o=pts[(i+m-1)%m]
-    const ax=q[0]-p[0],az=q[1]-p[1],bx=o[0]-p[0],bz=o[1]-p[1],A=Math.hypot(ax,az),B=Math.hypot(bx,bz)
-    if(A<3.4||B<3.4)continue
-    const sin=(ax*bz-az*bx)*s/(A*B)
-    if(sin<.86)continue
-    // A room stands along the first edge, so that must not be the one on the street.
-    const front=faces?.[plan.start+1+i]&32?2:0
-    const k=sin*3-front+Math.min(A,9)*.12+Math.min(B,9)*.12+(roll(40+i)%10)*.12
-    if(k>score){score=k;best=i;U=A;V=B;ux=ax/A;uz=az/A;vx=bx/B;vz=bz/B}
-  }
-  const taken=[],angle=best<0?plan.angle:Math.atan2(uz,ux)
-  if(best<0){
+  // Where the big things stand is worked out in houses-rooms.js, for walls and walkers alike.
+  const plot=layout(pts,plan)
+  if(!plot)return
+  const {roll,inside,taken,angle,at,free,place,U,V,room,wide}=plot
+  if(plot.crooked){
     // A crooked plot: just a tank where there is room for one.
     if(inside(plan.x,plan.z,1.3))tank(plan.x,plan.z,h,.62,.9)
     return
   }
-  const P=pts[best],at=(a,b)=>[P[0]+ux*a+vx*b,P[1]+uz*a+vz*b]
   const wall=(a,b,c,d,y,top,col,id=40,x=1,v=1)=>batch.wall(at(a,b),at(c,d),y,top,col,id+mask,x,v)
   const slab=(a0,a1,b0,b1,y,col,id=48)=>batch.flat([at(a0,b0),at(a1,b0),at(a1,b1),at(a0,b1)],y,col,id+mask)
-  const free=(a0,a1,b0,b1,room=.22)=>!taken.some(t=>a0<t[1]&&a1>t[0]&&b0<t[3]&&b1>t[2])&&
-    [[a0,b0],[a1,b0],[a1,b1],[a0,b1],[(a0+a1)/2,(b0+b1)/2]].every(([a,b])=>inside(...at(a,b),room))
-  // Try a few places for something `w` by `d`; the same ones at every distance.
-  const place=(w,d,k,room)=>{
-    for(let j=0;j<7;j++){
-      const a=.3+(U-w-.6)*(roll(k+j*7)/99),b=.3+(V-d-.6)*(roll(k+3+j*11)/99)
-      if(U>w+.6&&V>d+.6&&free(a,a+w,b,b+d,room)){taken.push([a-.12,a+w+.12,b-.12,b+d+.12]);return [a+w/2,b+d/2]}
-    }
-  }
   function tank(x,z,y,r,stand,color=style.tank[(seed>>>4)%style.tank.length]){
     const H=r*2.05
     if(stand>.05){
@@ -116,10 +84,8 @@ export function tops(batch,pts,plan,lod,mask){
   const skin=flank===0?59:flank===1?49:50,sheet=style.sheet[(seed>>>9)%style.sheet.length]
   let stairTop=null
   // A room or two across the back of the terrace, under a slab or under sheets.
-  const D=Math.min(V*(.34+roll(1)*.0018),4.6)
-  const room=U>4.4&&V>6&&U<17&&D>2.1&&roll(2)<style.room&&free(.4,U-.4,.4,D,.3)
   if(room){
-    const H=h+2.45+roll(3)*.004,light=roll(4)<54,e=.04
+    const {D,H,sheets:light}=room,e=.04
     const outer=roll(5)<50?paint:mine,skin2=outer===paint?50:skin,naked=skin2===59
     side(U-e,e,e,e,h,H,outer,naked)
     side(U-e,D,U-e,e,h,H,outer,naked)
@@ -151,12 +117,10 @@ export function tops(batch,pts,plan,lod,mask){
       if(roll(6)<78)tank(...at(U*(.2+roll(7)*.006),D*.5),H+.12,size(8),roll(9)<50?.7:.12)
       if(roll(10)<30&&U>6)tank(...at(U*(roll(7)<50?.82:.16),D*.45),H+.12,size(11),.12)
     }
-    taken.push([-1,U+1,-1,D+.5])
   }
   // The stairs come up in a corner, their walls carrying on from the house's own.
-  const w=Math.min(U*.52,2.5+roll(12)*.008),d=Math.min(V*.6,3.1+roll(13)*.016)
-  if(!room&&roll(14)<style.tower&&free(.35,w,.35,d,.28)){
-    const H=h+2.28+roll(15)*.0045,e=.035,o=.2
+  if(plot.tower){
+    const {w,d,H}=plot.tower,e=.035,o=.2
     const c=roll(16)<58?paint:mine,id=c===paint?50:skin
     wall(w,e,w,d,h,H,c,id,d/2.7,.85);wall(w,d,e,d,h,H,c,id,w/2.7,.85)
     side(w,e,e,e,h,H,c,id===59);side(e,e,e,d,h,H,c,id===59)
@@ -166,22 +130,15 @@ export function tops(batch,pts,plan,lod,mask){
       wall(w*.5+.45,d+.03,w*.5-.45,d+.03,h+.03,h+2,0xd9c5ae,seed%2?17:25)
       if(fine&&d>2.6)wall(w+.03,d*.5-.42,w+.03,d*.5+.42,h+1.15,h+1.95,0xffffff,plan.wall+8,1,1)
     }
-    taken.push([-1,w+.3,-1,d+.3])
     stairTop=[at(w*.5,d*.45),H+.12]
     if(roll(17)<70)tank(...at(w*.5,d*.36),H+.12,Math.min(size(18),w*.36),roll(19)<45?.75:.1)
     if(roll(20)<26&&d>4)tank(...at(w*.5,d*.8),H+.12,Math.min(size(21),w*.34),.1,style.tank[(seed>>>11)%style.tank.length])
   }
   // More tanks on frames of angle iron, straight on the terrace.
-  const wide=Math.min(3,Math.floor(area/130))
-  for(let j=0;j<=wide;j++)if(!j&&!stairTop&&!room||roll(22+j*61)<34+j*14){
-    const r=size(23+j*3),p=place(r*2.1,r*2.1,24+j*17,.2)
-    if(p)tank(...at(...p),h,r,.75+roll(25+j)*.011,j===1?undefined:style.tank[(seed>>>(6+j))%style.tank.length])
-  }
+  for(const {j,r,p} of plot.tanks)tank(...at(...p),h,r,.75+roll(25+j)*.011,j===1?undefined:style.tank[(seed>>>(6+j))%style.tank.length])
   // Big buildings: the housing of a lift or a store, and water in concrete.
-  if(wide>1&&U>9&&V>8)for(let j=0;j<wide-1;j++){
-    const W=2.4+roll(60+j)*.02,E=2.2+roll(63+j)*.018,p=place(W,E,66+j*9,.5)
-    if(!p)continue
-    const [a,b]=p,H=h+1.7+roll(70+j)*.012,c=j%2?mine:paint,bare=j%2&&flank===0
+  for(const {j,W,E,p:[a,b],H} of plot.housings){
+    const c=j%2?mine:paint,bare=j%2&&flank===0
     side(a+W/2,b-E/2,a-W/2,b-E/2,h,H,c,bare);side(a-W/2,b-E/2,a-W/2,b+E/2,h,H,c,bare)
     side(a-W/2,b+E/2,a+W/2,b+E/2,h,H,c,bare);side(a+W/2,b+E/2,a+W/2,b-E/2,h,H,c,bare)
     slab(a-W/2-.12,a+W/2+.12,b-E/2-.12,b+E/2+.12,H,style.roof[(seed>>>(8+j))%style.roof.length])

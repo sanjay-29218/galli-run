@@ -36,7 +36,7 @@ export const landShader=`
           float margin=min(edge.x,edge.y)+.5*(worn-.5),line=.55*(fwidth(vUV.x)*13.+fwidth(vUV.y)*21.);
           tex=mix(tex,mix(earth*.80,${vec(LAND.lawnDry)}*.82,.25+.5*worn),(1.-smoothstep(.12,.7+line,margin))/(1.+line));
         }
-        // Between houses standing close: trodden earth (`built` in ground-near.js).
+        // Between houses standing close: trodden earth (built in ground-near.js).
         vec2 at=(g-patchAt)/640.;
         float built=smoothstep(.07,.20,(textureLod(density,at,5.).r-(id==113.?.05:0.))*(1.-smoothstep(.36,.49,max(abs(at.x-.5),abs(at.y-.5)))));
         vec3 dust=mix(earth,vec3(dot(earth,vec3(.32,.52,.16))),.38)*vec3(.94,.92,.88)*(.92+.20*worn);

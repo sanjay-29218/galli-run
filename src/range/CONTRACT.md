@@ -23,7 +23,7 @@ range.choose(true)                                     // false: back to the rou
 1. `python3 scripts/mountains.py fetch DIR`, then `python3 scripts/mountains.py grids DIR CITY`. Add the city to `CITIES`: its zero point, metres per degree and grids `[name, cell, x0, z0, w, h]`, finest first. Copernicus GLO-30.
 2. `node scripts/mountains.mjs DIR CITY` writes `assets/range/CITY-early.bin.gz` and `CITY-fine.bin.gz`. The two together are the full relief, the second alone is of no use.
 
-Relief measured otherwise (`src/pokhara/range.js`): write each grid as `DIR/CITY-NAME.i16` ((w+1) x (h+1) heights over the city's zero, in quarter metres, rows from north to south), an optional mask `DIR/CITY-NAME.seen` (one byte per 16 x 16 cells, 0 = never in view) and `DIR/CITY.json`, and start at step 2.
+Relief measured otherwise (Pokhara: `scripts/pokhara/range.mjs`): write each grid as `DIR/CITY-NAME.i16` ((w+1) x (h+1) heights over the city's zero, in quarter metres, rows from north to south), an optional mask `DIR/CITY-NAME.seen` (one byte per 16 x 16 cells, 0 = never in view) and `DIR/CITY.json`, and start at step 2.
 
 Rules: metres, x east, y up, z south, the same as the game. `w` and `h` divisible by 64 (`rim`, `range`) or 16 (`far`); corners of an inner grid on a whole multiple of 16 cells of the outer one. Heights without the curve of the earth, the shader adds it. Grid names choose the care taken (`src/range/plan.js`, `PLAN` in `scripts/mountains.mjs`): `rim` hills within 25 km, `range` peaks at 25 to 120 km, `far` the rest.
 

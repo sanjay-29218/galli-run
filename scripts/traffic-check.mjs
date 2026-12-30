@@ -1,3 +1,5 @@
+import {lake} from './ground.mjs'
+import {busy,views} from './pokhara/sites.mjs'
 import assert from 'node:assert/strict'
 import {valley} from './load.mjs'
 import {network} from '../src/navigation.js'
@@ -39,14 +41,14 @@ function handling(){
 }
 handling()
 const data=valley(),index=cityIndex(data,places),graph=network(data.nodes,data.roads,within(data))
-const sites={Kalanki:[-2707,1423],Koteshwor:[3999,3024],Tinkune:[3995,2296],NewRoad:[312,604],Patan:[1570,3645],Start:[-330,262],Araniko:[9745,3766],Sallaghari:[9855,3692],Bhaktapur:[11949,3805]}
+const sites=lake?busy:{Kalanki:[-2707,1423],Koteshwor:[3999,3024],Tinkune:[3995,2296],NewRoad:[312,604],Patan:[1570,3645],Start:[-330,262],Araniko:[9745,3766],Sallaghari:[9855,3692],Bhaktapur:[11949,3805]}
 function controls(){
-  const p=sites.Kalanki
   const t=createTraffic(null,{data},null,index,graph,data.nodes,true)
   const {all,focus,update,walk}=t.signals
-  assert(all.length>=15&&all.length<=25)
+  // Pokhara has two crossings with a policeman or lights, Kathmandu twenty.
+  assert(lake?all.length>=2:all.length>=15&&all.length<=25)
   for(const {name,post} of all)assert(!index.inside(...post,.95),name)
-  const h=all.find(v=>v.name==='Kalanki'),events=[]
+  const h=all.find(v=>v.name===(lake?'Prithvi Chowk':'Kalanki')),events=[],p=lake?h.post:sites.Kalanki
   focus(p)
   assert(t.near(...h.post).some(([x,z,r])=>x===h.post[0]&&z===h.post[1]&&r>=.95))
   const at=d=>({x:h.x-d*h.dx,z:h.z-d*h.dz,fx:h.dx,fz:h.dz,l:2})
@@ -164,7 +166,7 @@ for(const [site,p] of Object.entries(sites)){
   times.sort((a,b)=>a-b)
   console.log(site,{calls,held,blinks,seen:seen.size,kinds:kinds.size,avgCars:+(count*4/times.length).toFixed(1),close:+(close*4/times.length).toFixed(2),moving:+(active*4/times.length).toFixed(1),
     left:+(100*left/n).toFixed(2),out,walls,overlap,under1m:slowest.toFixed(2),wait:wait.toFixed(2),ms:+avg(times).toFixed(3),p95:+times[Math.floor(times.length*.95)].toFixed(3)},wait>10?JSON.stringify(bad):'')
-  if(site==='Kalanki'&&seconds>=300){
+  if(site===(lake?'Prithvi':'Kalanki')&&seconds>=300){
     for(const kind of ['roadster','vendor','mountain','sathi','gorkha','baagh','himal','danfe','naag','yak','chari','maiti'])
       assert(kinds.has(kind),kind+' never joined moving traffic')
     assert(calls>0,'no buses served a shelter')
@@ -178,7 +180,7 @@ for(const [site,p] of Object.entries(sites)){
 // plus the chase distance and vehicle extent. Count backing and creeping
 // until the car actually clears a metre, independently of the AI timer.
 // Also look along the side road where the north view faces an alley.
-const oldTown=[[70,-60],[70,-60,4.71],[830,-560,4.71],[437,660],[-430,143],[560,60]]
+const oldTown=lake?views:[[70,-60],[70,-60,4.71],[830,-560,4.71],[437,660],[-430,143],[560,60]]
 if(!only||only.includes('OldTown'))for(const [x,z,yaw=0] of oldTown){
   const t=createTraffic(null,{data},null,index,graph,data.nodes,false),p=[x,z]
   const dx=Math.sin(yaw),dz=-Math.cos(yaw),watched=new Map()

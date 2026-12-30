@@ -288,7 +288,7 @@ vec3 cityAir(vec3 c,vec3 p,float dist,float reach,vec3 haze){
   float f=dist/reach;
   // Clear winter air: hardly any veil across the street, the old depth from 200 m on.
   // land: from high up the air over the roofs is as thin as over the land beyond (range/air.js).
-  float extinction=.67*airAmount*f*f/(f+.12)*(1.-(.42*smoothstep(8.,70.,cameraPosition.y-eyeRise)+.38*smoothstep(.45,.80,f))*(1.-mist)*(1.-rainfall));
+  float extinction=/*city*/${globalThis.POKHARA?'.32*':''}/*end*/.67*airAmount*f*f/(f+.12)*(1.-(.42*smoothstep(8.,70.,cameraPosition.y-eyeRise)+.38*smoothstep(.45,.80,f))*(1.-mist)*(1.-rainfall));
   if(mist>0.){
     float low=exp(-.045*max(0.,min(cameraPosition.y-eyeRise,p.y-groundRise)))/(1.+.023*abs(cameraPosition.y-p.y));
     extinction+=mist*mist*dist*(.004+.026*low);
@@ -311,8 +311,9 @@ vec3 aerial(vec3 c,vec3 p,float dist,float reach,vec3 haze){
   #else
   float blend=max(rim,smoothstep(.74,.94,f));
   #endif
-  if(blend<.001)return nearCity;
-  vec3 land=valley(vec3(p.x,groundRise,p.z),vec3(0.,1.,0.),haze,dist);
+/*city*/${globalThis.POKHARA?`  vec3 lean=groundLean(vec3(p.x,groundRise,p.z));
+`:''}/*end*/  if(blend<.001)return nearCity;
+  vec3 land=valley(vec3(p.x,groundRise,p.z),/*city*/${globalThis.POKHARA?'lean':`/*end*/vec3(0.,1.,0.)/*city*/`}/*end*/,haze,dist);
   return mix(nearCity,land,blend);
 }`
 

@@ -17,9 +17,21 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
   const scene=world.combat,crowd=world.crowd.all(),foes=[],rocks=[],used=new Set(),life=health()
   let hero=fighter(),pause=0,stance=0,nextAttack=0,look=0,fee=0,job=null,smoke=0,crashLock=0,shown=100
   const bodies=[],blood=scene.blood
-  let lastBike=null,checkPeople=0,clock=0,sweep=0,alarm=0,taught=false
+  let checkPeople=0,clock=0,sweep=0,alarm=0,taught=false
   const play=(name,params)=>audio.play(name,params)
-  const hurtSound=(woman,final=false)=>play('hurt',{female:woman,final})
+  let nextEffort=0
+  function hurtSound(female,final=false){
+    if(clock<nextEffort||!final&&Math.random()>.18)return
+    nextEffort=clock+2.8
+    play('hurt',{female,final,gain:.67})
+  }
+  // The arm moves late in the wind-up, especially for a telegraphed AI strike.
+  // Use the same clock as the pose, including queued attacks and hit stops.
+  function movement(f,dt){
+    if(!strikes[f.action])return
+    const at=f.contact-(f.action==='kick'?.132:.105)
+    if(f.t<at&&f.t+dt>=at)play('whoosh',{gain:f.enemy?.61:1})
+  }
   const incapacitated=()=>!!life.down||hero.action==='tumble'||hero.action==='down'
   const talk=audio.speak&&speech(world,audio)
   if(blood)$('blood').addEventListener('change',()=>{for(const w of crowd)w.stained=false})
@@ -99,7 +111,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     clearStreet()
     talk?.reset();scene.shoulder=null
     for(const w of crowd){w.reaction=w.contact=w.lastBump=null;w.bumps=0}
-    end();life.reset();healthBar();used.clear();lastBike=null;smoke=crashLock=look=0
+    end();life.reset();healthBar();used.clear();smoke=crashLock=look=0
     for(const {traffic} of rocks){delete traffic.roll;delete traffic.stunned;delete traffic.kick}
     rocks.length=0
     $('stage').classList.remove('unconscious','blackout')
@@ -176,15 +188,14 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     // In a fight the big button steps aside instead of jumping.
     if(touch)$('stage').classList.toggle('fighting',!!foes.length)
   }
+  // INSIDES: no fighting in temples. Only a job's own opponents still count there.
+  const peace=p=>(index.room?.(p[0],p[1])??null)!==null
   function input(key){
     const s=session.state()
     if(incapacitated()||s.ride||s.water||s.airborne)return
+    if((key==='punch'||key==='kick')&&peace(s.pos)&&!foes.some(w=>w.fight.job))return
     if(s.auto)session.stop()
-    if(key!=='guard'){
-      const idle=!hero.action
-      attack(hero,key)
-      if(idle&&hero.action)play('whoosh')
-    }
+    if(key!=='guard')attack(hero,key)
     stance=2;scene.hero=hero
   }
   function puff(p,q,height,power,kind){
@@ -195,11 +206,11 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     if(result==='miss')return
     const kick=kind==='kick',guard=result==='block'
     puff(p,q,kick?1.04:1.39,guard?.4:kick?1:.7,'hit')
-    play(guard?'block':kick?'kickHit':'punch')
+    play(guard?'block':kick?'kickHit':'punch',{gain:!guard&&!enemy&&hero.finisher?1.24:1})
     pause=guard?.043:kick?.083:.056
     if(enemy&&!guard)hurt(kick?18:12,p,kick)
   }
-  function witness(w,p){
+  function witness(w,p,melee){
     let call
     for(const o of crowd){
       if(o===w||!o.live||!o.at||o.fight||o.dead||o.job||o.cross||o.reaction?.down||o.sleep||o.newPose)continue
@@ -210,8 +221,12 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
       if(vulnerable(o)&&(!call||d<distance(call.at,w.at)))call=o
     }
     if(call&&alarm<=clock){scene.say?.(call,'scared',p);alarm=clock+2.7}
+    if(melee&&call&&!job&&!foes.length&&!incapacitated()){
+      const ally=enroll(call,call.at)
+      if(ally&&!strong(call))ally.retreat=true
+    }
   }
-  function die(w,h,range,p){
+  function die(w,h,range,p,melee=false){
     const f=w.fight
     if(f){
       if(f.job&&job)job.defeated=(job.defeated??0)+1
@@ -223,15 +238,20 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     w.at=w.pos=w.at.slice()
     scene.surface?.prepare(...w.at)
     w.dead=landing(index,w.at,w.yaw,h,range,scene.surface?.ground)
+    if(melee&&f)jobs.work?.drop(w,f,w.dead)
     world.crowd.play(w,'idle')
     bodies.push(w);sweep=0
     w.stained=blood?.enabled
     blood?.pool(w.dead)
-    hurtSound(w.gender==='female',true);play('fall')
-    witness(w,p)
+    hurtSound(w.gender==='female',true)
+    witness(w,p,melee)
   }
   function remains(dt,p){
-    for(let i=0;i<bodies.length;i++)settle(bodies[i],dt)
+    for(const w of bodies){
+      const wasDown=w.dead.rest
+      settle(w,dt)
+      if(!wasDown&&w.dead.rest)play('fall',{gain:1/(1+.12*distance(w.at,p)),dx:w.at[0]-p[0],dz:w.at[1]-p[1]})
+    }
     if((sweep-=dt)>0)return
     sweep=.45
     for(let i=0;i<bodies.length;i++){
@@ -268,7 +288,9 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     if(f.tough&&!(f.open>0))f.cover=1.15
     const h=bearing(pos,w.at),kick=kind==='kick'
     blood?.hit(w.at,h,kick?1.04:1.39,!f.hp?3:kick?2:1)
-    if(!f.hp){w.yaw=yaw;die(w,h,kick?1.24:.58,pos);return}
+    // In the story nobody is left lying: they have had enough and run.
+    if(!f.hp&&f.job&&job?.yield){f.hp=1;f.job=false;f.guard=false;f.flee=true;f.escape=4;job.defeated=(job.defeated??0)+1;world.crowd.play(w,'run');return}
+    if(!f.hp){w.yaw=yaw;die(w,h,kick?1.24:.58,pos,true);return}
     hurtSound(w.gender==='female')
     if(f.hp<30)w.stained=blood?.enabled
     if(f.flee){f.flee=false;world.crowd.play(w,'idle')}
@@ -287,7 +309,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
   function opponent(w,s,dt){
     const f=w.fight,p=s.pos,d=distance(w.at,p),angle=bearing(w.at,p)
     if(d>18){leave(w);return}
-    if(f.job&&!job)f.retreat=true
+    if(f.job?!job:peace(p))f.retreat=true
     f.clock+=dt;f.wait-=dt;f.step=0;f.cover-=dt;f.open-=dt
     if(f.flee){
       if((f.escape-=dt)<0||d>11){leave(w);return}
@@ -311,11 +333,13 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
         attack(f,++f.round%3||f.quick?'punch':'kick')
         if(f.quick){f.contact-=.06;f.end-=.1}
         f.counter=!!f.quick;f.quick=false
-        play('whoosh',{gain:.52});nextAttack=1.28;f.wait=1.61;f.orbit*=-1
+        nextAttack=1.28;f.wait=1.61;f.orbit*=-1
       }else f.guard=f.cover>0||f.round>0&&f.wait>.33&&f.wait<.73&&!(f.open>0)
     }else if((f.action==='down'||f.action==='hit'||f.action==='stagger')&&f.t<.23){
       moveEnemy(w,w.yaw+Math.PI,dt*(f.action==='down'?2.4:.6))
     }
+    movement(f,dt)
+    if(f.action==='down'&&f.t<.48&&f.t+dt>=.48)play('fall')
     advance(f,dt,(kind,move)=>{
       if(s.ride||incapacitated()||d>move.reach||Math.cos(angle-w.yaw)<.7||!clear(w.at,p))return
       const front=Math.cos(bearing(p,w.at)-s.heading)>.16
@@ -349,7 +373,6 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
         r.v*=k?.95:.86;play('bump',{gain:.5});continue
       }
       if(damage&&hp-damage<30)w.stained=blood?.enabled
-      // Whoever is hit cries out, even if somebody else has just shouted.
       if(damage){hurtSound(w.gender==='female');if(!w.lastLine)talk?.say(w,'hard',s.pos)}
       else talk?.vehicle(w,s.pos)
       if(f){
@@ -362,7 +385,7 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
           side:w.id%2?1:-1,rank:damage?2:1,t:0,turn:0,look:0,duration:.44,end:damage?2.18:1.16,distance:damage?1.36:.82,steps:damage?0:3}
         w.player.crossFade('idle',.14)
       }
-      play('fall')
+      if(!f&&damage)play('fall')
     }
   }
   function crash(speed,traffic){
@@ -413,10 +436,9 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
       if(r){
         const bike=session.abandon()
         world.park(bike.kind,...bike.pos,Math.PI-bike.heading,bike.y,side,bike.fleet)
-        lastBike=bike.pos
       }
       session.stop();react(hero,r?'tumble':'down',2.15,side);hero.weight=1
-      scene.hero=hero;play('fall')
+      scene.hero=hero
     }
     hurt(damage)
   }
@@ -518,12 +540,13 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
           hero.phase+=d*5.5;hero.step=1
         }else if(!a&&dir){scene.hero=null;stance=0}
         if(scene.hero){session.nudge(Math.sin(travel)*d,-Math.cos(travel)*d,h);dir=undefined}
+        movement(hero,dt)
+        const groundAt=a==='tumble'?.73:.48
+        if((a==='down'||a==='tumble')&&hero.t<groundAt&&hero.t+dt>=groundAt)play('fall')
         advance(hero,dt,strike)
-        if(a&&hero.action&&a!==hero.action&&strikes[hero.action])play('whoosh')
         if((a==='tumble'||a==='down')&&!hero.action&&!foes.length){scene.hero=null;stance=0}
-        if(a==='tumble'&&!hero.action&&lastBike){
-          notify(distance(lastBike,s.pos)<2?touch?'Pick up your bike':'Pick up your bike · E':'Walk back to your bike to pick it up.',2300)
-          lastBike=null
+        if(a==='tumble'&&!hero.action){
+          notify(world.bike?.(...s.pos)?.fallen?touch?'Pick up your bike':'Pick up your bike · E':'Walk back to your bike to pick it up.',2300)
         }
       }
     }
@@ -545,5 +568,5 @@ export function streetFights({session,world,index,jobs,audio,notify,places,relea
     const pose=f=>({action:f.action,t:f.t,hp:f.hp,guard:f.guard})
     return {hp:life.hp,down:life.down,hero:pose(hero),bodies:bodies.map(w=>({id:w.id,at:w.at,t:w.dead.t,rest:!!w.dead.rest})),blood:blood?.inspect(),foes:foes.map(w=>({...pose(w.fight),kind:w.kind,at:w.at})),rocks:rocks.length}
   }
-  return {input,crash,land,drown:amount=>hurt(amount),tick,bars,reset,incapacitated,inspect,spawn,get down(){return life.down}}
+  return {input,crash,land,drown:amount=>hurt(amount),tick,bars,reset,incapacitated,inspect,spawn,heal(n){life.heal(n);healthBar()},get hp(){return life.hp},get down(){return life.down}}
 }

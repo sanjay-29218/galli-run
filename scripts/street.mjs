@@ -24,7 +24,7 @@ export function seeded(seed){
   return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 }
 // The bodies of everything that stands beside a street, from the same models the page draws.
-async function shapes(){
+export async function shapes(){
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),out={}
   const names=['cart','cloth','pottery','fruit','sack','pots','flowers',...Object.keys(BIKES).filter(k=>k!=='rickshaw')]
   for(const name of names){
@@ -125,4 +125,4 @@ export async function street({people:count=32,furniture=true,wild=true}={}){
     }}
   return s
 }
-const outlineOf=r=>r.type==='car'?[4.2,1.8]:[2,.78]
+export const outlineOf=r=>r.type==='car'?[4.2,1.8]:[2,.78]

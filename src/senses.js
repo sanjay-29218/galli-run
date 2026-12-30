@@ -1,10 +1,13 @@
 import {places} from './places/index.js'
 import {oldTown} from './houses.js'
 import {length} from './navigation.js'
+import {hollows} from './radio/space.js'
 // What surrounds the player's ears: ground underfoot, water, narrow lanes, famous places.
 export function senses(index){
+  const space=hollows(index)
   let at=[Infinity,0],out={ground:'stone',water:0,enclosed:0,place:''}
   return p=>{
+    space(...p)
     if(length(at,p)<1.5)return out
     at=p.slice();const [x,z]=p
     let water=0,walls=0
@@ -25,7 +28,7 @@ export function senses(index){
       return rays.get(key)
     }
     const old=oldTown(x,z)
-    out={water,old,blocked,mainRoad:on&&hit.lane.k>=2,enclosed:walls/8,place:place?.name??'',
+    out={space:space(...p),water,old,blocked,mainRoad:on&&hit.lane.k>=2,enclosed:walls/8,place:place?.name??'',
       ground:up>.2||place&&!on||old?'stone':on&&hit.lane.k?'asphalt':on?'dirt':index.wet(x,z)?'wood':'grass'}
     return out
   }

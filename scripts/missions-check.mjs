@@ -11,6 +11,7 @@ import {BIKES} from '../src/ride.js'
 import {CARS} from '../src/car.js'
 import {CRAFT} from '../src/flight.js'
 import {lanePoint} from '../src/missions.js'
+import {PRICE} from '../src/economy/prices.js'
 const data=valley(),index=cityIndex(data,places),graph=network(data.nodes,data.roads,within(data))
 const {nodes,edges}=graph,home=field(graph,data.stops[0]).cost
 const begin=performance.now(),bake=process.argv.includes('--bake')
@@ -531,7 +532,7 @@ for(const m of list){
 }
 // Partial collections survive a reload, and replaying a completed journal
 // starts at page one. A saved token must never pay twice.
-const family=list.filter(m=>m.chapter),diary={money:200}
+const family=list.filter(m=>m.chapter),diary={money:PRICE.gorkha}
 assert.equal(family.length,8)
 for(const m of family){
   const run=game(diary)
@@ -540,12 +541,12 @@ for(const m of family){
   else streets(run,find(run,m.id),true)
   assert(!run.state()&&find(game(diary),m.id).done,m.id+' lost on reload')
 }
-const shop=game(diary),balance=shop.money
+const shop=game(diary),balance=shop.money,basket=125+180+60+PRICE.gorkha
 assert(shop.extra.buy('teal')&&shop.extra.buy('shell')&&shop.extra.buy('sun')&&shop.extra.buy('gorkha'))
-assert.equal(shop.money,balance-1085)
+assert.equal(shop.money,balance-basket)
 assert(shop.extra.buy('gorkha')&&!shop.extra.buy('missing'))
 assert.deepEqual(game(diary).extra.wardrobe,shop.extra.wardrobe)
-assert.equal(game(diary).money,balance-1085)
+assert.equal(game(diary).money,balance-basket)
 assert(!game().extra.buy('gorkha'))
 const late=game()
 late.start('momo-0');late.update(9999,player(find(late,'momo-0')))

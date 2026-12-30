@@ -279,14 +279,10 @@ function* arena(b,near){
   }
 }
 
-const field=[[470,423],[721,431],[731,677],[717,699],[708,718],[622,699],[608,684],[591,677],[576,679],[558,686],[470,665],[456,652]]
 const gate=(x,z)=>[589.15+z+.2*x,710.75-x+.2*z]
-const rect=(x,z,w,d)=>[[x-w,z-d],[x+w,z-d],[x+w,z+d],[x-w,z+d]]
 // The side arches stand on continuous stone plinths. The central
 // opening and the two gaps in the circular railing remain walkable.
 for(const k of [-1,1])solids.push([gate(5.2*k,-1.6),gate(11.9*k,-1.6),gate(11.9*k,1.6),gate(5.2*k,1.6)])
-const monuments=[[480,447],[711,453],[697,699],[482,655]]
-for(const [x,z] of monuments)solids.push(rect(x,z,2.5,1.5))
 function railing(p,q){
   const u=q[0]-p[0],v=q[1]-p[1],r=.09/Math.hypot(u,v)
   const edge=(a,t)=>[a[0]+v*t,a[1]-u*t]
@@ -377,75 +373,9 @@ function* memorial(b,near){
     for(const y of [15.8,16.75])for(const [x,h] of [[0,y],[0,y-1],[1.5,y-1]])b.vert(gate(x,0),h,0xb64242,50,x,h)
   }
 }
-const trees=[]
-for(let i=0;i<field.length;i++){
-  const p=field[i],q=field[(i+1)%field.length]
-  const length=Math.hypot(q[0]-p[0],q[1]-p[1])
-  for(let d=7;d<length;d+=12+3*Math.sin(d)){
-    const v=mix(mix(p,q,d/length),[593,546],.036+.011*Math.sin(d))
-    if(v[1]>560&&v[1]<585&&v[0]<485||Math.abs(v[0]-594)<12&&v[1]>650)continue
-    trees.push([...v,['camphor','jacaranda','pipal','silkoak'][trees.length%4],1+.18*Math.cos(d),.054])
-  }
-}
-function* parade(b,near){
-  const middle=[593,546]
-  for(let i=0;i<field.length;i++){
-    const p=field[i],q=field[(i+1)%field.length]
-    for(const v of [p,q,middle])b.vert(v,.054,0xc9d3cb,45,v[0]/2.5,v[1]/2.5)
-    if(!near)continue
-    yield
-    const n=Math.ceil(Math.hypot(p[0]-q[0],p[1]-q[1])/3.8)
-    for(let j=0;j<n;j++){
-      const a=mix(p,q,j/n),d=mix(p,q,(j+1)/n)
-      if((a[0]<470&&Math.abs(a[1]-569)<10)||(Math.abs(a[0]-594)<8&&a[1]>650)||j===Math.floor(n/2))continue
-      b.wall(a,mix(a,d,.045),0,1.58,steel,56)
-      for(const h of [.32,1.44])b.wall(a,d,h-.08,h,steel,56,3.8,.08)
-      for(let k=1;k<=5;k++)b.wall(mix(a,d,k/6),mix(a,d,k/6+.014),.3,1.49,steel,56,.055,1.2)
-    }
-  }
-  // Scuffed turf along crossing paths, with exposed soil in the busiest areas.
-  for(let i=0;i<21;i++){
-    const x=490+i*10,z=536+43*Math.sin(i*.35)+21*Math.sin(i*1.2)
-    for(const id of [63,46]){
-      if(id===46&&i%3)continue
-      const edge=j=>{
-        const a=j*Math.PI/8,r=(id===63?1:.42)*(1+.16*Math.sin(j*17+i))
-        return [x+4*r*Math.cos(a),z+2.6*r*Math.sin(a)]
-      }
-      for(let j=0;j<16;j++)for(const v of [[x,z],edge(j),edge((j+1)%16)])
-        b.vert(v,id===63?.078:.101,id===46?0xb0a693:v[0]===x?0xb4a793:0x898a7c,id,v[0]/3,v[1]/3)
-    }
-  }
-  for(const [x,z] of monuments){
-    b.box(x,z,5,3,0,.45,stone,0,53,54)
-    b.box(x,z,4,2.4,.45,2.6,white,0,51,54,.82)
-    b.box(x,z,4.1,2.5,3.05,.3,steel,0,56,56)
-    if(!near)continue
-    const face=x<590?1:-1
-    const limb=(u,v,y,a,c,h,r)=>b.beam([x-v*face,z+u],[x-c*face,z+a],y,h,r,bronze,56)
-    b.blob(x,z,4.58,1.29,.58,.51,bronze,56,10)
-    for(const v of [-.78,.78])b.drum(x-v*face,z,4.18,.32,.92,bronze,56,.49,8)
-    b.drum(x,z,6.53,.31,.15,bronze,56,.23,8)
-    for(const s of [-1,1])limb(.14*s,-1.39,6.2,.17*s,-1.45,6.51,.09)
-    limb(0,-.75,4.85,0,-1.4,6.26,.54)
-    limb(0,-1.3,6.26,0,-1.99,5.93,.38)
-    limb(0,1,4.86,0,1.65,3.7,.18)
-    for(const s of [-1,1]){
-      for(const t of [-1,1]){
-        const knee=t*.75+s*.23
-        limb(s*.27,t*.84,4.6,s*.28,knee,3.94,.22)
-        limb(s*.28,knee,3.94,s*.28,t*.93+s*.26,3.4,.14)
-      }
-      limb(s*.25,0,5.2,s*.58,-.2,4.22,.21)
-      limb(s*.24,0,5.91,s*.3,-.93,5.53,.14)
-    }
-    b.drum(x,z,4.95,.32,1.1,bronze,56,.4,8)
-    b.drum(x,z,6.05,.19,.5,bronze,56,.25,8)
-  }
-}
 export const stadium={
   name:'Dasharath Rangasala',ne:'दशरथ रंगशाला',at:[584,875],radius:500,far:800,
-  ids:[654424035,654424034],solids,floor,trees,
+  ids:[654424035,654424034],solids,floor,
   stops:[[...pos(-71,-55),'North ticket gate'],[610,715,'Shahid Gate'],[766,750,'Bhadrakali']],
   noStreetProps(x,z,r=0){
     const dx=x-580,dz=z-1217,u=C*dx+S*dz,v=Math.max(0,Math.abs(C*dz-S*dx)-half)
@@ -457,9 +387,7 @@ export const stadium={
     yield* arena(b,near)
     yield
     yield* memorial(b,near)
-    yield
-    yield* parade(b,near)
   },47000)
 }
-stadium.sections=[[arena,pos(0,0),118,56000],[memorial,[589,711],20,7000],[parade,[593,546],189,9300]]
+stadium.sections=[[arena,pos(0,0),118,56000],[memorial,[589,711],20,7000]]
   .map(([paint,at,radius,count])=>({name:stadium.name,at,radius,far:800,draw:withStatues(paint,count)}))

@@ -3,8 +3,12 @@ import {limitWing} from './survey.js'
 // nose up, positive roll is a right bank. Rotor is a fraction of rated RPM.
 // Ground traffic uses the cabin radius so the player can approach a door.
 // Flight clearance includes the entire rotor, tail and wing envelope.
+// `body` are the parts of the helicopter as drawn in aircraft.js, [ahead, radius, height of
+// the underside]: rotor, nose, cabin, boom, tailplane, fin. The disc turns 2.94 m above the
+// skids, over most stair towers, so a terrace with one is wide enough to land beside it.
 export const CRAFT={
-  heli:{label:'helicopter',top:54,boost:61,radius:1.43,clearance:7.45},
+  heli:{label:'helicopter',top:54,boost:61,radius:1.43,clearance:7.45,
+    body:[[0,5.45,2.93],[1.6,1.2,0],[.1,1.43,0],[-.8,1.3,0],[-2.3,.6,.9],[-3.6,.4,1.1],[-5.05,1.4,1.5],[-6.6,.6,.6]]},
   plane:{label:'light plane',top:68,boost:80,radius:1.33,clearance:6.1}
 }
 export const boardUp=(kind,pos,height,heading)=>({
@@ -16,6 +20,7 @@ const relax=(a,b,k,t)=>a+(b-a)*(-Math.expm1(-k*t))
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const surface=(w,x,z)=>Math.max(w.ground(x,z),w.roof(x,z)??-Infinity)
 const ceiling=700
+const shape=r=>CRAFT[r.kind].body?.map(([ahead,w,low])=>[Math.sin(r.heading)*ahead,-Math.cos(r.heading)*ahead,w,low])
 
 // Intercept an approaching map edge before the turn radius eats up the
 // remaining space. Keep the turn going until the nose points back in.
@@ -72,13 +77,13 @@ function controls(r,t,throttle,steer,climb,boost){
 // Sweep a conservative rotor/wing footprint. A roof is a floor only when
 // approached from above. Never accept an unchecked push across a thin wall.
 function move(r,t,w,bounds){
-  const [x,z]=r.pos,[a,b,c,d]=bounds,rad=CRAFT[r.kind].clearance
+  const [x,z]=r.pos,[a,b,c,d]=bounds,rad=CRAFT[r.kind].clearance,body=shape(r)
   const dx=r.vx*t,dz=r.vz*t
   let u=clamp(x+dx,a,c),v=clamp(z+dz,b,d),crash=0
   if(w.wing)[u,v]=limitWing(u,v,w.wing)
   if(u!==x+dx)r.vx*=-.12
   if(v!==z+dz)r.vz*=-.12
-  const free=(p,q)=>w.hit(p,q,Math.max(r.y,w.ground(p,q)),rad)
+  const free=(p,q)=>w.hit(p,q,Math.max(r.y,w.ground(p,q)),rad,body)
   const hit=free(u,v)
   if(hit!=null){
     let nx=hit?hit[0]-u:-dx,nz=hit?hit[1]-v:-dz
@@ -97,8 +102,8 @@ function move(r,t,w,bounds){
   let y=Math.max(floor,Math.min(ceiling,r.y+r.vy*t))
   // When a wing overhangs a roof, keep it clear while the centre passes
   // the edge. Landing on open ground remains possible after clearing it.
-  if(y<r.y&&w.hit(u,v,y,rad)!=null)y=r.y
-  if(r.landed&&r.vy<=0&&y-floor<.35&&w.hit(u,v,floor,rad)==null)y=floor
+  if(y<r.y&&w.hit(u,v,y,rad,body)!=null)y=r.y
+  if(r.landed&&r.vy<=0&&y-floor<.35&&w.hit(u,v,floor,rad,body)==null)y=floor
   if(y===floor&&y<.3&&w.water?.(u,v)){
     r.ditched=.001;r.vx=r.vz=r.vy=0
   }
@@ -124,9 +129,16 @@ export function flyStep(r,dt,{throttle=0,steer=0,climb=0,boost=false},world){
   r.agl=Math.max(0,r.y-surface(world,x,z))
   if(r.agl>.35)r.landed=false
   let crash=0
+  const {body}=CRAFT[r.kind]
   while(dt>1e-9&&!r.ditched){
     const t=Math.min(dt,1/60,.5/(r.v+1))
+    const from=r.heading,before=body&&shape(r)
     controls(r,t,throttle,steering(r,steer,bounds,world.wing),climb,boost)
+    // The tail does not swing through a stair tower either.
+    if(body&&r.heading!==from){
+      const at=Math.max(r.y,world.ground(...r.pos)),rad=CRAFT[r.kind].clearance
+      if(world.hit(...r.pos,at,rad,shape(r))!=null&&world.hit(...r.pos,at,rad,before)==null)r.heading=from
+    }
     crash=Math.max(crash,move(r,t,world,bounds))
     dt-=t
   }
@@ -134,10 +146,30 @@ export function flyStep(r,dt,{throttle=0,steer=0,climb=0,boost=false},world){
 }
 
 // A skid may touch a roof whose edge runs under the cabin door. Leave room
-// for both feet, keeping a walking pilot on this roof until they board again.
+// for both feet, keeping a walking pilot on this roof until they board again. The walls of
+// a room or a stair tower up here are roof too, only higher: they stop the feet as an edge does.
+const round=Array.from({length:16},(_,k)=>[.42*Math.sin(k*Math.PI/8),.42*Math.cos(k*Math.PI/8)])
 export function roofStep(index,x,z,y){
-  const flat=(u,v)=>Math.abs((index.roof(u,v)??-Infinity)-y)<.2
-  return flat(x,z)&&flat(x+.42,z)&&flat(x-.42,z)&&flat(x,z+.42)&&flat(x,z-.42)
+  const flat=(u,v)=>Math.abs((index.roof(u,v,y)??-Infinity)-y)<.2
+  return flat(x,z)&&round.every(([u,v])=>flat(x+u,z+v))
+}
+// Where to stand beside an aircraft on a roof: by one of its `doors`, or else the closest
+// spot round it that is clear of its hull (`blocked`). Never on the far side of a wall.
+export function roofExit(index,[x,z],y,doors,blocked){
+  const reach=(u,v)=>{
+    const n=Math.ceil(Math.hypot(u-x,v-z)/.3)
+    if(!roofStep(index,u,v,y))return false
+    // Not on a ledge between a wall and the parapet either: there must be a step to take.
+    if(![0,1,2,3,4,5,6,7].some(k=>roofStep(index,u+.5*Math.sin(k*Math.PI/4),v+.5*Math.cos(k*Math.PI/4),y)))return false
+    for(let i=1;i<n;i++)if((index.roof(x+(u-x)*i/n,z+(v-z)*i/n,y)??0)>y+.2)return false
+    return true
+  }
+  for(const [u,v] of doors)if(reach(u,v))return [u,v]
+  for(let r=1.9;r<3.2;r+=.3)for(let k=0;k<24;k++){
+    const u=x+Math.sin(k*Math.PI/12)*r,v=z+Math.cos(k*Math.PI/12)*r
+    if(!blocked(u,v)&&reach(u,v))return [u,v]
+  }
+  return null
 }
 
 // Pull the boom up, never into the rotor. The street camera's wall probe
@@ -145,11 +177,14 @@ export function roofStep(index,x,z,y){
 export function airView(index,ride,at,y,dx,dz,dist,up){
   const span=Math.max(ride?10:3.6,dist),aim=ride?1.45:1.25
   let back=span,lift=Math.max(ride?2.6:1.3,up)
-  const [x,z]=at
-  for(let i=1,n=Math.ceil(span/.65);i<=n;i++){
+  const [x,z]=at,n=Math.ceil(span/.65)
+  for(let i=1;i<=n;i++){
     const d=span*i/n,u=x-dx*d,v=z-dz*d
-    const height=y+aim+(lift-aim)*i/n
-    if((index.roof(u,v)??0)+.65>height||index.airspace?.obstructed(u,v,height,.45)){
+    const height=y+aim+(lift-aim)*i/n,over=(index.roof(u,v)??0)+.65
+    // Look over a low roof or a stair tower, and start again: the wires hang higher.
+    const need=aim+(over-y-aim)*n/i
+    if(over>height&&need<span*.7){lift=need+.01;i=0;continue}
+    if(over>height||index.airspace?.obstructed(u,v,height,.45)){
       back=span*(i-1)/n
       lift=Math.hypot(lift,Math.sqrt(span*span-back*back))
       break
@@ -160,7 +195,7 @@ export function airView(index,ride,at,y,dx,dz,dist,up){
 
 // Prefer the nearby bank, then a mapped road outside the water.
 export function bank(index,session,[x,z]){
-  for(let r=2;r<120;r*=1.32)for(let j=0;j<24;j++){
+  for(let r=2;r<120/*city*/*(globalThis.POKHARA?4:1)/*end*/;r*=1.32)for(let j=0;j<24;j++){
     const u=x+Math.cos(j*Math.PI/12)*r,v=z+Math.sin(j*Math.PI/12)*r
     if(!index.wet(u,v)&&session.free(u,v))return [u,v]
   }

@@ -40,7 +40,7 @@ export function crossings(poly,l){
 // A terminating lane gets a turning pocket behind its last mapped node.
 export function corridor(l,s=0,t=1){
   const d=Math.sqrt(l.d2),x=l.dx/d,z=l.dz/d
-  const r=Math.max(1.16,l.w*.5+(l.k?.32:.14)),e=Math.max(r,l.k?3.18:l.approach??0)
+  const r=l.r??Math.max(1.16,l.w*.5+(l.k?.32:.14)),e=Math.max(r,l.k?3.18:l.approach??0)
   const at=(s,t)=>[l.a[0]+x*s-z*t,l.a[1]+z*s+x*t]
   return [at(d*s-e,-r),at(d*t+e,-r),at(d*t+e,r),at(d*s-e,r)]
 }
@@ -113,7 +113,7 @@ export function passage(b,poly,lanes){
   }
   if(!lanes.length)return null
   const gate=gatePassage(b)
-  if(gate)return {...gate,spans}
+  if(gate)return {...gate,spans,ways:[]}
   const info=plan(b,poly),{h,kind,angle}=info
   const cuts=lanes.map(l=>corridor(l))
   const open=length>31||kind===1||kind===7||kind===6&&h<5
@@ -135,8 +135,9 @@ export function passage(b,poly,lanes){
         [p[0]+c-s,p[1]+s+c],[p[0]-c-s,p[1]-s+c]]))
     }
   }
-  const low=Math.min(h-.4,3.28+(info.seed%4)*.09)
-  return {...shape,spans,info,low,top:h+info.cap}
+  const ways=lanes.filter(l=>l.r),foot=ways.length===lanes.length
+  const low=Math.min(h-.4,(foot?2.5:3.28)+(info.seed%4)*.09)
+  return {...shape,ways,spans,info,low,top:h+info.cap}
 }
 
 // No ground-storey furniture from the ordinary shop generator inside a

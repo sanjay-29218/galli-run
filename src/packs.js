@@ -22,6 +22,8 @@ const scene=/^lobby-scene-/
 // What a name is worth when the caller does not say.
 export function rank(name){
   if(scene.test(name))return 3
+  // The first player waits for the hair, and the city for the player: later it would never come.
+  if(name==='haircuts')return URGENT
   if(name==='feedback')return .5
   if(/^lobby-(card|hour|sky|face)/.test(name))return 1
   if(/^(map-book|place-small)/.test(name))return 2
@@ -85,7 +87,7 @@ export function pagePacks(take,all){
 // The online folder. `list` is {name: [file, bytes]}.
 export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs',gone}={}){
   const jobs=new Map(),news=board(),bytes={done:0,total:0}
-  let opened=false,active=0,urgent=0,came=0,since=0,preview=false
+  let stopped=false,opened=false,active=0,urgent=0,came=0,since=0,preview=false
   // Bytes a millisecond over all files together, which is kilobytes a second.
   const slow=()=>came/(performance.now()-since+1)<SLOW
   // No store in private windows or on plain http: the browser's own cache has to do then.
@@ -97,7 +99,7 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
   })
   async function kept(name){
     try{
-      const hit=await (await store)?.match(url(name))
+      const hit=await (await store)?.match(url(name))/*two*/??await globalThis.caches?.match(url(name))/*one*/
       const data=hit&&new Uint8Array(await hit.arrayBuffer())
       return data?.length===list[name][1]?data:null
     }catch{return null}
@@ -118,6 +120,8 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
     },500)
     try{
       const from=job.got,saves=!!await store
+      if(stopped)return
+      job.stop=stop
       const reply=await fetch(url(name),{signal:stop.signal,cache:saves?'no-store':'default',priority:job.priority?'low':'high',
         headers:from?{range:'bytes='+from+'-'}:{}})
       // Nothing left to send from there: begin again.
@@ -136,7 +140,7 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
       }
       if(job.got!==size)throw Error('Broke off: '+name)
       return job.data
-    }finally{clearInterval(timer)}
+    }finally{clearInterval(timer);delete job.stop}
   }
   async function run(job){
     // One low-priority photograph can travel alongside the city. It never
@@ -153,20 +157,23 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
       turn()
     }
     let data=job.tries?null:await kept(job.name)
+    if(stopped)return // The player switched cities during the cache lookup.
     if(data){job.got=data.length;bytes.done+=data.length;job.kept=true}
     else try{data=await fetchInto(job)}catch(error){
+      if(stopped)return
       if(photo){job.state='skipped';delete job.data;job.done(null);news.tell();release();return}
       job.tries++;job.state='waiting';job.pause=true;news.tell();release()
       if(job.missing)gone?.(job.name,job.priority===URGENT,job.tries)
       await sleep(1000*WAITS[Math.min(job.tries,WAITS.length)-1]*(.8+Math.random()*.4))
       job.pause=false;turn();return
     }
+    if(stopped)return
     job.state='ready';delete job.data
     if(!job.kept)keep(job.name,data)
     job.done(data);news.tell();release()
   }
   function turn(){
-    while(active<lanes||!preview){
+    while(!stopped&&(active<lanes||!preview)){
       let next
       for(const job of jobs.values()){
         if(job.state!=='waiting'||job.pause)continue
@@ -180,6 +187,7 @@ export function filePacks(list,{base='packs/',lanes=6,cacheName='galli-run-packs
     }
   }
   const packs={
+    cancel(){stopped=true;for(const j of jobs.values())j.stop?.abort()},
     bytes,change:news.change,received:name=>jobs.get(name)?.got??0,
     has:name=>name in list&&wanted(name),drop,
     names:pattern=>Object.keys(list).filter(n=>pattern.test(n)&&packs.has(n)),

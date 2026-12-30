@@ -6,7 +6,8 @@ import {neighbourhood} from './jobs-story.js'
 import {BIKES} from './ride.js'
 import {CARS} from './car.js'
 import {CRAFT} from './flight.js'
-
+/*city*/import * as lake from './pokhara/jobs-open.js'
+/*end*/
 // A reference is ±(lane id + 1). Use the lane count painted by streets-mesh.
 export function lanePoint(index,n){
   const l=index.lane(Math.abs(n)-1),sign=Math.sign(n)
@@ -25,7 +26,8 @@ const fares=[[0,1346,5452,5031,5281,4309,4692,1922,2330,2197,5406,4132,6292,6269
 const outings={"firstRide":[[1977,683],[443]],"firstDrive":[[683,1],[785]],"climb":[[-14201,13612,-11610,11881],[1413,656,253]],"descent":[[11595,13159,-13240,13874],[666,994,406]],"kopan":[[136152,141481,143657],[2171,2310]],"tihar":[[1512,825,-264,-95829],[427,552,1415]],"night":[[-53379,45585,92971,-97543],[1836,926,3104]],"bus":[[84502,125261,107574,50913,24623,13937,18927],[5073,2875,5253,3381,4890,1593]]}
 const hillWay=[1538,1727]
 // End bake
-
+/*city*/if(globalThis.POKHARA)taxis.splice(0,99,...lake.rank.keys())
+/*end*/
 const areas=[
   ['Asan','Before the shutters lift','The market opens early. The breakfast crowd opens earlier.',0,3],
   ['Boudha','Extra achar','Three doors on the main road. The red lid goes last.',0,3],
@@ -77,7 +79,8 @@ function timing(vehicle,distance,pace,overhead=4,way=distance){
   return {distance,gold:Math.ceil(overhead+par),silver:Math.ceil(overhead+par*1.26),bronze:Math.ceil(overhead+par*1.85)}
 }
 function momo(index,i,seed){
-  const [place,title,blurb,start,count]=areas[i],rand=random(seed^0x51ed270b)
+/*city*/  if(globalThis.POKHARA)return lake.momo(job,stop,timing,random,seed)
+/*end*/  const [place,title,blurb,start,count]=areas[i],rand=random(seed^0x51ed270b)
   const [path,ds]=runs[i],n=ds.length,steps=[],extra=seed!==undefined
   let j=extra?(start+1+rand(n-1))%n:start,distance=0,way=0
   while(extra&&(j===start||taxis.includes(path[j])))j=(j+1)%n
@@ -102,7 +105,8 @@ function race(index,id,kind,vehicle,[place,title,blurb],[path,ds],first=0,last=d
     {...start,...timing(vehicle,sum(ds.slice(first,last)),ring?.84:vehicle==='cycle'?.78:.72)})
 }
 function taxi(index,seed,i){
-  const rand=random(seed),j=(i+1+rand(ranks.length-1))%ranks.length
+/*city*/  if(globalThis.POKHARA)return lake.taxi(job,stop,random,seed,i)
+/*end*/  const rand=random(seed),j=(i+1+rand(ranks.length-1))%ranks.length
   const a=lanePoint(index,taxis[i]),b=lanePoint(index,taxis[j]),distance=fares[i][j]
   return job('taxi','taxi','Taxi duty',ranks[i],'Stop for a passenger. A smooth, quick ride earns a tip.','taxi',a.at,[
     stop(a.at,'Stop at '+ranks[i]+' · '+a.street,7,{...a,slow:1.2}),
@@ -298,8 +302,13 @@ export function openingJobs({data,index,graph,places=index.places,save}){
   // only the referenced lanes, never the whole graph or the building atlas.
   const saved=read(save),events=[],records=Object.create(null)
   let money=valid(saved.money),seed=valid(saved.seed)>>>0,rides=valid(saved.rides)>>>0
-  const list=areas.map((_,i)=>momo(index,i))
-  for(let i=0;i<trials.length;i++)list.push(race(index,'dash-'+i,'gully',i%2?'chari':'cycle',trials[i],gullies[i],0,i===4?14:undefined))
+  const album=saved.dharahara
+  if(album)saved.dharahara={...album,climbed:album.climbed===true,
+    seen:Array.isArray(album.seen)?[...new Set(album.seen.filter(i=>Number.isSafeInteger(i)&&i>=0))]:[]}
+  else delete saved.dharahara
+  const list=/*city*/globalThis.POKHARA?lake.opening({places,job,stop}):/*end*/areas.map((_,i)=>momo(index,i))
+/*city*/  if(!globalThis.POKHARA){
+/*end*/  for(let i=0;i<trials.length;i++)list.push(race(index,'dash-'+i,'gully',i%2?'chari':'cycle',trials[i],gullies[i],0,i===4?14:undefined))
   list.push(
     race(index,'north','ring','baagh',['Kalanki','North sprint','Ride through Balaju and finish in Chabahil.'],circuit,0,32),
     race(index,'south','ring','hatch',['Koteshwor','South sprint','Take the southern arc to Kalanki.'],circuit,45),
@@ -313,14 +322,15 @@ export function openingJobs({data,index,graph,places=index.places,save}){
     if(!m.intro)m.opening=m.blurb
     list.push(m)
   }
-  const flags=list.find(m=>m.kind==='flags'),wonders=list.find(m=>m.kind==='wonders')
+/*city*/  }
+/*end*/  const flags=list.find(m=>m.kind==='flags'),wonders=list.find(m=>m.kind==='wonders')
   const tokens=flags.tokens,stamps=wonders.steps
   let found=0,visited=0
   let extra
   function extend(factory){
     if(extra)return
     extra=factory({index,places,spot,taxis,lanePoint,job,stop,bearing,timing,events,saved,persist,
-      spend(cost){if(money<cost)return false;money-=cost;return true}})
+      spend(cost){if(!Number.isSafeInteger(cost)||cost<0||money<cost)return false;money-=cost;return true}})
     for(const t of stamps)t.fact=extra.facts[t.page]??t.fact
     for(const m of extra.jobs){restore(m);list.push(m)}
     unlock()
@@ -356,7 +366,7 @@ export function openingJobs({data,index,graph,places=index.places,save}){
     }
   }
   unlock()
-  const rankPoints=taxis.map(n=>lanePoint(index,n).at)
+  const rankPoints=taxis.map(n=>/*city*/globalThis.POKHARA?lake.rank[n]:/*end*/lanePoint(index,n).at)
   let rank=valid(saved.rank)%taxis.length
   const special=list.push(momo(index,random(seed)(areas.length),seed))-1
   const cab=list.push(taxi(index,rides,rank))-1
@@ -370,12 +380,14 @@ export function openingJobs({data,index,graph,places=index.places,save}){
     if(inTaxi&&!list.some(m=>m.chapter&&m.unlocked&&!m.done&&dist2(m.at,pos)<100))return list[cab]
     let best=null,d=100
     for(const m of list){
-      const r=dist2(pos,m.at)
+      // A momo round drawn by lot may start at the door of a story: the story comes first.
+      const r=dist2(pos,m.at)/*city*/+(globalThis.POKHARA&&m.generated?30:0)/*end*/
       if(m.unlocked&&r<d&&!(m===flags&&m.done)){best=m;d=r}
     }
     return best
   }
   function quit(){
+    active?.work?.cancel()
     active=null;s=null;goal=null;api.request=null;hold=hit=pickup=wait=0
   }
   function aim(step,pos){
@@ -388,22 +400,23 @@ export function openingJobs({data,index,graph,places=index.places,save}){
     goal=steps[step]
     s.checkpoint=s.step=active===flags?found+1:active===wonders&&!wonders.done?visited+1:step+1;s.total=s.stepCount
     s.fight=goal.fight;s.target=goal.at;s.radius=goal.radius;s.instruction=goal.instruction
-    s.heading=goal.heading;s.gate=!!goal.gate;s.next=steps[step+1]?.gate?steps[step+1]:null
+    s.heading=goal.heading;s.gate=!!goal.gate;/*city*/s.wet=!!goal.wet;/*end*/s.next=steps[step+1]?.gate?steps[step+1]:null
     s.progress=(s.step-1)/steps.length;s.hold=hold=0
     s.hidden=!!goal.clue;s.since=s.time
     events.push(['step',s.instruction])
   }
-  function start(id,seated=inTaxi){
-    const m=list.find(t=>t.id===id)
+  function start(id,seated=inTaxi,request){
+    const m=request??list.find(t=>t.id===id)
     if(!m?.unlocked||active||m===flags&&m.done)return false
     active=m
     s={id,any:m.any||m===wonders,replay:!m.generated&&m.best!=null,title:m.title,kind:m.kind,vehicle:m.vehicle,opening:m.opening,stepCount:m.steps.length,timeLeft:m.bronze??null,
       time:0,score:m.score??0,progress:0,gold:m.gold,silver:m.silver,bronze:m.bronze}
-    extra?.start(s,m)
+    if(m.work)s.work=m.work
+    else extra?.start(s,m)
     const resume=m.resume,prev=resume&&m.steps[resume.step-1]
     if(resume){s.time=resume.time;hit=resume.hit;s.score=resume.step}
     const at=prev?.at??m.spawn??m.at
-    if(m.vehicle&&!(m.kind==='taxi'&&seated))api.request={give:m.vehicle,at:at.slice(),heading:prev?bearing(at,m.steps[resume.step].at):m.heading??bearing(at,m.steps[0].at)}
+    if(!m.work&&m.vehicle&&!(m.kind==='taxi'&&seated))api.request={give:m.vehicle,at:at.slice(),heading:prev?bearing(at,m.steps[resume.step].at):m.heading??bearing(at,m.steps[0].at)}
     events.push(['start',m.title])
     if(m.opening)events.push(['say',m.place,m.opening])
     aim(m===wonders&&!m.done?visited:resume?.step??0,m.at)
@@ -411,6 +424,11 @@ export function openingJobs({data,index,graph,places=index.places,save}){
   }
   function finish(){
     const m=active,time=Math.round(s.time*100)/100
+    if(m.work){
+      money+=m.work.finish(s)
+      events.push(['paid'])
+      quit();persist();return
+    }
     const cabRide=m.kind==='taxi',fast=cabRide&&s.time-pickup<=m.tipTime&&!hit
     // Auto may drive a race or a delivery, but the gold is for one's own hands.
     const medal=cabRide?(fast?'gold':hit?'bronze':'silver'):s.late?'bronze':!m.gold||s.time<=m.gold&&!s.helped?'gold':s.time<=m.silver?'silver':'bronze'
@@ -468,12 +486,13 @@ export function openingJobs({data,index,graph,places=index.places,save}){
       }
     }
     if(!active)return
-    if(p.crash&&active.kind!=='taxi'&&!hit){
+    if(!active.work&&p.crash&&active.kind!=='taxi'&&!hit){
       hit=true
       if(active.distance&&active.kind!=='flight')events.push(['say','Ride','Bump · clean bonus lost, base pay safe'])
     }
     s.time+=dt
     if(s.auto&&active.gold)s.helped=true
+    if(active.work&&!active.work.tick(s,p,dt)){events.push(['fail','Trip cancelled · ready for another.']);quit();return}
     if(active===flags)return
     if(active.bronze&&!s.late){
       s.timeLeft=Math.max(0,active.bronze-s.time)
@@ -483,7 +502,7 @@ export function openingJobs({data,index,graph,places=index.places,save}){
         s.late=true;s.timeLeft=null
       }
     }
-    if(active.kind==='taxi'&&s.step===2&&p.crash&&!hit){
+    if(!active.work&&active.kind==='taxi'&&s.step===2&&p.crash&&!hit){
       hit=true;events.push(['say','Passenger','Easy there! No tip this time.'])
     }
     if(active!==wonders&&!active.any&&(p.vehicle??null)!==active.vehicle){
@@ -500,7 +519,7 @@ export function openingJobs({data,index,graph,places=index.places,save}){
     }
     wait=0;s.instruction=goal.instruction
     let ok=dist2(p.pos,s.target)<=s.radius*s.radius
-    if(extra?.tick(s,active,goal,p,dt,ok,hit)===false)return
+    if(!active.work&&extra?.tick(s,active,goal,p,dt,ok,hit)===false)return
     if(goal.fight){
       if(dist2(p.pos,s.target)>30**2){events.push(['fail','They got away. Try again in Thamel.']);quit();return}
       s.progress=(s.defeated??0)/goal.fight
@@ -508,10 +527,13 @@ export function openingJobs({data,index,graph,places=index.places,save}){
       if(s.progress<1)return
     }
     if(ok&&goal.slow!=null&&Math.abs(p.speed)>goal.slow){
-      s.instruction=goal.photo?'Stand still to frame the shot':'Brake · below '+Math.floor(goal.slow*3.6)+' km/h'
+      s.instruction=goal.photo?'Stand still to frame the shot':/*city*/globalThis.POKHARA&&!p.vehicle?'Stand still a moment':/*end*/'Brake · below '+Math.floor(goal.slow*3.6)+' km/h'
       ok=false
     }
-    if(ok&&active.any&&p.vehicle){s.instruction='Get off to take the picture';ok=false}
+    /*city*/if(globalThis.POKHARA&&active.any){
+      const hint=lake.rule(goal,p,s)
+      if(hint){s.instruction=hint;ok=false}
+    }else /*end*/if(ok&&active.any&&p.vehicle){s.instruction='Get off to take the picture';ok=false}
     // The eight compass directions on the HUD are 45 degrees apart.
     if(ok&&goal.photo&&Math.cos(p.heading-goal.heading)<.92){
       s.instruction=Math.sin(goal.heading-p.heading)>0?'Turn right to frame the shot':'Turn left to frame the shot'
@@ -529,7 +551,8 @@ export function openingJobs({data,index,graph,places=index.places,save}){
       if(hold<goal.hold)return
     }
     const step=s.step
-    if(goal.line)events.push(['say',active.speaker??active.place,goal.line])
+    if(active.work)active.work.stop(s)
+    else if(goal.line)events.push(['say',active.speaker??active.place,goal.line])
     else if(active===wonders){
       if(!goal.done){goal.done=true;wonders.score=++visited}
       events.push(['say',goal.name,goal.fact])
@@ -546,9 +569,26 @@ export function openingJobs({data,index,graph,places=index.places,save}){
     else aim(step,p.pos)
   }
   function knockout(){
+    const working=!!active?.work
     if(active){events.push(['fail','Take a rest. You can try the job again.']);quit()}
-    const fee=Math.min(25,money);money-=fee;persist();return fee
+    const fee=working?0:Math.min(25,money);money-=fee;persist();return fee
   }
-  const api={extend,get extra(){return extra},list:()=>list,near,stand,start,quit,knockout,state:()=>s,events,request:null,update,get money(){return money}}
+  // The album and both one-time awards survive a reload in the same journal as cash.
+  function tower(id,count){
+    const d=saved.dharahara??={seen:[]}
+    if(id===undefined)return d.seen
+    if(id==='climb'){
+      if(d.climbed)return 0
+      d.climbed=true;money+=50;persist();return 50
+    }
+    if(d.seen.includes(id))return 0
+    d.seen.push(id)
+    const gift=d.seen.length===count?100:0
+    money+=gift;persist();return gift
+  }
+  // For the shops and homes (src/economy): the same purse and the same saved game.
+  const wallet={get work(){return saved.work},saveWork(w){saved.work=w;persist()},get money(){return money},pay(n){if(!Number.isSafeInteger(n)||money+n<0)return false;money+=n;return true},
+    get saved(){return saved.economy},keep(e){saved.economy=e;persist()},get goods(){return extra?.wardrobe},buy:key=>!!extra?.buy(key)}
+  const api={pay(n){if(!Number.isSafeInteger(n)||money+n<0)return false;money+=n;persist();return true},tower,wallet,extend,get extra(){return extra},list:()=>list,near,stand,start,quit,knockout,state:()=>s,events,request:null,update,get money(){return money},spend(cost){if(!Number.isSafeInteger(cost)||cost<0||money<cost)return false;money-=cost;persist();return true}}
   return api
 }

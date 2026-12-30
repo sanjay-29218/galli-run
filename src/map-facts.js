@@ -1,10 +1,11 @@
 // One sentence about each place, for its card on the map. Part of the map's own script
 // (src/map-book.js), which arrives after Play. Groups and positions are in atlas-facts.js.
-export const facts={
+/*city*/import {lakeFacts} from './pokhara/facts.js'
+/*end*/export const facts=/*city*/globalThis.POKHARA?lakeFacts:/*end*/{
   Swayambhunath:'A stone stairway of 365 steps climbs the east side of the hill to the stupa and its painted eyes.',
   Boudhanath:'One of the largest stupas in Nepal; pilgrims walk clockwise around its white dome and spin the prayer wheels.',
   Pashupatinath:'Nepal’s holiest Shiva temple stands above the Bagmati, with cremation ghats along the river.',
-  Dharahara:'The white tower was rebuilt after the 2015 earthquake, beside the broken stump of the old one.',
+  Dharahara:'Climb the spiral stairs or take the lift to the 20th-floor balcony. Look through the viewing glasses to find Kathmandu’s landmarks.',
   'Rani Pokhari':'King Pratap Malla had this pond dug in the 17th century, with a temple standing in the middle of the water.',
   'Patan Durbar Square':'Krishna Mandir, a stone temple with 21 gilded pinnacles, faces the old palace of the Malla kings.',
   'Narayanhiti Palace Museum':'The royal palace opened as a public museum after the monarchy ended in 2008.',

@@ -215,7 +215,8 @@ for(const side of [-1,1])for(const [x,buddha] of [[258,false],[249,true],[114.6,
 function edges(i,side){
   const [x,z,n]=stairs[i-1],[u,v,m]=stairs[i]
   // A second approach (83344) meets the foot of the stairs from the north.
-  return (i===11&&side===-1?[[0,.28],[.84,1]]:i===4&&side===-1?[[0,.59],[.92,1]]:[[0,1]]).map(pair=>pair.map(t=>
+  // The path up from the south (83116) joins them at the bend below the last flight.
+  return (i===10&&side===1?[[.13,1]]:i===11&&side===-1?[[0,.28],[.84,1]]:i===4&&side===-1?[[0,.59],[.92,1]]:[[0,1]]).map(pair=>pair.map(t=>
     [mix(x,u,t),mix(z,v,t)+side*width,mix(n,m,t)*step]))
 }
 for(let i=1;i<stairs.length;i++){
@@ -345,7 +346,7 @@ function* draw(b,detail){
         beam(p,q,y+1.13,h+1.13,.09,0xd8dce0,56)
         const posts=Math.ceil(Math.hypot(p[0]-q[0],p[1]-q[1])/3)
         for(let j=0;j<=posts;j++){
-          if(j===posts&&m&&q[0]===u)continue
+          if(j===posts&&m&&q[0]===edges(i+1,s)[0][0][0])continue
           const t=j/posts
           lathe(mix(p[0],q[0],t),mix(p[1],q[1],t),mix(y,h,t),4,[[.28,.065],[1.125,.065]],0xd8dce0,56)
         }
@@ -673,14 +674,19 @@ function* draw(b,detail){
     const at=(u,v)=>turn(x,z,a,u,v)
     const level=(w,d,y,h,c,id,k=1)=>box(x,z,w,d,H+y,h,c,a,id,54,k)
     level(16,10,0,.58,0xaaa090,53)
-    level(15.6,9.7,.58,4.94,0xf2c481,50)
+    if(detail){
+      // INSIDES: four walls and an open door (src/insides/swayambhu.js).
+      for(const [u,v,w,d,y,h] of [[0,-4.7,15.6,.3,.58,4.94],[-7.65,0,.3,9.7,.58,4.94],[7.65,0,.3,9.7,.58,4.94],
+        [-4.305,4.7,6.99,.3,.58,4.94],[4.305,4.7,6.99,.3,.58,4.94],[0,4.7,1.62,.3,4.26,1.26]])box(...at(u,v),w,d,H+y,h,0xf2c481,a,50,54)
+      box(...at(0,5.45),3.2,.9,H,.3,0xaaa090,a,53,54)
+    }else level(15.6,9.7,.58,4.94,0xf2c481,50)
     level(16.8,10.9,5.52,.49,red,50)
     level(8.8,6.6,6,1.58,0xc74e39,50)
     level(10.3,7.9,7.58,1.42,gold,56,.46)
     if(!detail)return
     for(let i=-3;i<=3;i++){
       const u=i*2.06
-      face(at(u-.81,4.89),at(u+.81,4.89),H+(i===0?.58:1.04),i===0?3.68:3.22,white,i===0?31:29,1,i===0?1:2)
+      if(i)face(at(u-.81,4.89),at(u+.81,4.89),H+(i===0?.58:1.04),i===0?3.68:3.22,white,i===0?31:29,1,i===0?1:2)
       for(const d of [-.92,.92])box(...at(u+d,4.97),.19,.23,H+.57,4.68,white,a,27)
       face(at(u-.86,5.06),at(u+.86,5.06),H+4.32,.52,white,28,3,1)
     }

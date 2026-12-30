@@ -1,3 +1,4 @@
+import {personalise} from './characters/finish.js'
 import * as T from 'three'
 import {Q} from './quality.js'
 import {receiveCityShadows} from './sunlight.js'
@@ -154,7 +155,13 @@ const surface=String.raw`
     leather=1.-smoothstep(style>.5&&style<1.5?-.93:-.88,style>.5&&style<1.5?-.89:-.74,rest.y);
     float dye=(1.-skin)*(1.-leather);
     #ifdef PLAYER_BODY
-    diffuseColor.rgb*=mix(vec3(1.),clothDye,dye);
+    if(clothDye.r<0.){
+      // Bought clothes (src/economy/clothes.js): a colour of their own from the hem to the wrist, written
+      // as a negative dye. The red jacket has the hue of a hand, so the place decides and not the colour.
+      skin*=smoothstep(WRIST-.02,WRIST+.02,abs(rest.x)-rest.y);
+      float bare=smoothstep(.04,.12,albedo.r-albedo.b)*smoothstep(.3,.42,albedo.g/max(albedo.r,.01))*step(abs(rest.x),.3);
+      diffuseColor.rgb=mix(diffuseColor.rgb,-clothDye*(.6+2.*min(dot(albedo,vec3(.3,.55,.15)),.2)),smoothstep(HEM-.01,HEM+.01,rest.y)*(1.-skin)*(1.-bare));
+    }else diffuseColor.rgb*=mix(vec3(1.),clothDye,dye);
     #else
     vec3 dyed=mix(albedo,clothDye*(.14+1.75*dot(albedo,vec3(.3,.55,.15))),.58);
     diffuseColor.rgb=mix(albedo,dyed,step(0.,style)*dye*max(step(abs(vMapUv.x-.5),.19),smoothstep(.01,.09,rest.y)));
@@ -195,6 +202,8 @@ const surface=String.raw`
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(clothDye,vec3(.85,.76,.64),.32)*(.28+1.5*albedo.r),step(albedo.g*1.5,albedo.b)*dye);
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(pow(clothDye,vec3(1.7))*1.2*(.2+1.3*lum),vec3(.62,.36,.09),step(.333,side)*choli),max(choli,(1.-skin)*step(-.02,rest.y)));
     }
+    // Plain match kit. Preserve the folds of the cloth and skin at the wrists.
+    if(style==11.)diffuseColor.rgb=mix(clothDye*(.47+min(.73,lum*1.6)),albedo,max(skin,leather));
     #endif
     #ifdef TRACK
       float denim=(1.-smoothstep(-.09,-.045,rest.y))*(1.-leather)*(1.-skin);
@@ -265,7 +274,7 @@ const surface=String.raw`
 // Small catchlight against the wet cornea, including in open shade.
 // Keep the source's dental arc and tooth spacing. The inner shell
 // receives bounced light from the lips, never direct sky specular.
-const finish=String.raw`
+export const finish=String.raw`
   vec3 worldNormal=transformNormalByInverseViewMatrix(normal,viewMatrix);
   vec3 V=normalize(vViewPosition);
   float incidence=dot(worldNormal,sunDir);
@@ -323,7 +332,7 @@ export function characterLight(shader,face='0.'){
 
 // Yarn follows rest-space UVs. Filter the twill before it can shimmer.
 // Brocade has a tight silk reflection and wool a diffuse grazing lobe.
-const clothLight=String.raw`
+export const clothLight=String.raw`
   float fabricNear=1.-smoothstep(2.,8.,length(vViewPosition));
   if(fabricNear>.001){
     vec2 thread=fabricUV;
@@ -390,14 +399,15 @@ export function packCloth(mat){
 }
 const sharedFabrics=new WeakMap()
 const bodyStyle=name=>/^cm012/.test(name)?-3:/^cf011/.test(name)?-2:/^c[fm]/.test(name)?-1:({m012_body:1,f017_body:2,f003_body:3,f002_body:4,m003_body:5,m022_body:6,m013_body:10,f008_body:7,f005_body:8,f202_body:9})[name]??0
-function fabric(m,uniforms,near,dye,fly=false,share=false){
+export function fabric(m,uniforms,near,dye,fly=false,share=false,kit=false){
+  const style=kit?11:bodyStyle(m.name)
   const part=/head/.test(m.name)?'FACE':/opacity/.test(m.name)?'CARDS':m.name==='m024_body'?'TRACK':'JACKET'
   const usesDye=!fly&&part!=='FACE'&&part!=='CARDS'
   let cache,key
   if(share&&!near){
     cache=sharedFabrics.get(uniforms)
     if(!cache)sharedFabrics.set(uniforms,cache=new Map())
-    key=(m.map?.uuid??'')+'|'+m.name+'|'+part+'|'+(fly?1:0)+'|'+(usesDye?dye.getHex():0)
+    key=(m.map?.uuid??'')+'|'+m.name+'|'+part+'|'+(fly?1:0)+'|'+style+'|'+(usesDye?dye.getHex():0)
     const hit=cache.get(key)
     if(hit)return hit
   }
@@ -428,7 +438,7 @@ function fabric(m,uniforms,near,dye,fly=false,share=false){
     shader.uniforms.eyeUv={value:new T.Vector2(...eyeIsland(m))}
     shader.vertexShader='varying vec3 rest;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrest=position;')
     shader.fragmentShader=(near?'#define PLAYER_BODY\n':'')+'#define '+part+'\nvarying vec3 rest;uniform vec3 clothDye,pigment;uniform vec2 eyeUv;uniform sampler2D fibreTex;\n'+shader.fragmentShader
-      .replace('#include <map_fragment>','#include <map_fragment>\nfloat style='+ (near?-1:bodyStyle(m.name)) +'.,man='+(/^m\d/.test(m.name)?near?'.45':'1.':'0.')+';\n'+surface+locks+(usesDye?weather('(1.-smoothstep(-.99,-.78,rest.y))*(1.-skin)*.7','1.-skin'):''))
+      .replace('#include <map_fragment>','#include <map_fragment>\n'+(near?m.name.startsWith('f012')?'const float WRIST=.25,HEM=.12;\n':'const float WRIST=.46,HEM=-.05;\n':'')+'float style='+ (near?-1:style) +'.,man='+(/^m\d/.test(m.name)?near?'.45':'1.':'0.')+';\n'+surface+locks+(usesDye?weather('(1.-smoothstep(-.99,-.78,rest.y))*(1.-skin)*.7','1.-skin'):''))
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+strandNormal)
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
@@ -445,9 +455,10 @@ function fabric(m,uniforms,near,dye,fly=false,share=false){
       vec2 fabricUV=vMapUv*831.;
       ${clothLight}
       outgoingLight=aerial(`)
+    if(dye.avatar)personalise(shader,dye.avatar)
     characterLight(shader,'skin+eye')
   }
-  mat.customProgramCacheKey=()=>'people-'+part+bodyStyle(m.name)+near+fly+portrait+m.name.startsWith('f012')
+  mat.customProgramCacheKey=()=>'people-'+part+style+near+fly+portrait+m.name.startsWith('f012')+!!dye.avatar
   if(cache)cache.set(key,mat)
   return mat
 }
@@ -727,7 +738,7 @@ export function weaveData(key){return weave(key)}
 
 // The packer appends middle and distant primitives after the full set,
 // with identical attributes and shared textures. Keep only the index variants.
-export function dress(body,uniforms,near=true,dye=new T.Color(),share=false,detail){
+export function dress(body,uniforms,near=true,dye=new T.Color(),share=false,detail,kit=false){
   const meshes=[]
   // Nothing reads Euler .rotation on Rocketbox bones; disabling the quaternion
   // change callback avoids Euler.setFromRotationMatrix on every animated bone.
@@ -775,11 +786,11 @@ export function dress(body,uniforms,near=true,dye=new T.Color(),share=false,deta
     }
     if(!near){
       const part=/head/.test(m.name)?'FACE':/opacity/.test(m.name)?'CARDS':'BODY'
-      const style=part==='BODY'?bodyStyle(m.name):0
+      const style=part==='BODY'?kit?11:bodyStyle(m.name):0
       o.userData.batchInfo={part,style,dye,pigment:complexion[m.name.slice(0,4)]||[1,1,1],
         eyeUv:eyeIsland(m),map:m.map,man:/^m\d/.test(m.name)}
     }
-    o.material=fabric(m,uniforms,near,dye,false,share)
+    o.material=fabric(m,uniforms,near,dye,false,share,kit&&/body/.test(m.name))
     objects.push(o)
   }
   return objects
@@ -788,7 +799,7 @@ export function dress(body,uniforms,near=true,dye=new T.Color(),share=false,deta
 // Small seamless textile tiles, authored as warp/weft repeats. Thread-scale
 // detail disappears into mipmaps rather than aliasing at street distance.
 const textiles=new Map()
-function weave(key){
+export function weave(key){
   if(textiles.has(key))return textiles.get(key)
   const n=256,data=new Uint8Array(n*n*4)
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
@@ -834,7 +845,7 @@ export async function warmWeaves(pace){
 
 const tau=2*Math.PI,clamp=T.MathUtils.clamp
 const wardrobes=new Map(),trimmed=new WeakMap()
-function tailor(kind,lod){
+export function tailor(kind,lod){
   const key=kind+lod
   if(wardrobes.has(key))return wardrobes.get(key)
   const pos=[],color=[],uv=[],weights=[],joints=[],indices=[],bones=[]

@@ -758,7 +758,11 @@ function* street(b,detail){
     if(ground!==poly)b.flat(poly,3.28,0xb8a38e,48,indices,3)
     for(let i=0;i<ground.length;i++){
       const p=ground[i],q=ground[(i+1)%ground.length],len=edge(p,q).w
-      if(monastery)b.wall(p,q,0,3.28,0xe8dfd4,31,Math.max(1,Math.round(len/3.25)))
+      if(monastery&&detail&&id===520755992&&i===top.index){
+        // INSIDES: two bays of the porch stand open to the hall (src/insides/boudha.js).
+        for(const [l,r] of [[0,w/4],[w*.75,w]])b.wall(f(l,0),f(r,0),0,3.28,0xe8dfd4,31,1)
+        b.wall(f(w/4,0),f(w*.75,0),2.72,3.28,0xc8923c,28,8)
+      }else if(monastery)b.wall(p,q,0,3.28,0xe8dfd4,31,Math.max(1,Math.round(len/3.25)))
       else if(detail&&len>2.28&&(approach||i===top.index||ground!==poly)){
         shops(b,p,q,len,id,i,tint,approach,i===top.index&&poly===ground?top:null,mapped)
       }else if(len>2.28){

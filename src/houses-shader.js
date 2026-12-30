@@ -107,7 +107,7 @@ export const facadeShader=`
         float opening=min(e.x,e.y);
         vec2 uv=(vec2(mod(choice,2.),floor(choice*.5))+clamp(back,.01,.99))*.5;
         vec2 k=inset?vec2(.5):.5/size;
-        // land: planOf.x is the number of pictures in `scans`; the map of the city lies behind them.
+        // land: planOf.x is the number of pictures in scans; the map of the city lies behind them.
         vec3 sash=textureGrad(scans,vec3(uv,planOf.x-4.+style),ux*k,uy*k).rgb;
         float glass=smoothstep(.038,.053,opening)*(1.-smoothstep(.30,.55,sash.r));
         #if LEVEL >= 1

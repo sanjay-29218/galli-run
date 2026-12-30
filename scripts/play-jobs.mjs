@@ -2,7 +2,7 @@
 // is set down at each target, so this checks the wiring, not the driving.
 //   node scripts/play-jobs.mjs outDir [kind,kind,…]
 process.env.GALLI_GPU??='metal'
-const {openBrowser,capturePage,gameURL}=await import('./headless.mjs')
+const {openBrowser,capturePage,playPage,gameURL}=await import('./headless.mjs')
 const {mkdirSync}=await import('node:fs')
 const out=process.argv[2]??'checks/jobs';mkdirSync(out,{recursive:true})
 const b=await openBrowser()
@@ -162,8 +162,14 @@ try{
   }else await sample()
 }finally{await b.close()}
 async function sample(){
-  const p=await capturePage(b,1280,800),errors=[]
+  const p=await playPage(b,1280,800),errors=[]
   p.on('pageerror',e=>errors.push(e.message))
+  // On CPU the browser can deliver fewer than one frame per checkpoint.
+  // Keep the same job clock and the same limit of 85 attempts.
+  const hold=ms=>process.env.GALLI_GPU!=='software'?p.waitForTimeout(ms):p.evaluate(n=>{
+    __probe.manualFrames(true)
+    try{__probe.combatStep(n)}finally{__probe.manualFrames(false)}
+  },ms*60/1000)
   const list=await p.evaluate(()=>window.__probe.jobs.list().map(m=>({id:m.id,kind:m.kind,title:m.title,at:m.at,unlocked:m.unlocked})))
   const kinds=[...new Set(list.map(m=>m.kind))];console.log(list.length,'jobs:',kinds.join(', '))
   const selection=process.argv[3]?.split(',')
@@ -171,26 +177,27 @@ async function sample(){
     if(selection&&!selection.includes(kind))continue
     const m=list.find(m=>m.kind===kind&&m.unlocked);if(!m){console.log(kind,'- all locked');continue}
     const money=await p.evaluate(()=>window.__probe.jobs.money)
-    await p.evaluate(at=>window.__probe.goto(at.slice(0,2),0),m.at);await p.waitForTimeout(700)
+    await p.evaluate(at=>window.__probe.goto(at.slice(0,2),0),m.at);await hold(700)
     const offer=await p.evaluate(()=>window.__probe.jobs.offer?.id??null)
     await p.screenshot({path:`${out}/${kind}-1-offer.png`})
-    await p.keyboard.press('f');await p.waitForTimeout(500)
+    await p.keyboard.press('f');await hold(500)
     let s=await p.evaluate(()=>window.__probe.jobs.state()&&{...window.__probe.jobs.state()}),steps=0
-    if(!s){await p.evaluate(id=>window.__probe.jobs.begin(id),m.id);await p.waitForTimeout(400);s=await p.evaluate(()=>window.__probe.jobs.state())}
-    if(!s){console.log(kind,m.id,'DID NOT START, offer',offer);continue}
+    if(!s){await p.evaluate(id=>window.__probe.jobs.begin(id),m.id);await hold(400);s=await p.evaluate(()=>window.__probe.jobs.state())}
+    if(!s){console.log(kind,m.id,'DID NOT START, offer',offer);process.exitCode=1;continue}
     await p.screenshot({path:`${out}/${kind}-2-start.png`})
     const vehicle=await p.evaluate(()=>window.__probe.pose().ride?.kind??null)
     for(;steps<85&&s;steps++){
       if(s.target)await p.evaluate(([t,v,h])=>{const g=window.__probe;if(v)g.mount(v,t.slice(0,2),h,t[2]);else g.goto(t.slice(0,2),h)},[s.target,vehicle,s.heading??0])
-      await p.waitForTimeout(kind==='taxi'||kind==='photo'?2600:350)
+      await hold(kind==='taxi'||kind==='photo'?2600:350)
       if(steps===1)await p.screenshot({path:`${out}/${kind}-3-mid.png`})
       s=await p.evaluate(()=>window.__probe.jobs.state())
     }
-    await p.waitForTimeout(400);await p.screenshot({path:`${out}/${kind}-4-end.png`})
+    await hold(400);await p.screenshot({path:`${out}/${kind}-4-end.png`})
     const after=await p.evaluate(()=>window.__probe.jobs.money)
     console.log(kind,m.id,'offer',offer===m.id,'vehicle',vehicle,s?'NOT FINISHED '+JSON.stringify(s).slice(0,260):'finished',`${steps} steps, Rs ${money} → ${after}`)
-    if(s)await p.evaluate(()=>window.__probe.jobs.quit())
+    if(s){process.exitCode=1;await p.evaluate(()=>window.__probe.jobs.quit())}
     await p.evaluate(()=>{if(window.__probe.pose().ride)window.__probe.goto([-250,240],0)})
   }
+  if(errors.length)process.exitCode=1
   console.log(errors.length?'ERRORS '+errors.join('\n'):'no page errors')
 }

@@ -1,4 +1,6 @@
-import * as T from 'three'
+/*city*/import {canopy} from './pokhara/canopy.js'
+import {pokhara} from './range/pokhara.js'
+/*end*/import * as T from 'three'
 import {valleyGrid} from './far-land.js'
 import {mountains} from './range/range.js'
 import {kathmandu} from './range/kathmandu.js'
@@ -101,7 +103,7 @@ void main(){
 
 // The sky, and the measured country under it (src/range/). `early` is the relief that comes with
 // the page; the finer one follows through `range.refine()`.
-export function skyline(scene,early,u,site=kathmandu,maxAnisotropy=4){
+export function skyline(scene,early,u,site=/*city*/globalThis.POKHARA?pokhara:/*end*/kathmandu,maxAnisotropy=4){
   const group=new T.Group()
   u.vapour={value:cloudField()};u.afterDark=u.night;u.rainfall=u.wet
   const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:u,fragmentShader:skyFragment,
@@ -116,8 +118,17 @@ export function skyline(scene,early,u,site=kathmandu,maxAnisotropy=4){
   // need to run the cloud and scattering shader.
   dome.renderOrder=94;dome.frustumCulled=false
   group.add(dome);scene.add(group)
-  const range=mountains({uniforms:u,horizon,site,early,maxAnisotropy})
+/*city*/  // Woods, roofs, roads and the lake as mapped, for the land beyond the drawn city.
+  if(globalThis.POKHARA&&globalThis.galliPack?.cover){
+    const map=new T.DataTexture(globalThis.galliPack.cover,1792,2176)
+    map.generateMipmaps=true;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+    map.needsUpdate=true;u={...u,coverMap:{value:map}}
+  }
+/*end*/  const range=mountains({uniforms:u,horizon,site,early,maxAnisotropy})
   scene.add(range.group)
-  // `children`: what water mirrors (src/water.js).
+/*city*/  // The woods on Pokhara's hills, crown by crown.
+  const woods=globalThis.POKHARA&&canopy(scene,u,horizon),{update}=range
+  if(woods)range.update=camera=>{update(camera);woods.update(camera)}
+/*end*/  // `children`: what water mirrors (src/water.js).
   return {group,range,ready:range.ready,children:[group,range.whole]}
 }

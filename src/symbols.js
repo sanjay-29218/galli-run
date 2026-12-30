@@ -33,6 +33,11 @@ export const art={
   plane:['M12 1.2C13.1 1.2 13.9 2.5 13.9 4.3V8.6L22.5 14.2V16.8L13.9 14V18.7L16.7 20.9V22.7L12 21.5L7.3 22.7V20.9L10.1 18.7V14L1.5 16.8V14.2L10.1 8.6V4.3C10.1 2.5 10.9 1.2 12 1.2Z'],
   parked:['M5.5 2H18.5C20.7 2 22 3.3 22 5.5V18.5C22 20.7 20.7 22 18.5 22H5.5C3.3 22 2 20.7 2 18.5V5.5C2 3.3 3.3 2 5.5 2ZM8.3 6V18H11.1V14.2H12.8C15.5 14.2 17.2 12.6 17.2 10.1S15.5 6 12.8 6ZM11.1 8.5H12.5C13.7 8.5 14.3 9.1 14.3 10.1S13.7 11.7 12.5 11.7H11.1Z'],
   garage:['M12 1.8L22.2 7.8V22H18.6V11.5H5.4V22H1.8V7.8ZM7.2 13.4H16.8V15.5H7.2ZM7.2 16.9H16.8V19H7.2ZM7.2 20.4H16.8V22H7.2Z'],
+  // Games
+  football:['M12 1.5A10.5 10.5 0 1 0 12 22.5A10.5 10.5 0 1 0 12 1.5ZM12 4A8 8 0 1 1 12 20A8 8 0 1 1 12 4ZM12 8.2L15.8 11L14.3 15.4H9.7L8.2 11Z','M12 4.5V8M16 11L19 9.8M14.5 15.6L16.4 18.2M9.5 15.6L7.6 18.2M8 11L5 9.8',1.5],
+  kite:['M13.5 1.2L22.3 9.8L13.5 18.4L4.7 9.8ZM13.5 4.3L8 9.8H13.5ZM13.5 9.8V15.3L19 9.8Z','M12.7 18.5C11.5 21.5 7.5 18 5.8 20.2C4.7 21.6 3.300 21.800 2 21.200',1.6],
+  carrom:['M2 2H22V22H2ZM4.6 4.6V19.4H19.4V4.6ZM12 8.200A3.800 3.800 0 1 1 12 15.800A3.800 3.800 0 1 1 12 8.200ZM6.600 5.700A1.200 1.200 0 1 1 6.600 8.100A1.200 1.200 0 1 1 6.600 5.700ZM17.400 15.900A1.200 1.200 0 1 1 17.400 18.300A1.200 1.200 0 1 1 17.400 15.900Z'],
+  shuttle:['M12 16.300C14.500 16.300 16 17.500 16 19.200S14.300 22.500 12 22.500S8 20.900 8 19.200S9.500 16.300 12 16.300ZM4 3.200L8.200 14.700H15.800L20 3.200L16.400 1.800L15 8.500L13.600 1.500H10.400L9 8.500L7.600 1.800Z'],
   // Jobs
   delivery:['M4 2.8H9.2V8.3H1.8ZM14.8 2.8H20L22.2 8.3H14.8ZM10.7 2.8H13.3V8.3H10.7ZM2.2 9.9H9.2V16L12 13.8L14.8 16V9.9H21.8V21.5H2.2Z'],
   race:['M2.3 1.5H4.9V22.5H2.3ZM6.5 3H11.8V8H6.5ZM17.1 3H22.4V8H17.1ZM11.8 8H17.1V13H11.8ZM6.5 13H11.8V18H6.5ZM17.1 13H22.4V18H17.1Z','M6.5 3H22.4V18H6.5Z',.9],
@@ -91,14 +96,24 @@ export const art={
   health:['M12 21.5C5 16.5 1.7 12.7 1.7 8.5C1.7 5.2 4 3 6.9 3C9 3 10.9 4.1 12 6C13.1 4.1 15 3 17.1 3C20 3 22.3 5.2 22.3 8.5C22.3 12.7 19 16.5 12 21.5Z'],
   live:['M12 9.3A2.7 2.7 0 1 1 12 14.7A2.7 2.7 0 1 1 12 9.3Z','M7 7A7 7 0 0 0 7 17M17 7A7 7 0 0 1 17 17M4 4A11.3 11.3 0 0 0 4 20M20 4A11.3 11.3 0 0 1 20 20',2]
 }
-// What a colour means. Every kind also has its own silhouettes, so colour is never alone.
+/*city*/// Pokhara: petrol, boat, glider, cable, cave, falls, bridge.
+if(globalThis.POKHARA)Object.assign(art,{
+  fuel:['M4.2 2H13.8C14.9 2 15.5 2.700 15.500 3.700V20.200H17V22.500H1.500V20.200H2.700V3.700C2.700 2.700 3.200 2 4.200 2ZM5.300 4.700V10H12.900V4.700Z','M16.300 5.500L20.300 9V17.300C20.300 19.800 17.300 19.800 17.300 17.300V13.300H16',1.8],
+  boat:['M1.200 13.300C5 15 8.500 15.500 12 15.500S19 15 22.800 13.300C21.800 17.300 19 19.800 15.500 19.800H8.500C5 19.800 2.200 17.300 1.200 13.300ZM5.500 12.200L12 3.500L18.500 12.200C14.300 13.300 9.700 13.300 5.500 12.200Z','M2 22.500C4 21.300 6 21.300 8 22.500S12 23.700 14 22.500S18 21.300 20 22.500',1.4],
+  glider:['M12 1.800C18.200 1.800 22.600 5 22.800 9.500C20.800 8.200 18.900 8 17.100 9C15.600 7.600 13.900 7 12 7S8.400 7.600 6.900 9C5.100 8 3.200 8.200 1.200 9.500C1.400 5 5.800 1.800 12 1.800ZM12 16A2.200 2.200 0 1 1 12 20.400A2.200 2.200 0 1 1 12 16ZM8.300 21H15.700V23H8.300Z','M2.800 10L11 16.500M21.200 10L13 16.500M7.300 10L11.300 15.500M16.700 10L12.700 15.500',1.1],
+  cable:['M8 8.500H16V11L18.500 13V21.500H5.500V13L8 11ZM8 14.200V17.500H16V14.200Z','M1.500 3L22.500 8.500M12 6V9',1.900],
+  cave:['M1.500 21.500C1.500 9.500 5.500 3 12 3S22.500 9.500 22.500 21.500H17.500C17.500 15 15.500 11.500 12 11.500S6.500 15 6.500 21.500Z'],
+  falls:['M1.800 3H8.500V21.500H1.800ZM15.500 3H22.200V21.500H15.500Z','M10.500 3V17M13.500 3V17M9.800 21C11 19.500 13 19.500 14.200 21',1.6],
+  bridge:['M1 9H23V12H1ZM2.500 13.500H6.500V21.500H2.500ZM17.500 13.500H21.500V21.500H17.500Z','M3 8.500C6 3.500 18 3.500 21 8.500M8.500 18.500C10 17.500 11 17.500 12 18.500S14.500 19.500 15.500 18.500',1.7]
+})
+/*end*/// What a colour means. Every kind also has its own silhouettes, so colour is never alone.
 // The colours of the lobby: chalk, turmeric, enamel blue, leaf and sindoor on dark lacquer.
 export const tint={place:'#f4ead2',job:'#f7b71d',vehicle:'#7fc4ee',friend:'#7fd79c',care:'#ff6a50',goal:'#f7b71d',night:'#17110e',faint:'#a3937f'}
 // The same meanings on the light map of the day.
 export const dayTint={place:'#3b2419',job:'#a84a06',vehicle:'#10467a',friend:'#1d6653',care:'#c9301c',goal:'#c9301c',night:'#fbf4e2',faint:'#7b6a57'}
 const care=new Set(['hospital','health'])
-const cars=new Set(['car','taxi','bus','truck','bike','bicycle','rickshaw','heli','plane','parked','garage'])
-const work=new Set(['delivery','race','photo','fare','flight','story','fight','momo','walk','wonders','flags'])
+const cars=new Set(['car','taxi','bus','truck','bike','bicycle','rickshaw','heli','plane','parked','garage'/*city*/,'fuel','boat','glider'/*end*/])
+const work=new Set(['delivery','race','photo','fare','flight','story','fight','momo','walk','wonders','flags','football','kite','carrom','shuttle'])
 export const kindOf=id=>care.has(id)?'care':cars.has(id)?'vehicle':work.has(id)?'job':id==='friend'||id==='friends'?'friend':id==='goal'?'goal':'place'
 export const SOFT=.9
 
@@ -160,15 +175,17 @@ export function chosen(c,id,x,y,size,ratio){
 }
 // ---------- which symbol stands for what ----------
 // How a job is shown: the old kinds of work on the new symbols.
-export const jobSymbol={story:'story',momo:'momo',taxi:'fare',ring:'race',gully:'race',walk:'walk',photo:'photo',flight:'flight',wonders:'wonders',flags:'flags',fight:'fight',delivery:'delivery'}
+export const jobSymbol={story:'story',momo:'momo',taxi:'fare',ring:'race',gully:'race',walk:'walk',photo:'photo',flight:'flight',wonders:'wonders',flags:'flags',fight:'fight',delivery:'delivery'/*two*/,travel:'bus'/*one*/}
 const own={'Rani Pokhari':'temple',Kasthamandap:'temple',Swayambhunath:'stupa',Boudhanath:'stupa',Dharahara:'tower','Basantapur Tower':'tower',Ghantaghar:'clock',
-  'Dasharath Rangasala':'stadium','Tribhuvan International Airport':'airport','Garden of Dreams':'park','Balaju Baisdhara':'park',
+  'TU International Cricket Ground, Kirtipur':'stadium','Dasharath Rangasala':'stadium','Tribhuvan International Airport':'airport','Garden of Dreams':'park','Balaju Baisdhara':'park',
   'Central Zoo':'zoo','Maitighar Mandala':'mandala','Singha Durbar':'palace','Narayanhiti Palace Museum':'palace','Gaddi Baithak':'palace',
   'International Convention Centre':'palace','Hotel Annapurna':'palace','Nepali Jame Masjid':'mosque','Pancha Kashmiri Takiya':'mosque','Chobhar Gorge':'viewpoint'}
 // One symbol for anything the map, the guide or a sign over the street can show.
 export function symbolOf(p){
-  if(p.job)return jobSymbol[p.job]??'story'
+/*city*/  if(p.symbol)return p.symbol
+/*end*/  if(p.job)return jobSymbol[p.job]??'story'
   if(p.friend)return 'friend'
+  if(p.group==='game')return p.icon
   if(p.group==='ride')return p.icon==='heli'?'heli':'plane'
   if(own[p.name])return own[p.name]
   if(/Stupa/.test(p.name))return 'stupa'

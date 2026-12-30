@@ -81,7 +81,7 @@ export function mountains({uniforms,horizon,site,early,maxAnisotropy=4}){
   const flat=new T.DataTexture(new Uint8Array([128,128,128,128]),1,1);flat.needsUpdate=true
   function material(name,low){
     const m=new T.ShaderMaterial({uniforms:{...all,bake:{value:flat},box:{value:new T.Vector4()}},vertexShader,fragmentShader:fragment,
-      defines:{...low?{LOW:1}:{},...name===site.floor?{FLOOR:1}:{},...site.wild?{WILD:1}:{},...uniforms.planAt?{PLAN:1,...low?{FLATREAD:1}:{}}:{}}})
+      defines:{...low?{LOW:1}:{},...name===site.floor?{FLOOR:1}:{},...site.wild?{WILD:1}:{},...uniforms.planAt/*city*/&&!globalThis.POKHARA/*end*/?{PLAN:1,...low?{FLATREAD:1}:{}}:{}/*city*/,...uniforms.coverMap?{SURVEY:1}:{}/*end*/}})
     // Of two ridges at the same depth step the nearer one, drawn first, stays.
     m.depthFunc=T.LessDepth;m.name='mountains'
     return m

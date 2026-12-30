@@ -1,4 +1,5 @@
 import {planter} from './houses-fittings.js'
+import {recess} from './houses-rooms.js'
 // A splayed bay over the shop lintel. The outer three faces and the soffit
 // share their corners at all distances. Only the thin courses drop away.
 export function bayFront(b,at,L,g,h,floors,n,paint,trim,style,mask,lod){
@@ -22,26 +23,9 @@ export function bayFront(b,at,L,g,h,floors,n,paint,trim,style,mask,lod){
 // when the cut preserves their orientation, including on dog-leg plots.
 export function setback(b,pts,i,plan,L,n,lod,mask,triangles){
   const {h,ground,floors,paint,style,trim,cap,s}=plan
-  const m=pts.length,j=(i+1)%m
-  const p=pts[i],q=pts[j],a=pts[(i+m-1)%m],c=pts[(i+2)%m]
-  const dx=(q[0]-p[0])/L,dz=(q[1]-p[1])/L
-  function inset(u,v){
-    const x=v[0]-u[0],z=v[1]-u[1],run=(dx*z-dz*x)*s
-    if(run<4.8||Math.abs(dx*x+dz*z)>run*.53)return null
-    const t=Math.min(.28,(2.1+plan.seed%5*.27)/run)
-    return [u[0]+x*t,u[1]+z*t]
-  }
-  const A=inset(p,a),B=inset(q,c)
-  if(!A||!B)return
-  const roof=pts.slice()
-  roof[i]=A;roof[j]=B
-  const turn=(u,v,w)=>s*((v[0]-u[0])*(w[1]-u[1])-(v[1]-u[1])*(w[0]-u[0]))
-  if(turn(A,B,q)>-L||turn(A,B,p)>-L)return
-  for(let k=0;k<m;k++)if(k!==i&&k!==j&&turn(A,B,pts[k])<L*.32)return
-  for(let k=0;k<triangles.length;k+=3){
-    const u=triangles[k],v=triangles[k+1],w=triangles[k+2]
-    if(turn(pts[u],pts[v],pts[w])*turn(roof[u],roof[v],roof[w])<=0)return
-  }
+  const p=pts[i],q=pts[(i+1)%pts.length],cut=recess(pts,i,plan,L,triangles)
+  if(!cut)return
+  const {roof,A,B}=cut,dx=(q[0]-p[0])/L,dz=(q[1]-p[1])/L
   const y=h-(h-ground)/floors
   const raw=plan.family===5
   const added=!raw&&plan.seed%3===1

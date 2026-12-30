@@ -1,6 +1,7 @@
+import {fromWire,wireRig} from '../../src/characters/profile.js'
 import {DurableObject} from 'cloudflare:workers'
 import {gameOrigin} from '../game-origins.js'
-import {CAPACITY,MAX_BYTES,VERSION,decode,legacyFrame,validRoom,validName,validLook,validSay,validSky} from '../../src/net/wire.js'
+import {CAPACITY,MAX_BYTES,VERSION,decode,legacyFrame,validRoom,validName,validLook,validSay,validSky,validWear} from '../../src/net/wire.js'
 
 const silence=40000, utf8=new TextEncoder()
 
@@ -48,7 +49,7 @@ export class Room extends DurableObject{
       let id=1
       while(used.has(id))id++
       const params=new URL(request.url).searchParams,fleet=params.get('fleet')==='1'
-      const member={id,fleet,swim:fleet&&params.get('swim')==='1',last:Date.now(),times:[],player:null,frame:null,sky:this.sky}
+      const member={id,fleet,style:params.get('style')==='1',pokhara:new URL(request.url).pathname.slice(6).length===13,clothes:params.get('wear')==='1',swim:fleet&&params.get('swim')==='1',last:Date.now(),times:[],player:null,frame:null,sky:this.sky}
       this.members.set(ws,member)
       ws.serializeAttachment(member)
       if(this.members.size===1)this.ctx.storage.setAlarm(member.last+silence)
@@ -101,7 +102,7 @@ export class Room extends DurableObject{
     const drop=m.times.length>15
     let message
     if(typeof data!=='string'){
-      if(!m.player||!decode(data))return bad()
+      if(!m.player||!decode(data,false,!!m.pokhara))return bad()
       if(!drop){
         const bytes=new Uint8Array(data.byteLength+1)
         bytes[0]=id
@@ -118,12 +119,17 @@ export class Room extends DurableObject{
         if(t!=='hi'||keys!==4||!Number.isInteger(v)||!validName(name)||!validLook(look))return bad()
         if(v!==VERSION)return this.remove(ws,4003)
         const others=[...this.members.values()].filter(p=>p.player)
-        ws.send(JSON.stringify({t:'you',id,...m.fleet&&{fleet:1},...m.swim&&{swim:1},players:others.map(p=>p.player),sky:this.sky}))
+        ws.send(JSON.stringify({t:'you',id,...m.fleet&&{fleet:1},...m.swim&&{swim:1},...m.clothes&&{wear:1},...m.style&&{style:1},players:others.map(p=>p.player),sky:this.sky}))
         for(const p of others)if(p.frame)ws.send(m.swim?p.frame:legacyFrame(p.frame,m.fleet))
         m.player={id,name,look}
         message=JSON.stringify({t:'in',...m.player})
       }else if(t==='say'&&keys===2&&validSay(n)){
         message=JSON.stringify({t,id,n})
+      }else if(t==='style'&&m.style&&keys===2&&fromWire(n)!==undefined){
+        if(!drop){m.player.style=n;m.player.look=wireRig(n);message=JSON.stringify({t,id,n})}
+      }else if(t==='wear'&&keys===2&&validWear(n)){
+        // Kept with the player for whoever comes later. Pages of before leave the word out.
+        if(!drop){m.player.wear=n;message=JSON.stringify({t,id,n})}
       }else if(t==='sky'&&keys===3&&validSky(event)){
         if(!drop){
           this.sky={hour,weather}

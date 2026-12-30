@@ -1,16 +1,19 @@
+import {migrate} from './characters/profile.js'
+import {panel} from './characters/panel.js'
 import {heroes} from './people.js'
 import {Q,unfinished} from './quality.js'
 const $=id=>document.getElementById(id)
 const key='galli-settings'
-export function preferences(world,audio,setMute){
+export function preferences(world,audio,setMute,picture){
   let stored
   try{stored=JSON.parse(localStorage.getItem(key))}catch{}
   // The welcome controls are already live. Keep changes made during loading.
-  const {look}=stored??{},character=heroes.find(h=>h.id===stored?.character)?.id
+  const {look}=stored??{},{character,avatars}=migrate(stored)
   if(!$('soundOn').checked)setMute()
+  let requested=character
   let style=['natural','warm','mono'].includes(look)?look:'natural'
   function save(){
-    const values={quality:$('quality').value,sound:!audio.muted,steering:+$('steering').value,character:world?.character??character,look:style}
+    const values={quality:$('quality').value,sound:!audio.muted,steering:+$('steering').value,character:requested,avatars,look:style}
     values.talkBack=$('talkBack').checked
     values.blood=$('blood').checked
     values.turnMap=$('turnMap').checked
@@ -28,17 +31,27 @@ export function preferences(world,audio,setMute){
   const level=()=>$('levelNow').textContent=[$('quality').value==='auto'&&Q.turn&&'Now '+Q.name,unfinished()&&'Reload for the closest detail'].filter(Boolean).join(' · ')
   $('quality').addEventListener('change',level);addEventListener('galli-level',level);level()
   const buttons=[]
-  let requested
-  function select(id,persist=false){
+  function mark(id){
     requested=id
-    if(world.hasHero&&!world.hasHero(id)){
-      world.ensureHero(id).then(()=>{if(id===requested)select(id,persist)})
-      return
-    }
+    $('outfit').classList.remove('error')
+    $('outfit').textContent=heroes.find(h=>h.id===id).name
+    for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.hero===id))
+  }
+  function unavailable(){
+    $('outfit').classList.add('error')
+    $('outfit').textContent='Could not load. Try again.'
+  }
+  function ready(){
+    if(!world||world.character===requested&&world.courier)return
+    const id=requested
+    if(!world.hasHero(id))return world.ensureHero(id).then(ready)
+    mark(id)
     world.setHero(id)
-    if(persist)save()
-    $('outfit').textContent=heroes.find(h=>h.id===world.character).name
-    for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.hero===world.character))
+    world.courier.customise(avatars[id])
+  }
+  function select(id){
+    mark(id);save()
+    ready()?.catch(unavailable)
   }
   if(world){
     for(const h of heroes){
@@ -46,9 +59,12 @@ export function preferences(world,audio,setMute){
       btn.dataset.hero=h.id;btn.title=h.name;btn.setAttribute('aria-label',h.name)
       pic.width=pic.height=192
       btn.append(pic);$('portraits').append(btn);buttons.push(btn)
-      btn.onclick=()=>select(h.id,true)
+      btn.onclick=()=>select(h.id)
     }
-    select(character??world.character)
+    mark(character)
+    if(world.courier)world.courier.customise(avatars[character])
+    if(stored?.character&&!stored.avatars)save()
+    panel(world,avatars,save,ready,picture,unavailable)
   }else $('chooser').hidden=true
   let next=0
   function portraits(){
@@ -84,9 +100,9 @@ export function preferences(world,audio,setMute){
     controls(open)
     // Keep the toggle below the sticky Close button, with the first few
     // controls visible even in a landscape phone's short pause sheet.
-    if(open&&innerHeight<510){
-      const top=guide.querySelector('#pauseFriends:not([hidden]),#jobsOpen,#pauseTools')
-      guide.scrollTop+=Math.max(0,top.getBoundingClientRect().top-guide.getBoundingClientRect().top-38)
+    if(open&&$('controls').querySelector('tbody tr').getBoundingClientRect().bottom>=guide.getBoundingClientRect().bottom){
+      const top=$('pauseTools')
+      guide.scrollTop+=Math.max(0,top.getBoundingClientRect().top-guide.getBoundingClientRect().top-38-$('dismiss').offsetHeight)
     }else if(!open)guide.scrollTop=0
   }
   function pause(){
@@ -95,5 +111,5 @@ export function preferences(world,audio,setMute){
     $('guide').scrollTop=0
     if(!next)requestAnimationFrame(portraits)
   }
-  return {pause,portraits,save,get look(){return style},set look(value){style=value;save()}}
+  return {pause,save,ready,unavailable,get look(){return style},set look(value){style=value;save()}}
 }

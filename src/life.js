@@ -3,7 +3,8 @@ import {perimeter} from './places/boudhanath.js'
 import {marketNear,marketStalls} from './dressing.js'
 import {shopkeepers} from './life-shops.js'
 import {accessories} from './life-props.js'
-
+/*city*/import {people as lakePeople} from '../data/pokhara/life.js'
+/*end*/
 const pi=Math.PI,tau=pi*2
 const dist=(p,x,z)=>Math.hypot(x-p[0],z-p[1])
 const near=(p,a)=>dist(p,a.x,a.z)
@@ -66,14 +67,33 @@ const seats=restSpots()
 
 export function streetLife(scene,uniforms,index,list,open,play){
   const small=list.length<=32,draw=accessories(scene,uniforms,small)
-  const routes=new Map(),reserved=[]
-  let t=0,last=[Infinity,Infinity],night=false,rain=false,dawn=false,refresh=0
+  const routes=new Map(),reserved=[],balls=[]
+/*city*/  let hours=12
+/*end*/  let t=0,last=[Infinity,Infinity],night=false,rain=false,dawn=false,refresh=0
   function plan(p,reset,seen){
     const jobs=[]
     let nearestPlace
     for(const place of index.places??[]){
       const d=dist(p,...place.at)
       if(d>place.radius+34)continue
+      if(!night){
+        for(const seat of place.seats??[])if(near(p,seat)<32)jobs.push(seat)
+        for(const points of place.walks??[]){
+          if(!routes.has(points))routes.set(points,path(points))
+          const route=routes.get(points),n=Math.max(2,Math.round(route.length/(small?29:18)))
+          for(let i=0;i<n;i++){
+            const start=route.length*(i+.36)/n,[x,z]=route.at(start+.89*t)
+            if(dist(p,x,z)<34)jobs.push({x,z,route,start,id:place.name+' walk '+points[0]+' '+i})
+          }
+        }
+        if(!rain)for(const pair of place.passing??[]){
+          if(Math.min(...pair.map(q=>dist(p,...q)))>32)continue
+          for(const [i,[x,z]] of pair.entries()){
+            const [u,v]=pair[1-i]
+            jobs.push({x,z,yaw:yaw(u-x,v-z),type:'pass',pair,i})
+          }
+        }
+      }
       if(!nearestPlace||d<dist(p,...nearestPlace.at))nearestPlace=place
       if(!/^(Boudhanath|Swayambhunath|Charumati Stupa)$/.test(place.name)||d>(place.name==='Boudhanath'?88:49))continue
       if(!routes.has(place))routes.set(place,circuit(place))
@@ -99,9 +119,11 @@ export function streetLife(scene,uniforms,index,list,open,play){
     }
     for(const place of index.visitorSites??index.places??[]){
       if(!place.visitors||dist(p,...place.at)>place.radius+34)continue
-      for(const job of place.visitors)if(near(p,job)<32&&(!night||job.night)&&open(job.x,job.z))jobs.push(job)
+      for(const job of place.visitors)if(near(p,job)<32&&(!night||job.night)&&(job.fixed||open(job.x,job.z)))jobs.push(job)
     }
-    if(nearestPlace&&!night){
+/*city*/    if(globalThis.POKHARA)for(const [x,z,yaw,type,kind,from,to] of globalThis.pokharaLife?.folk??lakePeople)
+      if(hours>=from&&hours<to&&dist(p,x,z)<34&&open(x,z))jobs.push({x,z,yaw,type,kind:kind||undefined})
+/*end*/    if(nearestPlace&&!night){
       for(const [x,z] of nearestPlace.stops??[]){
         if(dist(p,x,z)>32)continue
         const [u,v]=nearestPlace.at
@@ -167,13 +189,15 @@ export function streetLife(scene,uniforms,index,list,open,play){
       const j=jobs.findIndex(s=>s.id?s.id===w.job.id:s.x===w.job.x&&s.z===w.job.z)
       if(!reset&&!w.sleep&&j>=0){
         w.job=jobs.splice(j,1)[0]
+      }else if(w.inTalk&&!reset&&!w.sleep&&dist(p,...w.pos)<5){
+        continue // Keep a pilgrim's place while stopped for a conversation.
       }else if(reset||w.sleep||(near(p,w.job)>34||!w.reaction&&(w.job.stool||w.job.route||night))&&!seen(w)){
         w.job=null;w.live=false
       }
     }
-    jobs.sort((a,b)=>!!b.kind-!!a.kind||near(p,a)-near(p,b))
+    jobs.sort((a,b)=>!!b.fixed-!!a.fixed||!!b.kind-!!a.kind||near(p,a)-near(p,b))
     for(const job of jobs){
-      const free=w=>!w.entry&&!w.dead&&!w.fight&&!w.sleep&&!w.job&&(!w.live||dist(p,...w.pos)>18&&!seen(w))&&w.kind!=='M05'&&
+      const free=w=>!w.role&&!w.entry&&!w.dead&&!w.fight&&!w.sleep&&!w.job&&(!w.live||dist(p,...w.pos)>18&&!seen(w))&&w.kind!=='M05'&&
         !list.some(o=>o!==w&&o.live&&o.kind===w.kind&&dist(o.pos,job.x,job.z)<25)
       // Every spot draws its own people, or the same four stand at each temple.
       const from=Math.abs(Math.round(job.x*7.3+job.z*13.7))%list.length,others=list.slice(from).concat(list.slice(0,from))
@@ -192,7 +216,8 @@ export function streetLife(scene,uniforms,index,list,open,play){
   function prepare(p,dt,first,hour,goods,seen=()=>false){
     const gone=w=>first||!seen(w)
     t+=dt;refresh-=dt;vendors=goods
-    const dark=hour<5||hour>=20,early=hour>=5&&hour<8.25
+/*city*/    hours=hour
+/*end*/    const dark=hour<5||hour>=20,early=hour>=5&&hour<8.25
     rain=uniforms.wet?.value>.33
     if(first||night!==dark||dawn!==early||refresh<0||dist(last,...p)>6){
       night=dark;dawn=early;refresh=first?.5:4;last=[...p]
@@ -200,7 +225,7 @@ export function streetLife(scene,uniforms,index,list,open,play){
         // A lower level keeps every so many-th place in the crowd empty, once nobody would see them go.
         const porter=w.kind==='M05'&&!goods.some(s=>near(p,s)<32)&&(first||!w.live||dist(p,...w.pos)>30&&gone(w))
         const few=share('people',small),spare=porter||few<1&&(w.rank??w.id)*.618034%1>=few&&(w.sleep||first||!w.live||dist(p,...w.pos)>25&&gone(w))
-        w.sleep=!w.entry&&!w.dead&&!w.fight&&(spare||night&&(w.sleep||gone(w))&&(w.rank??w.id)%5<2&&w.kind!=='F05'&&w.kind!=='M14')
+        w.sleep=!w.role&&!w.entry&&!w.dead&&!w.fight&&(spare||night&&(w.sleep||gone(w))&&(w.rank??w.id)%5<2&&w.kind!=='F05'&&w.kind!=='M14')
         if(w.sleep)w.live=w.root.visible=false
       }
       plan(p,first,seen)
@@ -208,8 +233,27 @@ export function streetLife(scene,uniforms,index,list,open,play){
         w.sleep=true;w.live=w.root.visible=false
       }
     }
+    balls.length=0
     for(const w of list)if(w.job){
       const j=w.job
+      if(w.inTalk){
+        if(j.route)w.prayerDelay+=dt
+        continue // src/talk turns the person towards the player.
+      }
+      if(j.pair){
+        // Contact, rolling pass, trap, return. Use one clock for both feet
+        // and the ball so animation LOD and a streaming reset cannot drift.
+        const phase=(t+j.pair[0][0])%4
+        j.kick=(phase+4-2*j.i+.5)%4-.5
+        const mate=list.find(o=>o!==w&&o.job?.pair===j.pair&&o.live&&!o.sleep)
+        if(!mate)j.kick=1
+        else if(!j.i){
+          const a=phase>=2?mate.pos:w.pos,b=phase>=2?w.pos:mate.pos
+          const u=Math.min(1,(phase%2)/1.56),l=dist(a,...b),f=.34/l+(1-.68/l)*u*(1.42-.42*u)
+          const x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f
+          balls.push(['football',x,.151+.25*Math.sin(pi*u),z,(z-j.z)*9,0,(j.x-x)*9])
+        }
+      }
       if(j.route){
         if(w.reaction)w.prayerDelay=(w.prayerDelay||0)+dt
         const s=j.start+(t-(w.prayerDelay||0))*.89
@@ -219,17 +263,18 @@ export function streetLife(scene,uniforms,index,list,open,play){
     }
   }
   function role(w){
-    if(rain&&(w.rank??0)%5<3&&!w.job?.seat&&w.kind!=='M05')return 'rain'
+    if(w.inTalk&&!w.job?.seat)return 'talk'
+    if(rain&&!w.job?.fixed&&(w.rank??0)%5<3&&!w.job?.seat&&w.kind!=='M05')return 'rain'
     if(w.job)return w.job.type
     if(w.still&&w.kind!=='M05')return ['phone','tea',null,null,null][(w.rank??0)%5]
     return null
   }
   function occupied(x,z){
-    for(const w of reserved)if((w.pos[0]-x)**2+(w.pos[1]-z)**2<.31)return true
+    for(const w of reserved)if(!w.job?.fixed&&(w.pos[0]-x)**2+(w.pos[1]-z)**2<.31)return true
     return false
   }
   // In crowded places reserve the mobile draw budget for people in the
   // square. Keep far walkers simulated so entering the area stays seamless.
   const distant=(w,d)=>small&&reserved.length>=3&&d>(w.job?32:30)
-  return {prepare,draw,role,occupied,distant,time:w=>t+w.id*3.727}
+  return {prepare,draw:list=>draw(list,balls),role,occupied,distant,time:w=>t+w.id*3.727}
 }

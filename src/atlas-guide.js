@@ -3,7 +3,9 @@
 import {areas,junctions,metres} from './atlas-places.js'
 import {pictured,byName,famous,best,COLUMNS} from './atlas-facts.js'
 import {facts} from './map-facts.js'
-import {shops,title,base} from './shop-data.js'
+/*city*/import * as lake from './atlas-facts.js'
+const services=lake.services??[]
+/*end*/import {shops,title,base} from './shop-data.js'
 import {length} from './navigation.js'
 
 const $=id=>document.getElementById(id)
@@ -16,7 +18,9 @@ const el=(tag,cls,text)=>{
 // Group key, English, Nepali.
 const TABS=[['all','All','सबै'],['temple','Temples','मन्दिर'],['square','Squares','चोक'],['market','Markets','बजार'],
   ['sight','Sights','हेर्ने'],['food','Food','खाना'],['jobs','Jobs','काम'],['rides','Rides','सवारी']]
-const GROUP={temple:'Temple',square:'Square',market:'Market',sight:'Sight',food:'Food',ride:'Ride',street:'Street',area:'Neighbourhood',job:'Job'}
+/*city*/if(globalThis.POKHARA)TABS.splice(6,0,['service','Services','सेवा'])
+/*end*/
+const GROUP={temple:'Temple',square:'Square',market:'Market',sight:'Sight',food:'Food',ride:'Ride',street:'Street',area:'Neighbourhood',job:'Job'/*city*/,service:'Service'/*end*/}
 // "Chowk" and "Chok", "Marg" and "marg": what people type and what the map says.
 const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/chowk|chauk/g,'chok').replace(/galli/g,'gali').replace(/[^a-z0-9\u0900-\u097f]+/g,' ').trim()
 function rank(hay,q){
@@ -35,7 +39,8 @@ export function placeGuide({data,session,rides,jobs,visited,paint,choose,go,mark
 
   // The pictures ride at the end of the file, so the map opens without them.
   async function load(){
-    if(pictures)return
+/*city*/    if(globalThis.POKHARA)return
+/*end*/    if(pictures)return
     pictures=true
     for(const size of ['small','large']){
       try{
@@ -113,7 +118,7 @@ export function placeGuide({data,session,rides,jobs,visited,paint,choose,go,mark
       const from=data.start[n],to=data.start[n+1]
       for(let i=from;i<to;i++){x+=data.xy[i*2]/10;z+=data.xy[i*2+1]/10}
       food.push({name,ne:ne??'',sub:ne||(r.k===5?'Café or bakery':'Restaurant'),at:[x/(to-from),z/(to-from)],group:'food',
-        fact:(r.k===5?'A café or bakery':'A place to eat')+' mapped here by OpenStreetMap contributors.'})
+        fact:(r.k===5?'A café or bakery':'A place to eat')+' nearby.'})
       if(food.length===40)break
     }
     return food
@@ -160,8 +165,8 @@ export function placeGuide({data,session,rides,jobs,visited,paint,choose,go,mark
   let named=null
   function results(query,pos){
     const q=plain(query)
-    named??=[...pictured,...rides,...areas.filter(a=>!byName.has(a.name)).map(a=>({...a,group:'area',sub:a.ne})),...junctions.map(a=>({...a,group:'area',sub:a.ne}))]
-      .map(p=>({p,keys:[plain(p.name),plain(p.ne??'')]}))
+    named??=[...pictured,/*city*/...services,/*end*/...rides,...areas.filter(a=>!byName.has(a.name)).map(a=>({...a,group:'area',sub:a.ne})),...junctions.map(a=>({...a,group:'area',sub:a.ne}))]
+      .map(p=>({p,keys:[plain(p.name),plain(p.ne??'')/*city*/,plain(p.also??'')/*end*/]}))
     const hits=(list,keys)=>{
       const out=[]
       for(const item of list){
@@ -196,12 +201,17 @@ export function placeGuide({data,session,rides,jobs,visited,paint,choose,go,mark
       section('Ring Road junctions',near(junctions,pos).map(a=>({...a,group:'area',sub:a.ne})),pos)
     }else if(tab==='jobs'){
       for(const [head,group] of list?.groups??[])section(head,near(group,pos),pos)
-    }else if(tab==='rides')section('Helicopters and the plane',near(rides,pos),pos,rides.length?null:'All are in the air.')
+    }else if(tab==='rides'){
+      // games: src/games/spots.js stands in the same list
+      const air=rides.filter(p=>p.group!=='game')
+      section('Helicopters and the plane',near(air,pos),pos,air.length?null:'All are in the air.')
+      section('Things to play',near(rides.filter(p=>p.group==='game'),pos),pos)
+    }
     else if(tab==='food'){
       const found=eating(pos)
       section('Eat and drink nearby',near(found,pos),pos,found.length?null:'No mapped eating places.')
     }else{
-      const group=pictured.filter(p=>p.group===tab)
+      const group=/*city*/tab==='service'?services:/*end*/pictured.filter(p=>p.group===tab)
       section(TABS.find(t=>t[0]===tab)[1],near(group,pos),pos)
     }
   }
@@ -257,7 +267,7 @@ export function placeGuide({data,session,rides,jobs,visited,paint,choose,go,mark
     $('mark').textContent=narrow()?'Mark route':'Mark a route'
     let fact=p.job?[p.detail,p.fact,p.record].filter(Boolean).join(' · '):p.fact??facts[p.name]
     if(!fact){
-      const by=pictured.reduce((a,b)=>length(a.at,p.at)<length(b.at,p.at)?a:b)
+      const by=pictured/*city*/.filter(q=>!globalThis.POKHARA||q.name!==p.name)/*end*/.reduce((a,b)=>length(a.at,p.at)<length(b.at,p.at)?a:b)
       fact=by.name+' is '+metres(length(by.at,p.at))+' from here as the crow flies.'
     }
     $('placeFact').textContent=fact

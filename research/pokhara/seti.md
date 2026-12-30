@@ -1,0 +1,3 @@
+# Seti opening
+
+The common survey is in `data/pokhara/seti-rim.json`. It follows the gorge team's `src/pokhara/seti-line.js` at 76c253d. Regenerate with `node scripts/pokhara/rim.mjs` after the gorge bake. Each downstream row is [x, z, left, right, depth] in decimetres. The first four values are exactly the gorge survey. Use the unit normal (−dz, dx) of the chord between adjoining centres, subtract left along this normal and add right. Depth is an estimated incision below the filled terrace, tapering at either end. Constrain water to run downhill. The spans use the original gorge format. MAP uses this opening on its own. When the gorge rock kit is registered, let its carve and drawing replace MAP's stand-alone fallback. Never draw both.

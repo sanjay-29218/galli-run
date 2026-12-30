@@ -13,10 +13,14 @@ for(const side of signs){
   block(1.91*side,-.65,1.5,1.3)
   block(-25+side*2.24,1,1.41,1.5)
 }
-block(0,13.8,1.65,1.65)
+// King Bhupatindra's column stands beside the footpath to the Golden Gate (OSM 164007).
+const king=[1.95,13.8]
+block(...king,1.65,1.65)
 block(6.4,12.1,4,.84)
 s.steps.push([-12,12,87,24,.081,0xe7c6b5,36])
-const entry=court(11670.4,3727.87,1.71)
+// A few steps up the street from the crossing, so that the footpath from the side (163795)
+// meets the street behind the gate and not in its pier.
+const entry=court(11667.92,3727.52,1.71)
 for(const k of signs)entry.block(k*3.55,0,2.32,2.45)
 // Krishna temple 197122572 stands on its two-step plinth, the fired-clay
 // tower of Kedarnath 211080703 beside it, and between them the low dance
@@ -218,7 +222,7 @@ function* draw(b,near){
     put(0,.29,2.41,.29,4.47,.16,0xd9a548,32)
     b.blob(...p(0,.3),4.78,.38,.32,.18,gold,32,7,p.a)
   }
-  column(b,near,s,0,13.8,7.6,true)
+  column(b,near,s,...king,7.6,true)
   for(const a of signs)masonry(6.4+a*1.57,12.1,.62,.67,.07,4.89,stone,53)
   roof(6.4,12.1,4.65,1.66,4.96,.62,.09,0,58,tile)
   b.lathe(...p(6.4,12.1),[[0,1.2],[.98,1.21],[.97,1.39],[.72,1.64],[.59,2.77],[.4,2.98],[.13,3.1],[.05,3.3],[.05,4.98]],0x86663f,56,near?24:8)
@@ -358,10 +362,10 @@ function* temples(b){
 function* centre(b){
   const f=s.frame(0,13.8),l=life(b,f)
   for(let k=0;k<4;k++){
-    const m=life(b,s.frame(0,13.8,k*Math.PI/2))
+    const m=life(b,s.frame(...king,k*Math.PI/2))
     m.box(0,.93,1.5,.1,.08,.42,0xa79f93,53);m.panel(0,.99,1.1,.16,.24,0x8b8378,53);m.wear(0,1,1.4,.09,.2,3)
   }
-  l.altar(0,1.4,.09,.8,4)
+  l.altar(king[0],1.4,.09,.8,4)
   // Grain out in the sun, a corn seller, trinkets: life of the open floor.
   l.drying(-9.6,2.6,.09,2.8,2,0,2);l.drying(-9.4,5,.09,2.2,1.6,1,5);l.straw(-11.6,4.2,.09,.7,.22,6);l.broom(-7.6,4,.09)
   l.kharpan(-4.6,5.4,.09,0xe0c878);l.birds(-3,3,.09,14,2.4,8);yield

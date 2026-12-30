@@ -1,15 +1,16 @@
+import {city,lake} from './city.mjs'
 // Downloads the Kathmandu Ring Road area from OpenStreetMap into research/osm/.
 // Small tiles, one at a time, and finished tiles are kept.
 //   node scripts/fetch-osm.mjs
 import {existsSync,mkdirSync,writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 export const BOUNDS=[27.65,85.272,27.75,85.378]
-const HOST='https://overpass-api.de/api/interpreter',sleep=ms=>new Promise(r=>setTimeout(r,ms))
+const HOST=process.env.OVERPASS_URL||'https://overpass-api.de/api/interpreter',sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const jobs=[]
 function region([s,w,n,e],prefix,N){
 const box=[s,w,n,e].join()
 const tiles=[
-  ['roads',`way[highway](${box});out body geom qt;relation(2266660);out body;`],
+  ['roads',`way[highway](${box});out body geom qt;${lake?'':'relation(2266660);out body;'}`],
   ['ground',`(way[natural~"water|wood|scrub|tree_row"](${box});way[waterway~"river|riverbank|canal|stream"](${box});way[leisure](${box});way[landuse](${box});way[aeroway](${box});relation[natural=water](${box});relation[landuse~"forest|grass"](${box});relation[leisure=park](${box}););out body geom qt;node[natural=tree](${box});out body qt;`],
   ['places',`(nwr[historic](${box});nwr[tourism~"attraction|museum|viewpoint|artwork"](${box});nwr[amenity~"place_of_worship|bus_station|marketplace|fountain|hospital|university|college|cinema|theatre"][name](${box});node[place][name](${box});node[highway=traffic_signals](${box});node[junction][name](${box}););out tags center qt;`],
 ]
@@ -19,11 +20,21 @@ for(let i=0;i<N;i++)for(let j=0;j<N;j++){
 }
 for(const [name,q] of tiles)jobs.push([prefix+name,q])
 }
+if(lake){
+  const [w,s,e,n]=city.bounds
+  region([s,w,n,e],'',5)
+  jobs.push(['campuses',`(way[amenity~"^(school|college|university|hospital|kindergarten|clinic|monastery)$"](${[s,w,n,e]});relation[amenity~"^(school|college|university|hospital|kindergarten|clinic|monastery)$"](${[s,w,n,e]}););out geom qt;`])
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+    const b=[s+(n-s)*i/4,w+(e-w)*j/4,s+(n-s)*(i+1)/4,w+(e-w)*(j+1)/4].map(v=>v.toFixed(5)).join()
+    jobs.push(['shops-'+i+j,'nwr[~"^(shop|amenity|tourism|office|craft|healthcare|leisure)$"~"."][~"^name(:(ne|en))?$"~"."]('+b+');out tags center qt;'])
+  }
+}else{
 region(BOUNDS,'',5)
 region([27.657,85.378,27.695,85.443],'east-',2)
-mkdirSync('research/osm',{recursive:true})
+}
+mkdirSync(city.osm,{recursive:true})
 for(const [name,query] of jobs){
-  const file=`research/osm/${name}.json.gz`
+  const file=`${city.osm}/${name}.json.gz`
   if(existsSync(file))continue
   for(let tries=0;;tries++){
     try{

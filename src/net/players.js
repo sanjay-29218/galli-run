@@ -128,23 +128,26 @@ export function players(net,world,map){
       await later()
       if(!current())return
       const root=human?new Group():null
-      const actor=human?{root,pose:hero(root,env.models,env.lit,choice.animation,choice.id)}:env.plane(key)
+      const actor=human?{root,pose:hero(root,env.models,env.lit,choice.animation,choice.id,true)}:env.plane(key)
       if(!actor){f.pending=null;return}
+      if(human&&f.player.style!=null)actor.pose.kit.customise(f.player.style)
       actor.root.name='friend-'+key
       await later()
       await env.warm(actor.root)
       if(!current()){release(actor,human);return}
       actor.root.visible=false
       env.people.add(actor.root);f.models[key]=actor;f.pending=null
-    }).catch(e=>{f.pending=null;console.error(e)})
+      // A model that did not come is asked for again after a while, not in the very next picture.
+    }).catch(e=>{console.error(e);setTimeout(()=>{if(f.pending===key)f.pending=null},4000)})
   }
   function release(actor,human){
+    if(human)actor.pose.kit.undress()
     actor.root.removeFromParent()
     // Hero geometry and maps are templates shared with the player.
     const resources=new Set()
     actor.root.traverse(o=>{
       if(!o.isMesh)return
-      if(human){resources.add(o.material);if(o.skeleton)resources.add(o.skeleton)}
+      if(human){resources.add(o.material);if(o.userData.personal)resources.add(o.geometry);if(o.skeleton)resources.add(o.skeleton)}
       else{
         resources.add(o.geometry)
         // Aircraft paint and windows are shared. Rotor and decal maps are per model.
@@ -165,6 +168,13 @@ export function players(net,world,map){
         f={...badge(p.name),id:p.id,player:p,name:p.name,look:LOOKS[p.look]??p.look,friend:true,
           ne:'साथी',fact:'Travel to the nearest street or mark a route.',at:[0,0],models:{},fight:fighter(),fade:0,spin:0}
         list.set(p.id,f)
+      }
+      const look=LOOKS[p.look]??p.look
+      if(look!==f.look){
+        // Invalidate pending warm-ups as well as the visible model. The
+        // movement queue lives on the player and survives a change of rig.
+        remove(f)
+        continue
       }
       const s=p.at(now)
       if(f.state?.action!==s?.action)f.since=now
@@ -202,6 +212,9 @@ export function players(net,world,map){
       const key=type==='air'?kind:'person',actor=f.models[key]
       if(!actor){prepare(f,key);continue}
       const {root}=actor
+      // Bought clothes (src/economy). Only a change costs anything.
+      if(key==='person'&&f.player.style!=null&&actor.pose.kit.style!==f.player.style)actor.pose.kit.customise(f.player.style)
+      if(key==='person'&&actor.pose.kit.tailored!==f.player.wear)actor.pose.kit.wear(f.player.wear,true)
       f.shown=root;root.visible=true
       if(type==='air'){
         root.position.set(x,y,z);root.rotation.set(-pitch,Math.PI-heading,roll,'YXZ')
@@ -213,6 +226,8 @@ export function players(net,world,map){
         const elapsed=Math.min(.15,(now-f.poseTime)/1000)||dt
         f.poseTime=now;f.poseX=x;f.poseZ=z;f.yaw=heading
         const ride=kind?{kind,family:k.family,wheel:k.wheel,heading,v:speed,steer,lift:pitch,lean:roll,roll:f.spin,throttle:speed>.2?1:0}:null
+        // Feet sample the same turn of an interior staircase as the sender.
+        const ground=(u,v)=>env.level(u,v,y)
         const wet=!ride&&waterAction(action),level=wet?y:Math.max(y,env.level(x,z))
         f.wet=wet?1:Math.max(0,(f.wet||0)-elapsed/24)
         const bath=wet?{water:{action,under:action==='dive',swimming:action!=='wade'},wet:1,below:d<7}:f.wet?{wet:f.wet}:null
@@ -220,7 +235,7 @@ export function players(net,world,map){
         if(!gesture){if(f.gesture&&(ride||!fade(f.gesture,elapsed)))f.gesture=null}
         else if(f.gesture?.name===action&&!f.gesture.fade)Object.assign(f.gesture,gesture)
         else f.gesture=gesture
-        actor.pose(f.at,level,heading,Math.abs(speed),elapsed,ride,heading,env.level,action==='jump',ride?null:poseFight(f.fight,action,t,speed),null,f.gesture,bath)
+        actor.pose(f.at,level,heading,Math.abs(speed),elapsed,ride,heading,ground,action==='jump',ride?null:poseFight(f.fight,action,t,speed),null,f.gesture,bath)
       }
       root.updateMatrixWorld()
     }
@@ -247,7 +262,8 @@ export function players(net,world,map){
       const now=performance.now()
       localAction=movement(s,world?.combat.hero,now-localWave<1600)
       if(paused){localAction.speed=0;if(s.water?.swimming)localAction.action=s.water.under?'dive':'tread';else if(!s.water&&localAction.action!=='wave')localAction.action='idle'}
-      net.send(localAction);sync(now)
+      net.style(world?.courier?.style,world?.character)
+      net.wear(world?.courier?.tailored??0);net.send(localAction);sync(now)
     },
     dispose(){
       world?.setFriends(null);map.setFriends(null)

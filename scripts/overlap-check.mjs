@@ -1,5 +1,7 @@
 // node scripts/overlap-check.mjs [seed] [seconds/site] [site count]
 // JSON lines on stdout, summary on stderr. No rendering or animation clips.
+import {lake} from './ground.mjs'
+import {all} from './pokhara/sites.mjs'
 import {wheelChecks,streetModels} from './tyre-probes.mjs'
 import {scrapes} from './scrape-check.mjs'
 import {Group} from 'three'
@@ -21,7 +23,7 @@ import {localWires,streetObstacles,roadway} from '../src/streets.js'
 import {Batch} from '../src/batch.js'
 import {oldTown} from '../src/houses.js'
 
-const sites=crossings.filter(a=>a[3]).concat([
+const sites=lake?all:crossings.filter(a=>a[3]).concat([
   [-330,262,0,'Start'],[318,-151,0,'Asan'],[70,-60,0,'Thamel'],[1570,3645,0,'Patan'],
   [11949,3805,0,'Bhaktapur'],[5002,1047,0,'Airport'],[-1835,-989,0,'Swayambhu'],
   [5228,-1715,0,'Boudha'],[9745,3766,0,'Araniko'],[-3271,1703,0,'West'],

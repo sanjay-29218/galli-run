@@ -11,23 +11,60 @@ const LOGS='checks/test',TIMES=LOGS+'/times.json'
 // name, seconds on an idle machine, arguments. `limit` is the longest it may take, on an idle machine.
 // `places`: a check with helpers of its own counts as that many, and is told how many it got.
 const node=[
+  ['characters-check',25],
+  ['powertrain-check',25],['radio-check',60],['radio-desk-check',25],['radio-mix-check',25],
+  ['work-check',25],
+  ['wear-check',25],
+  ['tundikhel-check',25],
+  ['talk-play-check',25],
+  ['talk-check',25],
+  ['story-check',25],
+  ['speed-check',25],
+  ['places-walk-check',25],
+  ['open-ground-check',25],
+  ['low-walls-check',25],
+  ['interiors-check',25],
+  ['insides-check',25],
+  ['games-views-check',25],
+  ['games-race-check',25],
+  ['games-kite-check',25],
+  ['games-football-check',25],
+  ['games-carrom-check',25],
+  ['games-badminton-check',25],
+  ['foot-ways-check',25],
+  ['events-scene-check',25,'checks/festival.png','indra','-310,250','-320,5,255','-310,1,250'],
+  ['events-play-check',25],
+  ['events-people-check',25,'checks/troupe.png','+kumari,+tanker'],
+  ['events-check',25],
+  ['economy-check',25],
+  ['dharahara-check',25],
+  ['damage-check',25],
+  ['cricket-check',25],
+  ['clothes-check',25],
+  ['crowd-car-check:car',60,'car'],['crowd-car-check:heli',60,'heli'],['crowd-car-check:kerb',50,'kerb'],['crowd-car-check:post',30,'post'],
+  ['long-play-check:a',60,'1','2'],['long-play-check:b',60,'3','2'],['long-play-check:c',60,'5','2'],['long-play-check:rules',60,'--prove','5'],
   ['check',9],['airspace-check',40],['animals-check',8],['arrival-check',40],['buried-lanes-check',20],['bump-check',4],['death-check',6],
   ['dodge-check',30],['driver-check',4],['duty-check',10],['east-check',8],['elbow-check',20],['emotes-check',2],
   ['ends-check',60],['feel-check',4],['fight-check',5],['fight-play-check',15],['flight-check',10],['flight-stream-check',20],
   ['glide-check',30],['gpu-unit',3],['hair-check',6],['houses-check',20],['jobs-play-check:auto',60,'--who','auto','--out','checks/jobs-play-auto'],['landing-check',30],['kiln-check',20],
   ['lanes-check:a',30,'--part','1/3'],['lanes-check:b',30,'--part','2/3'],['lanes-check:c',30,'--part','3/3'],['missions-check',20],['monkey-check:a',60,'2912','80'],['monkey-check:b',60,'2992','80'],['monkey-check:c',60,'3072','80'],['mouse-race-check',2],['mouse-release-check',2],
-  ['overlap-check',90],['packs-check',4],['parked-check',30],['passages-check',30],['places-check',20],['plants-check',15],
-  ['pointer-check',1],['quality-check',5],['range-check',20],['range-worker-check',5],['saves-check',4],['shops-check',5],['skin-check',3],['solid-check',60],['stand-check',60],
-  ['takeover-check',8],['terrain-check',10],['traffic-check:a',40,'600','Kalanki,Koteshwor,Tinkune'],['traffic-check:b',40,'600','NewRoad,Patan,Start,Araniko'],['traffic-check:c',40,'600','Sallaghari,Bhaktapur,OldTown'],['traffic-hours-check',90],['trapped-check',5],
-  ['swim-check',10],['air',20],['drive',60]
+  ['swim-check',10],
+  ['openings-check',20],['overlap-check',90],['packs-check',4],['parked-check',30],['passages-check',30],['places-check',20],['plants-check',15],
+  ['pointer-check',1],['quality-check',5],['range-check',20],['range-worker-check',5],['roofs-check',30],['saves-check',4],['shops-check',5],['skin-check',3],['solid-check',60],['stand-check',60],
+  ['takeover-check',8],['terrain-check',10],['traffic-check:a',40,'600','Kalanki,Koteshwor,Tinkune'],['traffic-check:b',40,'600','NewRoad,Patan,Start,Araniko'],['traffic-check:c',40,'600','Sallaghari,Bhaktapur,OldTown'],['traffic-hours-check',90],['trapped-check',5],['underfoot-check',10],
+  ['air',20],['drive',60]
 ].map(([name,time,...args])=>({name,file:name.split(':')[0],time,args,limit:300,places:name.startsWith('jobs-play')?3:1}))
 // Without a browser too, but longer than the fast ones may take: only in "all".
-const long=[['jobs-play-check:people',160,'--who','careful,good,quick']]
-  .map(([name,time,...args])=>({name,file:name.split(':')[0],time,args,limit:600,places:3,long:true}))
+const long=[['drive-sound-check',90],['jobs-play-check:people',160,'--who','careful,good,quick']]
+  .map(([name,time,...args])=>({name,file:name.split(':')[0],time,args,limit:600,places:name.startsWith('jobs-play')?3:1,long:true}))
 const pages=[
+  ['characters-page-check',100],['destination-check',90],['radio-page-check',90],['work-page',90],
+  ['games-page-check',90],['feedback-quick',90],
+  ['economy-page-check',90],
+  ['economy-menu-check',90],
   ['crash-check',90,'checks/crash'],['drawn-check',60,'checks/drawn'],['early-check',90,'checks/early'],
   ['emotes-check:page',40],['fallback-check',120,'checks/fallback'],['feel-check:page',60,'render'],['input-states',60],
-  ['jobs-page-check',150,'checks/jobs-page','momo:auto'],['light-check',120,'review','960'],['monkey-check:page',120,'--page'],
+  ['jobs-page-check',150,'checks/jobs-page','momo-0:auto'],['light-check',120,'review','960'],['monkey-check:page',120,'--page'],
   ['mouse-check',60],['newcomer-check:laptop',150,'laptop','checks/newcomer'],['newcomer-check:phone',150,'phone','checks/newcomer'],
   ['newcomer-check:retina',150,'retina','checks/newcomer'],['page-check',90,'checks/page'],['pause-check',60],
   ['people-check',90,'checks/people'],['play-air',60,'checks/play-air'],['play-bump',120],['play-death',120],['play-fight',120],
@@ -42,6 +79,7 @@ const older='it compares with an older build (run it by hand with that file)'
 const never=[
   ['net-check',room,()=>existsSync('server/node_modules/ws')],
   ['feedback-check',room,()=>existsSync('server/node_modules/wrangler')],
+  ['feedback-page',room,()=>existsSync('server/node_modules/wrangler'),true,'checks/feedback'],
   ['play-friends',room,()=>existsSync('server/node_modules/ws'),true,'checks/friends'],
   ['cpu-check',chip,hasChip,true],['gpu-check',chip,()=>hasChip()&&process.env.GALLI_BASE,true],['long-check',chip,hasChip,true],['perf',chip,hasChip,true],
   ['hitch',chip,hasChip,true],['soak',chip,hasChip,true],['open-check',chip,hasChip,true],

@@ -8,4 +8,4 @@ Local OSM extract, metres. Pitch 172474075 gives centre (580,1217), 71 x 105.7 a
 - https://upload.wikimedia.org/wikipedia/commons/a/ac/Bhadrakali_Temple_of_Kathmandu%2C_Nepal_Rajesh_Dhungana_%282%29.jpg
 - https://assets-cdn.kathmandupost.com/uploads/source/news/2026/news/ghodejatra8-1773834745.jpg
 
-Shahid Gate roundabout 193705373, Bhadrakali shrine precinct 193705372 and hall 342674779. Arch profiles, figures and shrine superstructure interpreted. Public grass common 184884797 only, excluding the northern military enclosure. Horse positions and planting approximate.
+Shahid Gate roundabout 193705373, Bhadrakali shrine precinct 193705372 and hall 342674779. Arch profiles, figures and shrine superstructure interpreted. See [Tundikhel](../tundikhel/README.md) for the neighbouring grounds, statues and planting.

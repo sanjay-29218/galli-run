@@ -181,6 +181,9 @@ async function rules(){
   assert.deepEqual(await a.next('say'),{t:'say',id:b.you.id,n:11})
   b.sendJSON({t:'sky',...sky})
   assert.deepEqual(await a.next('sky'),{t:'sky',id:b.you.id,...sky})
+  // Bought clothes (scripts/wear-check.mjs has the rest).
+  b.sendJSON({t:'wear',n:37})
+  assert.deepEqual(await a.next('wear'),{t:'wear',id:b.you.id,n:37})
   const crowd=[a,b]
   while(crowd.length<8){
     const p=await enter(room,'http://localhost:9000')
@@ -221,7 +224,7 @@ async function malformed(){
   new Uint8Array(ride)[21]=255
   const invalid=['{','null',JSON.stringify({t:'say',n:3})+' '.repeat(256),
     new Uint8Array(21),new Uint8Array(23),new Uint8Array(257),outside,wing,unknown,ride,
-    hi,{t:'say',n:-1},{t:'say',n:12},{t:'say',n:1.5},{t:'say',n:0,text:'x'},
+    hi,{t:'say',n:-1},{t:'say',n:12},{t:'say',n:1.5},{t:'say',n:0,text:'x'},{t:'wear',n:512},
     {t:'sky',weather:'fog',hour:24},{t:'sky',weather:'constructor',hour:5},
     '{"t":"sky","weather":"rain","hour":1e999}',{t:'chat',n:2}]
   for(const msg of invalid){

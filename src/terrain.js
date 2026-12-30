@@ -1,19 +1,22 @@
-import {DataTexture,RGBAFormat,FloatType} from 'three'
+/*city*/import {levelCourts} from './pokhara/terraces.js'
+/*end*/import {DataTexture,RGBAFormat,FloatType} from 'three'
 import {gunzipSync} from 'fflate'
 
 // Coordinates and encoding match scripts/terrain.py. #flat for play, ?flat#qa
 // for probes. Source-only tools that don't bundle the raster stay flat too.
-const W=568,D=384,X=-4352,Z=-5504
+/*city*/import {pokhara} from './city.js'
+/*end*/const W=/*city*/globalThis.POKHARA?pokhara.terrain[0]:/*end*/568,D=/*city*/globalThis.POKHARA?pokhara.terrain[1]:/*end*/384,X=/*city*/globalThis.POKHARA?pokhara.terrain[2]:/*end*/-4352,Z=/*city*/globalThis.POKHARA?pokhara.terrain[3]:/*end*/-5504
 export const STEP=32
 export const terrainOn=(typeof TERRAIN!=='undefined'||Boolean(globalThis.galliHasTerrain))&&globalThis.location?.hash!=='#flat'&&!new URLSearchParams(globalThis.location?.search).has('flat')
 const heights=new Float32Array(W*D)
 function buildTerrain(raw){
-  const rows=new DataView(raw.buffer,raw.byteOffset),steps=new Int8Array(raw.buffer,raw.byteOffset+2*D)
+  const rows=new DataView(raw.buffer,raw.byteOffset),steps=/*city*/globalThis.POKHARA?new Int16Array(raw.buffer,raw.byteOffset+2*D,(W-1)*D):/*end*/new Int8Array(raw.buffer,raw.byteOffset+2*D)
   for(let j=0,k=0;j<D;j++){
     let h=rows.getInt16(2*j,true)
     for(let i=0;i<W;i++)heights[j*W+i]=(i?h+=steps[k++]:h)/32
   }
-  // One unfiltered float texel per cell. Store the two plane equations
+/*city*/  if(globalThis.POKHARA)levelCourts(heights,pokhara.terrain,STEP,rise)
+/*end*/  // One unfiltered float texel per cell. Store the two plane equations
   // together. Ordinary bilinear interpolation would curve across the
   // diagonal, putting the road and ground on different surfaces.
   const cells=new Float32Array(4*(W-1)*(D-1))

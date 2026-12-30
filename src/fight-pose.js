@@ -7,11 +7,28 @@ const smooth=T.MathUtils.smoothstep,mix=T.MathUtils.lerp
 const vector=()=>new T.Vector3(),quat=()=>new T.Quaternion()
 // In Biped space the left hand is +X, forward is +Z. Orient the trunk
 // first, then solve both chains to independent wrist and ankle targets.
-export function fightingPose(rig,female){
+export function fightingPose(rig,female,sculpted=false){
+  // Her own hands, unlike the street's, bend further at the knuckles.
+  const tight=female&&sculpted
   const bone=k=>rig.getObjectByName('Bip01_'+k)
   const hip=bone('Pelvis'),back=bone('Spine1'),chest=bone('Spine2'),head=bone('Head'),neck=bone('Neck')
   const {left,right,legs,turn}=limbs(bone,rig),arms=[left,right]
-  const saved=[hip,back,chest,neck,head,...[...legs,...arms].flatMap(l=>[l.upper,l.lower,l.end,...l.fingers])].map(n=>[n,quat()])
+  // Biped fingers flex around local Z. Aim for absolute joint angles,
+  // independent of how much the current walking clip has already curled.
+  const Zaxis=vector().set(0,0,1)
+  const fists=arms.map(arm=>{
+    const joints=[]
+    arm.end.traverse(n=>{
+      const m=/_Finger([0-4])([12]?)$/.exec(n.name)
+      if(!m)return
+      const finger=+m[1],joint=+m[2]
+      const closed=finger?new T.Quaternion().setFromAxisAngle(Zaxis,[1.51+.039*finger+(finger===4?.19:0)+(tight?finger===4?.35:.5:0),tight?1.68:1.72,1.26+(finger===4?.23:0)-(tight?.3:0)][joint]):
+        quat().setFromEuler(new T.Euler(joint===0?arm.sign*(female?1.29:1.48):0,arm.sign*[.12,0,0][joint],[female?.75:.66,.55,.76][joint],'ZYX'))
+      joints.push([n,closed])
+    })
+    return joints
+  })
+  const saved=[hip,back,chest,neck,head,...[...legs,...arms].flatMap(l=>[l.upper,l.lower,l.end,...l.fingers]),...fists.flat().map(([n])=>n).filter(n=>n.name.includes("Finger0"))].map(n=>[n,quat()])
   const original=vector(),point=vector(),aim=vector(),centre=vector(),root=quat(),q=quat(),body=quat(),e=new T.Euler()
   const X=vector().set(1,0,0),Y=vector().set(0,1,0),Z=vector().set(0,0,1)
   const feet=legs.map(l=>l.end.getWorldQuaternion(quat()).premultiply(rig.getWorldQuaternion(quat()).invert()))
@@ -199,7 +216,7 @@ export function fightingPose(rig,female){
       const z=.335+.046*s-.056*guard-.36*draw+.28*seat+.62*extend-.16*recoil
       arm.reach(at(mix(x,s*.43,lie),mix(y,.18+.12*s,lie),mix(z,.11+.11*s,lie)),weight,.38+draw,-.2+.25*lie)
       arm.aim(aim.copy(at(x*.89,y+.11*(1-extend),z+.113)),weight)
-      for(const finger of arm.fingers)finger.rotateZ((/\d\d$/.test(finger.name)?.88:.63)*weight*(1-.73*lie))
+      for(const [joint,closed] of fists[i])joint.quaternion.slerp(closed,weight*(1-.73*lie))
       const stride=step*Math.sin(phase)*s,up=step*Math.max(0,s*Math.cos(phase))
       const drive=i?chamber:0,straight=i?kick:0
       const ankle=.105-centre.y+1.03*lift+.36*seat+.091*up+.395*drive+.51*straight

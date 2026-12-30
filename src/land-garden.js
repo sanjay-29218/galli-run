@@ -36,7 +36,7 @@ export function greenery(data,index,{inYard,TILE,oldTown,roadsideTrees,clear,pla
   // Hand-built sites plant their own trees.
   const own=(x,z)=>places.some(p=>{const d=Math.hypot(x-p.at[0],z-p.at[1]);return d<p.radius&&(p.noTrees?.(x,z)||(p.radius<1000?d<Math.min(p.radius,130):p.bare?.(x,z)))})
   const open=(x,z,room)=>{
-    if(index.inside(x,z,room)||inYard(x,z,room))return false
+    if(index.inside(x,z,room)||inYard(x,z,room)/*city*/||index.deep.length&&index.raised(x,z)!==null/*end*/)return false
     const l=index.nearest(x,z);return !l||l.d>l.lane.w/2+.9+room*.25
   }
   let posts=[]
@@ -84,11 +84,12 @@ export function greenery(data,index,{inYard,TILE,oldTown,roadsideTrees,clear,pla
       spread(16,(x,z,n,h)=>{if(h<LAND.lone&&!near(x,z,7)&&plain(x,z,2))add(x,z,EDGE,n+4100,.95)})
     }
     // Gardens and corners between the houses.
-    else spread(town?21:13,(x,z,n,h)=>{
-      if(h>(town?.25:.4)||own(x,z)||near(x,z,4)||!open(x,z,town?2.4:1.7))return
+    else spread(/*city*/globalThis.POKHARA?(town?14:10):/*end*/town?21:13,(x,z,n,h)=>{
+      if(h>(town?/*city*/globalThis.POKHARA?.56:/*end*/.25:/*city*/globalThis.POKHARA?.62:/*end*/.4)||own(x,z)||near(x,z,4)||!open(x,z,town?2.4:1.7))return
       const k=kindAt(x,z);if(k===1||k===4||k===2||k===3&&h>.05)return
-      // By a wall, not in the middle of somebody's crops.
-      if(!town&&h>.07&&!index.inside(x,z,6.5))return
+/*city*/      if(globalThis.POKHARA&&k<0&&h<.26){add(x,z,h<.08?['hedge']:WOOD,n+600,.95);return}
+/*end*/      // By a wall, not in the middle of somebody's crops.
+      if(/*city*/!globalThis.POKHARA&&/*end*/!town&&h>.07&&!index.inside(x,z,6.5))return
       add(x,z,!town&&h<.037?['bamboo']:GARDEN,n+600,.82)
     })
     // Preserve the authored planting beds. Check each generated crown against every lane at junctions. A planted

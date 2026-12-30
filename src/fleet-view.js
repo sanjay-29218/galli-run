@@ -6,6 +6,7 @@ import {footing} from './cars-pro.js'
 import {coachFleet,loadBodies} from './big-pro.js'
 import {together} from './bikes-pro.js'
 import {scooterLoads} from './scooters-pro.js'
+import {wearShader} from './damage/shader.js'
 fleetView.loadBodies=loadBodies
 // Bundled with the other post-Play vehicle code. Graphics classes come from the host.
 export function fleetView(T,{terrainUniforms,terrainVertex,receiveCityShadows,LENS,clip,step,shape,CARS,paints}){
@@ -14,7 +15,7 @@ export function fleetView(T,{terrainUniforms,terrainVertex,receiveCityShadows,LE
 function finishMaterial(lit,signs,sky,small,door){
   const mat=receiveCityShadows(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,alphaToCoverage:true}),lit)
   const city=mat.onBeforeCompile
-  mat.customProgramCacheKey=()=>'vehicle-finish-4-'+small
+  mat.customProgramCacheKey=()=>'vehicle-finish-5-'+small
   mat.onBeforeCompile=shader=>{
     city(shader)
     shader.uniforms.livery={value:signs}
@@ -118,6 +119,7 @@ function finishMaterial(lit,signs,sky,small,door){
       if(tag==10.)outgoingLight+=vec3(3.5,1.16,.019);
       if(tag==7.)outgoingLight+=treatment.z*diffuseColor.rgb;
       #include <opaque_fragment>`)
+    wearShader(shader) // dents and scratches, src/damage
   }
   return mat
 }
@@ -150,7 +152,13 @@ function drawing(scene,assets,uniforms,small,index,riders){
       rig.needsUpdate=true
     }
     fitStruts(T,mesh.geometry,limit)
-    const controls=new T.InstancedBufferAttribute(new Float32Array(limit*4),4)
+/*city*/    // Pokhara's taxis have yellow roofs.
+    if(globalThis.POKHARA&&/^(taxi|cab)_/.test(obj.name)){
+      const g=obj.geometry,a=g.attributes
+      for(let i=0;i<a.position.count;i++)if(a._rig.getX(i)===2&&a.position.getY(i)>1.3)a.color.setXYZ(i,.80,.46,.018)
+      a.color.needsUpdate=true
+    }
+/*end*/    const controls=new T.InstancedBufferAttribute(new Float32Array(limit*4),4)
     mesh.geometry.setAttribute('controls',controls)
     mesh.geometry.setAttribute('outfit',new T.InstancedBufferAttribute(new Float32Array(limit*4),4))
     mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.visible=false;mesh.name=obj.name;mesh.count=0
@@ -220,7 +228,7 @@ function drawing(scene,assets,uniforms,small,index,riders){
     if(!c.bike||!c.lift)settleWheels(index,mesh.geometry,n,m)
     else mesh.geometry.attributes.struts.setXYZW(n,0,0,0,0)
     mesh.setMatrixAt(n,m);mesh.setColorAt(n,color)
-    mesh.geometry.attributes.controls.setXYZW(n,c.spin??0,c.steer??0,(c.braking?1:0)+2+2*signal+(own&&c.v<-.2?8:0),occupancy)
+    mesh.geometry.attributes.controls.setXYZW(n,c.spin??0,c.steer??0,(c.braking?1:0)+2+2*signal+(own&&c.v<-.2?8:0)+(c.bike?0:32*(c.wound?.slot??0)),occupancy)
     mesh.geometry.attributes.outfit.setXYZW(n,c.shirt??0x557087,c.helmet??0x222838,c.fabric??0xb4431c,own?-1:c.load??0)
     }
     if(lod<2&&shade.count<limit){

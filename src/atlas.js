@@ -1,8 +1,11 @@
+import {spots} from './games/spots.js'
 import {jobGroups} from './atlas-jobs.js'
 import {gunzipSync} from 'fflate'
 import {placeSigns} from './place-signs.js'
 import {pictured,byName,famous,best,COLUMNS} from './atlas-facts.js'
-import {prints,night,day} from './map-print.js'
+/*city*/import * as lake from './atlas-facts.js'
+const services=lake.services??[]
+/*end*/import {prints,night,day} from './map-print.js'
 import {minimap} from './minimap.js'
 import {stampSymbol,chosen,tint,dayTint,kindOf,symbolOf,paintSymbol} from './symbols.js'
 import {shops,title,base} from './shop-data.js'
@@ -34,7 +37,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const art=new Map([...historic,...highlights].map(p=>[p.name,p]))
 const brief={'Siddhi Lakshmi and Vatsala Durga':'Siddhi Lakshmi','Yaksheshwor and Chyasilin Mandap':'Chyasilin Mandap'}
 const order=p=>{const i=famous.indexOf(p.name);return i<0?99:i}
-const icons=pictured.map(p=>({...p,icon:symbolOf(p),short:brief[p.name]??art.get(p.name)?.short,famous:order(p)<99})).sort((a,b)=>order(a)-order(b))
+const icons=/*city*/globalThis.POKHARA?[...pictured,...services].map(p=>({...p,icon:symbolOf(p),famous:order(p)<99})).sort((a,b)=>order(a)-order(b)):/*end*/pictured.map(p=>({...p,icon:symbolOf(p),short:brief[p.name]??art.get(p.name)?.short,famous:order(p)<99})).sort((a,b)=>order(a)-order(b))
 // What stands about to be ridden: the machine, or the shape it comes closest to.
 function rideSymbol(v){
   const n=String(v.kind??v.name)
@@ -43,7 +46,7 @@ function rideSymbol(v){
 }
 // The list, the cards and the names come in a script of their own (src/map-book.js), which finds
 // here what it shares with the game.
-const shared={areas,junctions,metres,pictured,byName,famous,best,COLUMNS,night,day,stampSymbol,chosen,tint,dayTint,kindOf,symbolOf,shops,title,base}
+const shared={areas,junctions,metres,pictured,byName,famous,best,COLUMNS,night,day,stampSymbol,chosen,tint,dayTint,kindOf,symbolOf,shops,title,base/*city*/,services/*end*/}
 async function openBook(){
   const packed=await window.galliBlob('map-book')
   const code=window.DecompressionStream?await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():gunzipSync(packed)
@@ -75,7 +78,9 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel,t
     const i=aircraft.findIndex(p=>p.at[0]===item.x&&p.at[1]===item.z)
     if(i>=0)aircraft.splice(i,1)
   }
-  park('heli',-180,256);park('heli',680,650);park('heli',4955,505);park('plane',4935,555)
+  /*city*/if(globalThis.POKHARA)for(const [kind,x,z] of [['heli',202,620],['heli',749,1367],['heli',2985,-317],['plane',4520,2520]])park(kind,x,z);else{/*end*/
+  aircraft.push(...spots) // games: they stand among the rides on the maps
+  park('heli',-180,256);park('heli',680,650);park('heli',4955,505);park('plane',4935,555)/*city*/}/*end*/
   // Places you have been to. Kept here, for one collects them long before opening the map.
   let visited=new Set()
   try{visited=new Set(JSON.parse(localStorage.getItem(SEEN))??[])}catch{}
@@ -104,13 +109,13 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel,t
       mark(p){way.mark(p.stop??p.at,p.name);guide.rest();canvas.focus()},
       changed(){covered=null;invalidate()}})
     const shows=filters($('mapFilters'),()=>invalidate())
-    sheet=mapSheet(c,{data,tiles,guide,shows,controls:['atlasNav','modes','mapZoom','mapFooter','mapFilters','placeList','placeCard','money','credit']})
+    sheet=mapSheet(c,{data,tiles,guide,shows,controls:['atlasNav','modes','mapZoom','mapFooter','mapFilters','placeList','placeCard','money']})
     if(!$('stage').classList.contains('atlas'))return
     reset()
     if(wanted)guide.toggle(wanted)
   }).catch(error=>{opening=null;again=performance.now()+8000;console.warn('Map list unavailable',error)})
   document.fonts.ready.then(()=>signs.repaint())
-  const signs=placeSigns({data,session,places:icons,sign,enabled:()=>$('placeSigns').checked})
+  const signs=placeSigns({data,session,places:icons/*city*/.filter(p=>p.group!=='service')/*end*/,sign,enabled:()=>$('placeSigns').checked})
   const round=minimap(mini,{data,tiles,places:icons,aircraft,jobs:()=>jobs?.state()?[]:badges,friends:()=>friends,cars:()=>near})
   const mapPt=([x,z])=>[(x-mid[0])*scale+width/2,(z-mid[1])*scale+height/2]
   const point=(x,y)=>[(x-width/2)/scale+mid[0],(y-height/2)/scale+mid[1]]
@@ -159,7 +164,7 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel,t
     resizeMini();signs.resize(w,h)
     if($('stage').classList.contains('atlas')){guide.selected?guide.layout():guide.rest();covered=null}
   }
-  const resizeMini=()=>round.resize(d)
+  const resizeMini=()=>{miniAt=-Infinity;round.resize(d)}
   function zoom(delta,x=width/2,y=height/2){
     cancelAnimationFrame(flight)
     const before=point(x,y)
@@ -234,21 +239,26 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel,t
   }
   // The prop store exposes a short-range pickup query. Sweep a few samples
   // each frame and retain only vehicles still at the same spot.
-  const rides=new Set(),near=[]
+  const rides=new Map(),near=[]
   const sweep=Array.from({length:361},(_,i)=>[i%19-9,Math.floor(i/19)-9])
     .sort(([x,y],[u,v])=>x*x+y*y-u*u-v*v)
-  let cursor=0
+  let cursor=0,round4=0
   function vehicles(world,s){
     near.length=0
     if(!world?.bike||s.ride)return
     for(let n=0;n<6;n++){
       const [x,z]=sweep[cursor++%sweep.length]
       const v=world.bike(s.pos[0]+x*2.6,s.pos[1]+z*2.6)
-      if(v&&v.name!=='heli'&&v.name!=='plane')rides.add(v)
+      if(v&&v.name!=='heli'&&v.name!=='plane'&&!rides.has(v))rides.set(v,{id:rideSymbol(v),at:[v.x,v.z]})
     }
-    for(const v of rides){
-      if(Math.hypot(v.x-s.pos[0],v.z-s.pos[1])>35||world.bike(v.x,v.z)!==v){rides.delete(v);continue}
-      near.push({id:rideSymbol(v),at:[v.x,v.z]})
+    // Four of them are asked for again in each picture; the question walks all cars and stands.
+    const groups=Math.ceil(rides.size/4),group=round4++%(groups||1)
+    let i=0
+    for(const [v,mark] of rides){
+      const ask=i++%groups===group
+      if(Math.hypot(v.x-s.pos[0],v.z-s.pos[1])>35||ask&&world.bike(v.x,v.z)!==v){rides.delete(v);continue}
+      mark.at[0]=v.x;mark.at[1]=v.z
+      near.push(mark)
     }
   }
   // The job on hand decides the symbol of the goal and fills the right-hand arc.
@@ -257,7 +267,13 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel,t
     const job=jobs?.state()
     return job?symbolOf({job:job.kind}):s.waypoint?'marker':'delivery'
   }
+  // Phones draw the round map thirty times a second at most; it keeps its picture in between.
+  const thumbs=matchMedia('(pointer:coarse)').matches
+  let miniAt=-Infinity,inked=true
   function miniMap(s,world){
+    const now=performance.now()
+    if(thumbs&&now-miniAt<28)return
+    miniAt=now
     vehicles(world,s)
     const job=jobs?.state()
     s.goalSymbol=goalSymbol(s)
@@ -271,17 +287,21 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel,t
       streetAt=s.pos.slice()
       if(!high)visit(s.pos)
       const nearest=group=>group.reduce((p,q)=>length(p.at,s.pos)<length(q.at,s.pos)?p:q)
-      const p=nearest(icons),area=nearest(areas)
+      const p=nearest(icons/*city*/.filter(p=>p.group!=='service')/*end*/),area=nearest(areas)
       const [x,z]=s.pos,airport=highlights.find(h=>h.icon==='plane')
       const runway=z>-380&&z<2720&&Math.abs(x-5519.31+(z+366.99)*.4053)<145
       const next=airport&&(runway||length(airport.at,s.pos)<295)?airport:length(p.at,s.pos)<96||p.stop&&length(p.stop,s.pos)<65?p:area
       if(zone!==next){zone=next;announce(zone)}
     }
-    return high||!s.street||s.street==='Old Kathmandu'||s.street===zone.name?zone.name:s.street+' · '+zone.name
+    /*city*/if(s.excursion?.kind==='doonga')return 'Phewa Lake'+(/Barahi/.test(zone.name)?' · '+zone.name:'')
+    /*end*/return high||!s.street||s.street==='Old Kathmandu'||/*city*/globalThis.POKHARA&&!/[^\d\s]/.test(s.street.replace('Pokhara',''))||/*end*/s.street===zone.name?zone.name:s.street+' · '+zone.name
   }
   function draw(s,world){
-    if(s.map){drawMap(s,world);return}
-    c.clearRect(0,0,width,height)
+    if(s.map){inked=true;drawMap(s,world);return}
+    // An empty overlay stays untouched: wiping it sends a whole screen to the chip again.
+    if(inked)c.clearRect(0,0,width,height)
+    // In first person the dials of the machine are painted here after this (src/main.js).
+    inked=!!s.ride&&world?.mode===3
     // Fetched quietly once the game is running, so the map opens complete.
     if(!opening&&draws>90&&!$('stage').classList.contains('welcoming'))book()
     const t=performance.now()
@@ -292,18 +312,21 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel,t
       const p=data.nodes[id],dist=length(p,s.pos)
       if(dist>42)continue
       const pt=world.project(p,1.5)
+      if(pt)inked=true
       if(pt)stampSymbol(c,'wonders',pt[0],pt[1],Math.round(Math.max(16,40-dist*.6)),d,'#f7b71d',2)
     }
     const goal=s.waypoint??data.nodes[s.goal]
-    if(!signs.draw(c,s,world,goal)&&goal&&length(goal,s.pos)<65){
+    const named=signs.draw(c,s,world,goal)
+    if(signs.count)inked=true
+    if(!named&&goal&&length(goal,s.pos)<65){
       const pt=world.project(goal,4)
-      if(pt&&pt[0]>64&&pt[0]<width-64&&pt[1]>55&&pt[1]<height-120)signs.name(c,s.label,pt[0],pt[1])
+      if(pt&&pt[0]>64&&pt[0]<width-64&&pt[1]>55&&pt[1]<height-120){inked=true;signs.name(c,s.label,pt[0],pt[1])}
     }
   }
   function warm(){
     round.warm(session.state().pos)
   }
-  return {draw,resize,resizeMini,point,mapPt,setJobs,reset,pan,zoom,tap,close,way,location,warm,park,depart,
+  return {draw,resize,resizeMini,point,mapPt,setJobs,reset,pan,zoom,tap,close,way,location,warm,book,park,depart,
     // Another view has the screen: leave nothing behind on the overlay.
     clear(){c.clearRect(0,0,width,height)},
     setFriends(view){friends=view;invalidate()},

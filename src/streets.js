@@ -1,4 +1,6 @@
-import {inSight,crossesSight} from './streets-sight.js'
+/*city*/import {part as onStrip,WIRES} from './pokhara/strip.js'
+import {retaining} from "./pokhara/retaining.js"
+/*end*/import {inSight,crossesSight} from './streets-sight.js'
 import {furniture,wear,footbridges} from './streets-furniture.js'
 import {bridge,deck,edge,clear,solid,trees} from './streets-edge.js'
 export {streetObstacles} from './streets-edge.js'
@@ -19,7 +21,8 @@ export function roadway(b,i,j,index,data,oldTown,material){
   for(const l of [...index.lanesIn(i,j),...ctx.closedIn(i,j)]){
     const f=ctx.get(l)
     pave(b,f,ctx,oldTown(...l.a))
-    if(!l.closed&&(l.k>=2||f.d>=7)&&bridge(f,index))deck(b,f,index)
+/*city*/    if(globalThis.POKHARA)retaining(b,f,index)
+/*end*/    if(!l.closed&&(l.k>=2||f.d>=7)&&bridge(f,index))deck(b,f,index)
   }
 }
 export function roadsideTrees(i,j,index,data){return trees(i,j,index,meshContext(index,data),hash)}
@@ -76,7 +79,7 @@ export function localWires(batch,lanes,index,data,lod,small){
       return null
     }
     const side=id%2?1:-1
-    if(w>=3&&id%3!==0){
+    if(w>=3&&id%3!==0/*city*/&&(WIRES||!onStrip(lane))/*end*/){
       const n=Math.max(1,Math.round(d/26)),posts=[]
       for(let i=0;i<=n;i++){
         const f=(i+.12)/(n+.24),off=side*(w*.5+.42)

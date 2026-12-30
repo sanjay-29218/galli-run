@@ -4,19 +4,30 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {checkedBrowser} from './webgl-check.mjs'
 process.env.GALLI_GPU??='metal'
-const {openBrowser,capturePage}=await import('./headless.mjs')
+const {openBrowser,playPage}=await import('./headless.mjs')
 const out=process.argv[2]??'checks/fly';mkdirSync(out,{recursive:true})
 const b=checkedBrowser(await openBrowser())
 try{
-  const errors=[],p=await capturePage(b,1440,900);p.on('pageerror',e=>errors.push(e.message))
+  const errors=[],p=await playPage(b,1440,900);p.on('pageerror',e=>errors.push(e.message))
   await p.waitForTimeout(1500)
   const from=await p.evaluate(()=>window.__probe.pose().pos)
   await p.keyboard.press('x');await p.waitForTimeout(500)
   const eye=()=>p.evaluate(()=>window.__probe.fly().eye),on=()=>p.evaluate(()=>window.__probe.fly().active)
   assert.ok(await on())
-  let a=await eye();await p.keyboard.down('w');await p.waitForTimeout(700);await p.keyboard.up('w');let c=await eye()
+  // Flight limits each frame to 100 ms, so a single slow software frame
+  // cannot cover the full key hold. Step the same duration at 60 Hz.
+  const software=process.env.GALLI_GPU==='software'
+  const hold=async(key,ms)=>{
+    await p.keyboard.down(key)
+    if(software)await p.evaluate(n=>__probe.combatStep(n),ms*60/1000)
+    else await p.waitForTimeout(ms)
+    await p.keyboard.up(key)
+  }
+  if(software)await p.evaluate(()=>__probe.manualFrames(true))
+  const a=await eye();await hold('w',700);const c=await eye()
   assert.ok(Math.hypot(c[0]-a[0],c[2]-a[2])>8,'flies ahead')
-  await p.keyboard.down(' ');await p.waitForTimeout(500);await p.keyboard.up(' ');assert.ok((await eye())[1]>c[1]+4,'climbs')
+  await hold(' ',500);assert.ok((await eye())[1]>c[1]+4,'climbs')
+  if(software)await p.evaluate(()=>__probe.manualFrames(false))
   assert.deepEqual(await p.evaluate(()=>window.__probe.pose().pos),from,'the player waits')
   await p.screenshot({path:out+'/start.png'})
   const names=await p.evaluate(()=>window.__probe.fly().list),built=await p.evaluate(()=>window.__probe.fly().built)

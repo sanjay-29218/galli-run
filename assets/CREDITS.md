@@ -22,7 +22,7 @@ Scooters, bicycles, stalls, pots, sacks and the backpack come from **tevy.dev**,
 
 Yatra One, copyright 2014 The Yatra Project Authors, SIL Open Font License 1.1, via Fontsource. Barlow Condensed and DM Sans under the same licence.
 
-The raised signs on the airport, stadium and Singha Durbar are letter outlines from Noto Sans Devanagari Bold, copyright 2022 The Noto Project Authors, SIL Open Font License 1.1, via [Google Fonts](https://github.com/google/fonts/tree/main/ofl/notosansdevanagari). Kept in `src/places/lettering.js`. The Hotel Annapurna letters come from Cinzel Bold, copyright 2020 The Cinzel Project Authors, and the board of the Jame Masjid from Noto Nastaliq Urdu Bold, copyright 2022 The Noto Project Authors, both under the same licence from the same collection.
+The raised signs on the airport, stadium and Singha Durbar are letter outlines from Noto Sans Devanagari Bold, copyright 2022 The Noto Project Authors, SIL Open Font License 1.1, via [Google Fonts](https://github.com/google/fonts/tree/main/ofl/notosansdevanagari). Kept in `src/places/lettering.js`. The boards on the Pokhara hilltops use the same face and Noto Sans Bold, same authors and licence, kept in `src/pokhara/places/ridge-words.js`, and so do the signs of its airports, stadium, bus park, temples and schools, kept in `src/pokhara/places/words.js`. The Hotel Annapurna letters come from Cinzel Bold, copyright 2020 The Cinzel Project Authors, and the board of the Jame Masjid from Noto Nastaliq Urdu Bold, copyright 2022 The Noto Project Authors, both under the same licence from the same collection.
 
 ## Textures and sky
 
@@ -51,6 +51,8 @@ The following OpenGameArt sources for `runtime/foley.mp3` are all [CC0 1.0](http
 - [Kenney, 50 RPG Sound Effects](https://opengameart.org/content/50-rpg-sound-effects), footstep00–05 on wood. [rubberduck, 75 breaking, falling, hit effects](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx), wood hit 01–03, metal hit 01–06 and metal falling 02 for surface layers and vehicle impacts. [Till Behrend, Glass Break](https://opengameart.org/content/glass-break), glass_breaking.wav.
 - [Iwan “qubodup” Gabovitch, Punch](https://opengameart.org/content/punch), 01–05, and [wet towel on stone](https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds), 03 and 05 for falls and knockout. [StarNinjas](https://opengameart.org/users/starninjas), [cardboard impacts](https://opengameart.org/content/10-impactshield-blocks) 2, 4 and 6 for block, kick and bump. [artisticdude, Swishes](https://opengameart.org/content/swishes-sound-pack), swish-3. [PWL, Bell Dings](https://opengameart.org/content/bell-dingschimes), bell_ding2 for healing.
 - [thebardofblasphemy, Grunts](https://opengameart.org/content/grunts-male-death-and-pain), excerpt at 6.91 s, and [AuraVoice, Female Hurt Grunts](https://opengameart.org/content/female-hurt-grunts-groans), excerpt at 3.66 s.
+
+The firing pulses, exhaust resonances, transmission and suspension effects, bicycle pawl, cloth movement, strikes, guards and surface-specific body falls are original Galli Run synthesis (MIT). Vehicle mixes also use the existing field takes credited below, filtered, resampled and layered. The listening examples in `research/sound/` use those same licences. The new fight mix replaces the older punch, block, kick, swish and fall takes retained in the foley archive.
 
 ## Valley terrain
 
@@ -177,3 +179,18 @@ Freesound previews, excerpted, filtered, mixed and looped; short tunes are put t
 ## Interiors of the cars
 
 `assets/runtime/cars-cabins.bin` (taxi, hatchback and sedan, SUV and pickup, jeep, van and microbus) is our own work, modelled in `scripts/cabins.mjs`. The hands and forearms come from the Microsoft Rocketbox avatar credited at the top of this page. The two-tone signal of the ambulance is synthesised in the game.
+
+## Pokhara map
+
+Streets, buildings, businesses, waterways and place names © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. Terrain and Himalayan relief contain modified Copernicus DEM GLO-30 data, tiles N28 E083 and N28 E084 from https://registry.opendata.aws/copernicus-dem/. © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved.
+
+## Playable characters
+
+The man keeps Microsoft's Rocketbox m024 head, textures and expressions. Both characters use Rocketbox skeletons and clips under the MIT licence above. Apart from the jeans, the fitted meshes and materials below are adapted under [CC0 1.0](heroes/LICENSE.ASSETS.md).
+
+- [MakeHuman Community MPFB2](https://github.com/makehumancommunity/mpfb2/tree/33c2ef9af463d4e3c245026dfb5e27902584102c/src/mpfb/data) supplies the HM08 base, face and body targets.
+- [MakeHuman system assets CC0](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip), September 2020, Data Collection AB, Joel Palmius and Jonas Hauquier, supplies the young Asian skin maps, brown eyes, eyelashes04, eyebrow008, shoes05, the woman's shirt (female_elegantsuit01) and the man's jacket and shirt (male_casualsuit05).
+- [MakeHuman Pants 02](https://files.makehumancommunity.org/asset_packs/pants02/pants02_ccby.zip) supplies both pairs of jeans, by punkduck: Tightjeans under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) and male-classic-jeans under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: fitted to these two bodies, slimmed, bound to the game's skeleton, simplified and recoloured, with their textures reduced and packed.
+- CutOff3D's Indian Female Enhanced skin (indian_skin3e.png) from [MakeHuman Skins 01 CC0](https://files.makehumancommunity.org/asset_packs/skins01/skins01_cc0.zip) contributes 32% of the woman's skin map.
+
+The hair guides, fibre map, scalp shading, face adjustments and garment fitting are project work. [Reproduction notes](../scripts/heroes/README.md) identify the retained casting sources and the two models used.

@@ -508,12 +508,21 @@ void main(){
     vec3 albedo=sRGBTransferEOTF(vec4(base*colour,1.)).rgb;
     vec3 fill=bounce*(.84+.21*n.y)*(1.-.12*block);
     vec3 c=albedo*(fill+direct*(1.-block)*diffuse+localLight(world,n,night));
-    float away=length(world-cameraPosition),f=away/sight;
+/*city*/${globalThis.POKHARA?`    // The wood behind them (pokhara/canopy.js) has its own colour and only air before it: so do they.
+    float far=length(world-cameraPosition);
+    vec3 shown=vec3(0.);
+    if(far<.5*sight)shown=cityAir(c,world,far,sight,cityFog);
+    if(far>.18*sight){
+      vec4 way=airBetween(world.y,far,(world-cameraPosition)/far,cityFog,.75);
+      shown=mix(shown,c*way.a+way.rgb,smoothstep(.18,.5,far/sight));
+    }
+    gl_FragColor=vec4(shown,1.);
+`:`/*end*/    float away=length(world-cameraPosition),f=away/sight;
     vec3 seen=cityAir(c,world,away,sight,cityFog);
     // A tree stays a tree to the horizon: it only takes on more and more air.
     if(f>.74){vec4 way=airBetween(groundRise,away,(world-cameraPosition)/away,cityFog,.7);seen=mix(seen,c*1.3*way.a+way.rgb,smoothstep(.74,.94,f));}
     gl_FragColor=vec4(seen,1.);
-  #else
+/*city*/`}/*end*/  #else
   vec3 sky=vec3(.78,.82,.88),sun=vec3(1.,.84,.61)*sunPower;
   #if NUM_HEMI_LIGHTS > 0
     vec3 hemi=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,.62+.31*n.y);
@@ -713,7 +722,7 @@ export function createTrees(scene,assets,uniforms,small){
       const far=reach+75
       for(let i=Math.floor((p[0]-far)/64);i<=Math.floor((p[0]+far)/64);i++)for(let j=Math.floor((p[1]-far)/64);j<=Math.floor((p[1]+far)/64);j++){
         const d=Math.hypot(Math.max(0,Math.abs(i*64+32-p[0])-32),Math.max(0,Math.abs(j*64+32-p[1])-32))
-        if(d<far&&d>reach&&!tiles.has(i+','+j))soon.push([d,i,j])
+        if(d<far&&(/*city*/globalThis.POKHARA||/*end*/d>reach)&&!tiles.has(i+','+j))soon.push([d,i,j])
       }
       soon.sort((a,b)=>b[0]-a[0])
     }
@@ -736,6 +745,14 @@ export function createTrees(scene,assets,uniforms,small){
     wood.update(p,source,dt?0:4)
     if(last.distanceToSquared(focus)<4)return false
     const px=p[0],pz=p[1],range=reach+3,begin=performance.now()
+/*city*/    // On the hills a jump can leave hundreds of tiles to plant. Fill
+    // from the eye out and show the trees already standing on each pass.
+    let incomplete=false
+    if(globalThis.POKHARA&&dt)while(soon.length&&soon.at(-1)[0]<range&&performance.now()-begin<6){
+      const [,i,j]=soon.pop(),key=i+','+j
+      if(!tiles.has(key))tiles.set(key,loadTile(i,j,source))
+    }
+/*end*/
     costs.fill(0)
     for(const ring of rings)ring.length=0
     for(const [key,{i,j}] of tiles)if(Math.abs(i*64+32-px)>range+130||Math.abs(j*64+32-pz)>range+130)tiles.delete(key)
@@ -747,7 +764,10 @@ export function createTrees(scene,assets,uniforms,small){
         let cell=tiles.get(key)
         if(!cell){
           // After a jump all are missing: go on in the next picture.
-          if(dt&&performance.now()-begin>7)return false
+          if(dt&&performance.now()-begin>7){
+/*city*/            if(globalThis.POKHARA){incomplete=true;continue}
+/*end*/            return false
+          }
           cell=loadTile(i,j,source);tiles.set(key,cell)
         }
         for(const t of cell.tile){
@@ -762,7 +782,7 @@ export function createTrees(scene,assets,uniforms,small){
         }
       }
     }
-    last.copy(focus)
+    /*city*/if(!incomplete)/*end*/last.copy(focus)
     // In dense woods shorten the two fades first and keep a reserve for
     // distant silhouettes. Include a two-metre motion guard on both sides.
     function fit(level,start,end,room){

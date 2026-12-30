@@ -24,7 +24,9 @@ export function depthFirst(renderer,groups){
   return {
     // `uniforms` holds the terrain for meshes without a height of their own.
     share(uniforms){for(const s of [street,plain])s.overrideMaterial.uniforms=uniforms},
-    warm(camera){return Promise.all([street,plain].map(s=>renderer.compileAsync(new Mesh(block,s.overrideMaterial),camera,s)))},
+    // The depth pass draws to the same offscreen target as the city.
+    // Compiling against the display creates a different colour-space key.
+    warm(compile){return Promise.all([street,plain].map(s=>compile(new Mesh(block,s.overrideMaterial),s)))},
     render(camera){
       for(const list of lists)list.length=0
       for(const group of groups)if(group.visible)for(const o of group.children){
@@ -32,12 +34,15 @@ export function depthFirst(renderer,groups){
         // Famous places hang in groups of their own.
         else if(o.visible)for(const m of o.children)add(m)
       }
-      const clear=renderer.autoClear
+      const clear=renderer.autoClear,target=renderer.getRenderTarget(),samples=target?.samples
       try{
+        // three copies a smoothed picture and its depth out after every render(). Nothing is
+        // painted yet: only the pass with the colours may do that.
+        if(target)target.samples=0
         renderer.render(street,camera)
         renderer.autoClear=false
         if(plain.children.length)renderer.render(plain,camera)
-      }finally{renderer.autoClear=clear}
+      }finally{renderer.autoClear=clear;if(target)target.samples=samples}
     }
   }
 }

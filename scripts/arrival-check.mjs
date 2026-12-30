@@ -46,8 +46,9 @@ for(const kind of [null,'moto','taxi'])for(const [group,name,at] of sites){
   if(d>.06){t.inside++;bad.push([key,name,+d.toFixed(2)])}
   const p=session.state().pos,moved=Math.hypot(p[0]-from[0],p[1]-from[1])
   if(!kind&&index.inside(...p,.3)&&!(index.nearest(...p)?.d<.45))wall++
-  if(moved>(kind?62:14.5))far.push([key,name,Math.round(moved)])
+  if(moved>(kind?62:14.5))far.push([key,name,Math.round(moved),from,p])
   if(arrival.pending)bad.push([key,name,'never settled'])
 }
+if(far.length)console.log(JSON.stringify(far))
 console.table(totals);console.log({inside:bad.length,wall,far:far.length,first:bad.slice(0,8)})
 if(bad.length||wall||far.length||sites.length<300)process.exitCode=1

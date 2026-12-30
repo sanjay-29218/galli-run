@@ -23,12 +23,28 @@ export function prepareMap(bytes,ready){
   for(const links of graph.edges)for(const [b,e] of links){
     to[j]=b;road[j]=e.road;length[j++]=e.metres
   }
-  return {valley,tables,fields,times,links:{first,to,road,length}}
+/*city*/  // Flood only public, driveable links. Keep every disconnected
+  // segment in the street mesh without spawning traffic on an island.
+  let motor
+  if(globalThis.POKHARA){
+    const start=head.stops[0],stack=[start]
+    motor=new Uint8Array(nodes.length)
+    motor[start]=1
+    while(stack.length){
+      const n=stack.pop()
+      for(let i=first[n];i<first[n+1];i++){
+        const m=to[i],r=roads[road[i]]
+        if(motor[m]||r[2]<1||r[0]<4)continue
+        motor[m]=1;stack.push(m)
+      }
+    }
+  }
+/*end*/  return {valley,tables,fields,times,links:{first,to,road,length/*city*/,motor/*end*/}}
 }
 
 // Traffic, walkers and the guide generally touch only a handful of junctions.
 // Cache each real Map on demand instead of cloning the worker's entire graph.
-export function openNetwork({nodes,roads},{first,to,road,length}){
+export function openNetwork({nodes,roads},{first,to,road,length/*city*/,motor/*end*/}){
   const edges=new Proxy(new Array(nodes.length),{
     get(cache,key){
       if(key in cache||typeof key!=='string')return cache[key]
@@ -42,5 +58,5 @@ export function openNetwork({nodes,roads},{first,to,road,length}){
       return cache[i]=links
     }
   })
-  return {nodes,edges}
+  return {nodes,edges/*city*/,motor/*end*/}
 }

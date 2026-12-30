@@ -8,7 +8,7 @@ const out=process.argv[3]??'checks/bump',browser=await openBrowser()
 const foley=JSON.parse(readFileSync('assets/runtime/foley.json'))
 mkdirSync(out,{recursive:true})
 try{
-  const page=await capturePage(browser,940,610),errors=[]
+  const page=await capturePage(browser,940,610,false,true),errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   const run=(fn,arg)=>page.evaluate(fn,arg),key=page.keyboard
   const device=await page.context().newCDPSession(page)
@@ -50,16 +50,27 @@ try{
   async function place(who,face,lane=false){
     await key.press('r')
     await run(({who,face,lane})=>{
+      // On software GL defer the eight camera-settling draws, then paint
+      // the entire approach and each timed reaction in full.
+      window.paintView=false
       // The square keeps through traffic out of the run-up.
-      const g=__probe,[x,z]=lane?[313,77]:[-250,238]
+      const g=__probe,[x,z]=lane?[313,77]:[-248,234]
       // Move the focus over 6 m to refresh jobs, under 15 m to keep the crowd.
       if(who==='seller'){g.look(null);g.goto([x-9,z],0);g.combatStep(1)}
+      if(!g.clearAt(x,z,.4)||!g.clearAt(x,z+2.6,.4))throw Error('Obstructed bump fixture')
       g.goto([x,z+2.6],0)
       g.look(lane?[x+.67,1.78,z+3.6]:[x+3.72,1.42,z+1.12],[x,1,z-.31])
+      window.paintView=true
       if(who==='seller')g.combatStep(1)
       const list=g.walkers()
       const kind={man:'M02',woman:'F03',child:'C01',monk:'M14',seller:'M07'}[who]
-      const w=window.actor=list.find(o=>o.kind===kind&&!o.job&&!o.hidden&&o.id%3!==1)??list.find(o=>o.kind===kind&&!o.hidden)
+      // The adult sprint and repeated-contact cases need an adult who
+      // can fall or react. Elder variants stay protected like the monks.
+      const other={man:'M08',woman:'F08'}[who]
+      const free=o=>!o.job&&!o.hidden&&!o.worshipper&&!o.role&&!o.entry&&(who!=='man'||o.id%3!==1)
+      const w=window.actor=list.find(o=>o.kind===kind&&free(o)&&(!other||o.elder===false))??
+        (other&&list.find(o=>o.kind===other&&free(o)))
+      if(!w)throw Error('No '+who+' available for the approach')
       const set=(o,x,z,yaw,job=null)=>{
         Object.assign(o,{job,live:true,hidden:false,sleep:false,still:true,newPose:true,stuck:false,
           pos:[x,z],at:[x,z],yaw,twist:0,hop:0,off2:[0,0],jump:0,shove:[0,0],cross:null,kerb:0,paved:false})
@@ -90,7 +101,7 @@ try{
         closest=Math.min(d,closest)
         if(w.bumps>n){
           const b=w.reaction
-          return {id:w.lastLine,mood:b.mood,pace:b.pace,rank:b.rank,down:b.down,bumps:w.bumps,closest,drift,
+          return {initial,id:w.lastLine,mood:b.mood,pace:b.pace,rank:b.rank,down:b.down,bumps:w.bumps,closest,drift,
             watching:g.walkers().filter(o=>o.reaction?.watch).length,hp:g.combat().hp,
             speed:[before.speed,s.speed],programs:g.info().stats.programs,visible:[...document.querySelectorAll('.scold:not([hidden])')].map(el=>el.textContent)}
         }
@@ -132,7 +143,7 @@ try{
     await shot(name+'-0')
     await advance(18);await shot(name+'-300')
     const r=await advance(42);await shot(name+'-1000')
-    const d=Math.hypot(r.at[0]-(lane?313.035:-249.965),r.at[1]-(lane?77:238))
+    const d=Math.hypot(r.at[0]-b.initial[0],r.at[1]-b.initial[1])
     console.log('displacement',d.toFixed(3))
     if(who==='seller')assert(d<.001)
     else assert(d>.36)
@@ -193,9 +204,14 @@ try{
     assert.deepEqual(await run(()=>heard),[])
     await key.press('n')
     for(const kind of ['moto','taxi']){
+      // Reset parks the previous bike where it stopped. Clear the taxi's run-up first.
+      await run(()=>{const ride=__probe.pose().ride;if(ride)__probe.mount(ride.kind,[-252,281],0)})
       await place('man','front')
       const yell=await run(kind=>{
-        __probe.mount(kind,[-250,240.6],0);__probe.velocity(10)
+        const at=[initial[0]-.035,initial[1]+2.6]
+        __probe.mount(kind,at,0)
+        if(Math.hypot(...__probe.pose().pos.map((v,i)=>v-at[i]))>.01)throw Error('Vehicle displaced from run-up')
+        __probe.velocity(10)
         for(let i=0;i<12;i++)__probe.combatStep(1)
         return {line:actor.lastLine,leap:actor.jump,hit:!!actor.fight,
           injured:actor.reaction?.vehicle&&actor.reaction.down&&actor.injury>0&&actor.injury<61&&!actor.dead,

@@ -1,12 +1,17 @@
 import {Q} from './quality.js'
 import {wheelMaterial} from './life-wheels.js'
 import {Batch} from './batch.js'
+import {radial} from './insides/dharahara.js'
 import {places} from './places/index.js'
 import {floodMaterial} from './floodlights.js'
 
 // Famous places are drawn as their own meshes at fixed map positions, in full
 // detail nearby and simplified further away.
 // `hazy` is the same surface seen through less haze, for icons on the skyline.
+// Queue just the skyline models during the approach. Stepping onto the gallery
+// must not wait for five kilometres of ordinary streets or the airport furniture.
+const skyline=new Set(['Swayambhunath','Bir Hospital','Rani Pokhari','Basantapur Tower','Patan Durbar Square',
+  'Singha Durbar','Dasharath Rangasala','Tribhuvan International Airport'])
 export function createPlaces(scene,distant,material,hazy,small,index){
   // A runway, terminal and remote apron share one destination but stream independently.
   const keep=small?3:7,list=places.flatMap(p=>p.sections??p).concat(index.courts??[]).map(p=>({p,mesh:null,level:-1,near:null,used:0}))
@@ -21,9 +26,12 @@ export function createPlaces(scene,distant,material,hazy,small,index){
   return (focus,first,preparing=false,ms=3)=>{
     let changed=false,budget=first?Infinity:1,pending=false
     turn++
+    const approach=radial(focus[0],focus[1])<27
     const want=e=>{
       const d=Math.hypot(e.p.at[0]-focus[0],e.p.at[1]-focus[1])-e.p.radius
-      return d<(e.p.near??(small?60:110))*Q.places+(e.level===1?15:0)?1:d<(e.p.far??420)?0:-1
+      const landmark=approach&&!e.p.decor&&skyline.has(e.p.name)&&
+        (e.p.name!=='Tribhuvan International Airport'||e.p.radius>240)
+      return d<(e.p.near??(small?60:110))*Q.places+(e.level===1?15:0)?1:landmark||d<(e.p.far??420)?0:-1
     }
     // The player turned back before it was done.
     if(half&&want(half.e)!==half.level)half=null

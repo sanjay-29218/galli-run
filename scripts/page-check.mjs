@@ -3,7 +3,7 @@
 //   node scripts/page-check.mjs outDir
 import {checkedBrowser} from './webgl-check.mjs'
 process.env.GALLI_GPU??='metal'
-const {openBrowser,capturePage,gameURL}=await import('./headless.mjs')
+const {openBrowser,capturePage,waitForCity,gameURL}=await import('./headless.mjs')
 const {mkdirSync}=await import('node:fs')
 const out=process.argv[2]??'checks/page';mkdirSync(out,{recursive:true})
 const b=checkedBrowser(await openBrowser()),bad=[],errors=[]
@@ -40,6 +40,7 @@ async function shaderTour(){
     }
   })
   try{
+    if(process.env.GALLI_GPU==='software')await page.addInitScript(waitForCity)
     await page.goto(gameURL+'#qa')
     await page.waitForFunction(()=>window.__probe)
     await page.evaluate(async()=>{

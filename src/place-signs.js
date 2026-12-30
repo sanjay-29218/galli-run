@@ -14,7 +14,8 @@ const MAX=5
 export function placeSigns({data,session,places,sign,enabled}){
   const sprites=new Map(),shown=new Map()
   let pool=[],poolAt,poolTime=-Infinity,hud=[],hudTime=-Infinity,width=0,height=0,ratio=1,small=false,last=0
-  let spent=0,frames=0,drawn=[]
+  let spent=0,frames=0
+  const drawn=[],taken=[],seen=new Set()
 
   function board(p,far){
     const key=p.name+'|'+far
@@ -60,7 +61,7 @@ export function placeSigns({data,session,places,sign,enabled}){
 
   // Returns whether the marked goal got a board, so nothing else labels it.
   function draw(c,s,world,goal){
-    drawn=[]
+    drawn.length=0
     if(!world||!enabled()||s.ride?.type==='air'&&s.ride.agl>12){shown.clear();return false}
     const t0=performance.now(),dt=Math.min(100,t0-last);last=t0
     if(!poolAt||t0-poolTime>700||Math.hypot(s.pos[0]-poolAt[0],s.pos[1]-poolAt[1])>8){poolAt=s.pos.slice();poolTime=t0;gather(s.pos)}
@@ -76,7 +77,8 @@ export function placeSigns({data,session,places,sign,enabled}){
       }
       if(mine?.name!==s.label)mine={name:s.label,at:marked,icon:'pin',famous:true,goal:true}
     }
-    const taken=[...hud]
+    taken.length=0
+    for(const box of hud)taken.push(box)
     // Nothing may cover the runner or the machine they ride.
     const foot=world.project(s.pos,.1),head=world.project(s.pos,s.ride?1.9:2)
     if(foot&&head){
@@ -85,7 +87,7 @@ export function placeSigns({data,session,places,sign,enabled}){
     }
     const margin=small?10:22
     let count=0,done=false
-    const seen=new Set()
+    seen.clear()
     const list=mine?[mine,...pool.filter(p=>p!==mine)]:pool
     for(const p of list){
       const isGoal=p===mine
@@ -149,7 +151,7 @@ export function placeSigns({data,session,places,sign,enabled}){
     spent+=performance.now()-t0;frames++
     return done
   }
-  return {draw,
+  return {draw,get count(){return drawn.length},
     resize(w,h){
       width=w;height=h;ratio=Math.min(devicePixelRatio,2);small=w<741||h<511
       hudTime=-Infinity;sprites.clear()
@@ -165,5 +167,5 @@ export function placeSigns({data,session,places,sign,enabled}){
       c.beginPath();c.roundRect(x-w,y-16,w*2,32,3);c.fillStyle='#c9301c';c.fill();c.strokeStyle='#f7b71d';c.lineWidth=2;c.stroke()
       c.fillStyle='#fff';c.fillText(text,x,y+1.5);c.textBaseline='alphabetic'
     },
-    stats:()=>({ms:frames?spent/frames:0,frames,drawn})}
+    stats:()=>({ms:frames?spent/frames:0,frames,drawn:drawn.slice()})}
 }

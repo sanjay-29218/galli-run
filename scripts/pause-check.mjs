@@ -1,6 +1,6 @@
 // Compare the first Pause after immediate Play with an already warm Pause.
 // Print timings separately from functional assertions (GPU speed varies).
-import {openBrowser,gameURL} from './headless.mjs'
+import {openBrowser,gameURL,deferStreet} from './headless.mjs'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
@@ -11,6 +11,9 @@ try{
     if(!url)continue
     const p=await b.newPage({viewport:{width:1280,height:720}})
     p.on('pageerror',e=>errors.push(e.message))
+    // Only the street behind the menu is expendable on CPU. Keep all
+    // portrait draws, readbacks, signatures and selection checks.
+    if(process.env.GALLI_GPU==='software')await p.addInitScript(deferStreet)
     await p.addInitScript(()=>{
       window.gaps=[];window.reads=[]
       let last=0
@@ -31,9 +34,10 @@ try{
     await p.waitForTimeout(1800)
     await p.evaluate(()=>{gaps.length=0;reads.length=0})
     await p.keyboard.press('Escape')
-    const pics=await p.waitForFunction(()=>{
+    const ids=name==='previous'?['hero','heroHood','heroDenim']:['hero','heroHood']
+    const pics=await p.waitForFunction(ids=>{
       const buttons=document.querySelectorAll('#guide #portraits canvas')
-      if(buttons.length!==3)return
+      if(buttons.length!==ids.length||ids.some((id,i)=>buttons[i].parentNode.dataset.hero!==id))return
       const signatures=Array.from(buttons,c=>{
         const img=c.parentNode.querySelector('img')
         const tile=document.createElement('canvas')
@@ -46,11 +50,11 @@ try{
         return sum
       })
       if(signatures.every(Boolean))return signatures
-    },null,{timeout:35000})
+    },ids,{timeout:35000})
     await p.waitForTimeout(500)
     const trace=await p.evaluate(()=>({gaps,reads}))
     console.log(name,JSON.stringify(trace))
-    assert.equal(new Set(await pics.jsonValue()).size,3,'identical portraits')
+    assert.equal(new Set(await pics.jsonValue()).size,ids.length,'identical portraits')
     if(name==='current')assert.deepEqual(trace.reads,[],'rendered an extra portrait behind a lobby photo')
     for(const btn of await p.locator('#guide #portraits button').all()){
       const id=await btn.getAttribute('data-hero')

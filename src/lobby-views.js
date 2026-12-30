@@ -3,7 +3,20 @@
 // A view is a camera [eye, target] in metres; `sway` is how far it drifts.
 // A stop is the place's own arrival stop, facing `face`. Behind the menu the camera aims
 // `drop` metres under the target, which lifts the landmark clear of the cards.
-export const places=[
+export const places=/*city*/globalThis.POKHARA?[
+  {id:'basantapur',ne:'लेकसाइड',en:'Lakeside',note:'cafés along Phewa Lake',
+    view:[[-1120,25,493],[-1130,32,160]],sway:5},
+  {id:'ghat',ne:'बाराही घाट',en:'Barahi Ghat',note:'boats to the island temple',
+    stop:[-1273.5,182],face:[-1469,239],view:[[-1290,7,196],[-1330,4,196]],sway:2,drop:2},
+  {id:'sarangkot',ne:'सराङकोट',en:'Sarangkot',note:'the ridge over the lake',
+    stop:[-1954.2,-4033.1],face:[-1875,-31630],view:[[-1957,14,-4030],[-1950,16,-4300]],sway:3,drop:4},
+  {id:'pagoda',ne:'शान्ति स्तूप',en:'Peace Pagoda',note:'the white stupa on the hill',
+    stop:[-2306.5,949.6],face:[-2333,950],view:[[-2367,17,987],[-2332,14,949]],sway:3,drop:8},
+  {id:'bindhyabasini',ne:'विन्ध्यवासिनी',en:'Bindhyabasini',note:'the temple hill',
+    stop:[1540.5,-3117],face:[1541,-3131],view:[[1531,4,-3110],[1541,5,-3131]],sway:2,drop:3},
+  {id:'bazaar',ne:'पुरानो बजार',en:'Old Bazaar',note:'brick houses of the traders',
+    stop:[1601,-2338],face:[1585,-2344],view:[[1605,3,-2330],[1589,5,-2346]],sway:1,drop:1}
+]:/*end*/[
   {id:'basantapur',ne:'वसन्तपुर',en:'Basantapur',note:'the old palace square',
     view:[[-321,18,269],[-298,8,204]],sway:14},
   {id:'swayambhu',ne:'स्वयम्भू',en:'Swayambhu',note:'the hill above the valley',
@@ -32,7 +45,14 @@ export const skies=[
 ]
 // The embedded view, the early alternate in a streamed file, then the rest.
 // The focus keeps the subject in the narrow strip a portrait phone shows.
-export const scenes=[
+export const scenes=/*city*/globalThis.POKHARA?[
+  {id:'first',ne:'सराङकोट',en:'Morning over Phewa Lake',focus:'50% 45%'},
+  {id:'basantapur',ne:'लेकसाइड',en:'Evening on Lakeside Road',focus:'50% 50%'},
+  {id:'ghat',ne:'बाराही घाट',en:'Doongas at Barahi Ghat',focus:'50% 55%'},
+  {id:'pagoda',ne:'शान्ति स्तूप',en:'World Peace Pagoda at dusk',focus:'50% 50%'},
+  {id:'bindhyabasini',ne:'विन्ध्यवासिनी',en:'Bindhyabasini',focus:'50% 50%'},
+  {id:'bazaar',ne:'पुरानो बजार',en:'The Old Bazaar',focus:'50% 50%'}
+]:/*end*/[
   {id:'first',ne:'स्वयम्भू',en:'Swayambhu in the afternoon',focus:'49% 50%'},
   {id:'peaks',ne:'हिमशृङ्खला',en:'Morning over the Kathmandu Valley',focus:'60% 50%'},
   {id:'lamps',ne:'रानीपोखरी',en:'Lamplight on Rani Pokhari',focus:'54% 50%'},
@@ -45,7 +65,12 @@ export const scenes=[
   {id:'pashupati',ne:'पशुपतिनाथ',en:'Pashupati at dusk',focus:'48% 50%'},
   {id:'basantapur',ne:'वसन्तपुर',en:'Basantapur in the afternoon',focus:'95% 50%'}
 ]
-export const tips={
+export const tips=/*city*/globalThis.POKHARA?{
+  keys:['Press E at the jetty to row a doonga.','At Sarangkot, press E at the launch and fly down to the lake.',
+    'M opens the map. Taxi stands, hospitals and petrol are on it.','The bus park and the new airport take you back to Kathmandu.','O stops the moment for a photograph.'],
+  touch:['Tap the button at the jetty to row a doonga.','At Sarangkot you can fly down to the lake.',
+    'Tap Map for taxi stands, hospitals and petrol.','The bus park and the new airport take you back to Kathmandu.','Drag anywhere to look around.']
+}:/*end*/{
   keys:['Press E beside a bike, scooter or taxi to ride it.','M opens the valley map. Pick a landmark and go there.',
     'Follow the gold arrows to deliver your first parcel.','Shift sprints and Space jumps.','O stops the moment for a photograph.'],
   touch:['Push the stick past its ring to sprint.','Walk up to a bike or taxi and tap Ride.',

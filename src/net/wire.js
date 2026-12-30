@@ -29,18 +29,21 @@ export function legacyFrame(data,fleet=false){
 }
 export const LOOKS=['hero','heroHood','heroDenim']
 export const ALPHABET='abcdefghijkmnpqrstuvwxyz23456789'
-export const validRoom=s=>typeof s==='string'&&/^[a-km-np-z2-9]{10}$/.test(s)
+export const validRoom=s=>typeof s==='string'&&/^(?:pkr)?[a-km-np-z2-9]{10}$/.test(s)
 // Count Unicode code points. Keep combining marks on their base letters
 // so names in Devanagari and other scripts can include vowel signs.
 export const validName=s=>typeof s==='string'&&s.trim().length>0&&[...s].length<=16&&/^(?:\p{L}\p{M}*|[\p{Nd} ._-])+$/u.test(s)
 export const validLook=v=>LOOKS.includes(v)||(Number.isInteger(v)&&v>=0&&v<LOOKS.length)
+// What somebody has bought and wears, as one number (src/economy/clothes.js).
+export const validWear=n=>Number.isInteger(n)&&n>=0&&n<512
 export const validSay=n=>Number.isInteger(n)&&n>=0&&n<12
 export const validSky=({hour,weather})=>Number.isFinite(hour)&&hour>=0&&hour<24&&typeof weather==='string'&&Object.hasOwn(presets,weather)
 
 const tau=2*Math.PI,degree=Math.PI/180
 // data/valley.bin header, including the eastern extension. No map download.
 const survey={bounds:[-3649,-4876,13216,6206],wing:[6805,1219,5430]}
-const inMap=(x,z,y)=>margin(survey,x,z)>=0&&y>=-500&&y<=1200
+const lake={bounds:[-5743,-7802,8001,8821]}
+const inMap=(x,z,y,pokhara=globalThis.POKHARA)=>margin(pokhara?lake:survey,x,z)>=0&&y>=-500&&y<=1200
 
 export function encode({x,z,y,heading,speed=0,pitch=0,roll=0,action='idle',ride=null},seq=0){
   const a=ACTIONS.indexOf(action),r=RIDES.indexOf(ride)
@@ -60,13 +63,13 @@ export function encode({x,z,y,heading,speed=0,pitch=0,roll=0,action='idle',ride=
   return v.buffer
 }
 
-export function decode(buffer,withId=false){
+export function decode(buffer,withId=false,pokhara=globalThis.POKHARA){
   const offset=withId?1:0
   if(!(buffer instanceof ArrayBuffer)||buffer.byteLength!==MOVE_BYTES+offset)return null
   const v=new DataView(buffer,offset)
   const x=v.getInt32(2,true)/100,z=v.getInt32(6,true)/100,y=v.getInt32(10,true)/100
   const action=ACTIONS[v.getUint8(20)],ride=RIDES[v.getUint8(21)]
-  if(!action||ride===undefined||!inMap(x,z,y))return null
+  if(!action||ride===undefined||!inMap(x,z,y,pokhara))return null
   return {id:withId?new Uint8Array(buffer)[0]:undefined,seq:v.getUint16(0,true),x,z,y,
     heading:v.getUint16(14,true)*tau/65536,speed:v.getInt16(16,true)/100,
     pitch:v.getInt8(18)*degree,roll:v.getInt8(19)*degree,action,ride}

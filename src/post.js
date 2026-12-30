@@ -77,7 +77,8 @@ export function picture(renderer,camera,small,night={value:0}){
   // The inner picture can be smaller than the canvas; the last pass spreads it out.
   let low=!Q.post,scale=Q.start
   const count=()=>small&&!Q.post?0:Math.min(samples,Q.samples)
-  const frame=new T.WebGLRenderTarget(1,1,{type,samples:count(),depthTexture:low?null:new T.DepthTexture(1,1)})
+  // The depth is copied out of the smoothed picture only for the passes that read it.
+  const frame=new T.WebGLRenderTarget(1,1,{type,samples:count(),resolveDepthBuffer:!low,depthTexture:low?null:new T.DepthTexture(1,1)})
   const soft=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
   const pixel=new T.Vector2(),flat=new T.Camera(),geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
@@ -103,7 +104,7 @@ export function picture(renderer,camera,small,night={value:0}){
     if(low===Q.post||frame.samples!==count()){
       low=!Q.post
       frame.dispose()
-      frame.samples=count()
+      frame.samples=count();frame.resolveDepthBuffer=!low
       frame.depthTexture?.dispose()
       frame.depthTexture=low?null:new T.DepthTexture(1,1)
       uniforms.zbuffer.value=frame.depthTexture
@@ -150,7 +151,7 @@ export function picture(renderer,camera,small,night={value:0}){
     }finally{for(const q of Object.values(records))gl.deleteQuery(q)}
   }
   function render(scene,first,after){
-    uniforms.nearZ.value=camera.near
+    uniforms.nearZ.value=camera.near;uniforms.farZ.value=camera.far
     renderer.setRenderTarget(frame)
     const clear=renderer.autoClear
     if(first){first.render(camera);renderer.autoClear=false}

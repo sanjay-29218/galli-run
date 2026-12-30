@@ -1,5 +1,6 @@
 // Every mapped street near a hand-built place must stay walkable: no step taller than one
 // can climb across it, and none ending in the air. Prints where one is.
+import './ground.mjs'
 import {valley} from './load.mjs'
 import {cityIndex} from '../src/spatial.js'
 import {places} from '../src/places/index.js'

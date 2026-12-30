@@ -14,7 +14,9 @@ import {LENS} from './lens.js'
 import {refusal,slowEnough,chooseVehicle} from './takeover.js'
 import {marketNear} from './dressing.js'
 import {oldTown} from './towns.js'
-
+/*city*/import {fleet as lakeFleet,vehicle,calm,street} from './pokhara/life.js'
+import {keep,lakeKerb,own,bow,narrow} from './pokhara/strip.js'
+/*end*/
 const types={...CARS,moto:{length:2.05,width:.76,wheel:.32},scooter:{length:1.93,width:.76,wheel:.28}}
 // Each variant fits the route envelope of the bike it replaces. Keep
 // wheel radii, kerb weight, cadence and takeover identity with the model.
@@ -22,7 +24,7 @@ const pedal=['roadster','mountain','vendor']
 const motors=['sathi','gorkha','baagh','himal','naag','sathi','baagh','danfe','yak','gorkha']
 for(const [kind,k] of Object.entries(BIKES))if(k.family)
   types[kind]={...(types[k.family]??{length:1.82,width:.76}),...k}
-const fleet=['taxi','taxi','hatch','sedan','jeep','tempo','moto','scooter','moto','scooter','scooter','moto',
+const fleet=/*city*/globalThis.POKHARA?lakeFleet:/*end*/['taxi','taxi','hatch','sedan','jeep','tempo','moto','scooter','moto','scooter','scooter','moto',
   'micro','micro','bus','private','tipper','pickup','van','police'] // compact SUVs share the jeep's place, see candidate()
 // Mostly white, silver and grey, some red and dark blue. All different: no two alike drive together.
 const colours=[0xf7f5f1,0xb42820,0xc3c7ca,0xf1f2ee,0x999f9f,0x254062,0xece9e1,0xb7c3c6,0x5f666a,0xe1ddd3,0x343b40,0xd4d7d8]
@@ -43,7 +45,7 @@ const fabric=[0xb52548,0xeda42f,0x076d69,0x623b81,0xe3c6a1,0x8a302e,0x328697,0xc
 const clip=(n,a,b)=>Math.max(a,Math.min(b,n))
 const angle=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const usable=l=>l.k>=1&&l.k<=3&&l.w>=4
-function shape(kind,x,z,h,colour){
+export function shape(kind,x,z,h,colour){
   const k=types[kind]
   return {kind,name:kind,x,z,heading:h,turn:Math.PI-h,fx:Math.sin(h),fz:-Math.cos(h),colour,
     l:k.length/2,w:k.width/2,hull:BOUNDS[kind],k,bike:!CARS[kind],speed:0,steer:0,spin:0,wait:0}
@@ -114,12 +116,15 @@ const step=.85
 // deliberately retains both directions even on divided carriageways.
 function routing(index,graph,nodes,random,signals){
   const links=new Map(),lanes=[]
+  // Some OSM pedestrian ways have the same encoded width and kind as
+  // through lanes. Their exact geometry remains in the walking graph.
+  const walks=(index.places??[]).filter(p=>p.pedestrian)
   function gather(p){
     links.clear();lanes.length=0
     const incoming=new Map()
     for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++)
       for(const lane of index.lanesIn(Math.floor(p[0]/64)+i,Math.floor(p[1]/64)+j)){
-        if(!usable(lane))continue
+        if(!usable(lane)/*city*/||graph.motor&&!graph.motor[lane.from]/*end*/||lane.k===1&&walks.some(p=>p.pedestrian(lane)))continue
         const {from,to,way}=lane
         for(const sign of [1,-1]){
           if(way&&sign!==way)continue
@@ -193,8 +198,11 @@ function routing(index,graph,nodes,random,signals){
         const d=Math.abs(b.d-s),t=clip((18-d)/13,0,1)
         if(t)off+=(width*.5-k.width*.5-.22-off)*t*t*(3-2*t)
       }
-      out.x=a[0]+d*v.fx+off*v.fz;out.z=a[1]+d*v.fz-off*v.fx;out.v=v
-      return out
+/*city*/      // The closed row of scooters at Lakeside's kerb.
+      if(globalThis.POKHARA)off=keep(index,v.lane,v.a===v.lane.from?1:-1,off,k.width)
+/*end*/      out.x=a[0]+d*v.fx+off*v.fz;out.z=a[1]+d*v.fz-off*v.fx;out.v=v
+/*city*/      if(globalThis.POKHARA&&v.lane.way&&own(v.lane)){out.x=a[0]+d*v.fx;out.z=a[1]+d*v.fz;bow(out,v.fx,v.fz,bike,k.width)}
+/*end*/      return out
     }
     const radius=k.big?5:bike?2:3.4,path=[],q={w:k.width/2,l:k.length/2}
     let prev,remain=0,work=0
@@ -270,7 +278,10 @@ function routing(index,graph,nodes,random,signals){
     const n=nodes[a.v.a],along=(a.x-n[0])*e.fx+(a.z-n[1])*e.fz
     const more=yield* plan(e,along,path.k,p,path.bike,parked,0,{columns:path.columns,phase:path.phase,since:path.since+at*step})
     if(!more||more.length<least)return
-    const b=more[0]
+/*city*/    // A blocked road can cut a retry back to the same junction.
+    // Keep looking for an earlier turn that actually leaves the view.
+    if(globalThis.POKHARA&&(more.at(-1).x-p[0])**2+(more.at(-1).z-p[1])**2<161**2)return
+/*end*/    const b=more[0]
     if((a.x-b.x)**2+(a.z-b.z)**2>.3**2||a.fx*b.fx+a.fz*b.fz<.99)return
     const long=path.slice(0,at).concat(more),join=more.find(q=>q.merge)?.merge
     for(const m of new Set(more.map(q=>q.merge)))if(m)m.at+=at
@@ -304,7 +315,8 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
   const post=scene?trafficPost(scene,assets.models??assets,uniforms,index,signals):null
   let origin,lanes,local,planner,main,serial=0,clock=0,horn=0,bodies=null,clutter=null,parking=0,longer=null
   let arrivingUntil=0,lastJob,hub,entries,through=[]
-  const visible=(x,z,p,yaw)=>{
+/*city*/  let shore=[]
+/*end*/  const visible=(x,z,p,yaw)=>{
     const dx=x-p[0],dz=z-p[1]
     return dx*dx+dz*dz<161**2&&dx*Math.sin(yaw)-dz*Math.cos(yaw)>-12
   }
@@ -329,7 +341,9 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
     origin=p.slice();lanes=roads.gather(p);routes.length=0;planner=longer=null
     local=lanes.filter(({a,d})=>d>8&&Math.hypot(nodes[a][0]-p[0],nodes[a][1]-p[1])<75)
     local.sort((a,b)=>b.lane.k-a.lane.k||b.d-a.d)
-    main=lanes.some(({a,lane})=>lane.k>=2&&lane.w>=6&&Math.hypot(nodes[a][0]-p[0],nodes[a][1]-p[1])<95)
+/*city*/    // On Lakeside's street most of the traffic is on that street.
+    if(globalThis.POKHARA)shore=street(...p)?lanes.filter(({a,b})=>street(...nodes[a])&&street(...nodes[b])):[]
+/*end*/    main=lanes.some(({a,lane})=>lane.k>=2&&lane.w>=6&&Math.hypot(nodes[a][0]-p[0],nodes[a][1]-p[1])<95)
     // Start on inbound main roads outside the no-pop radius. Intersect
     // each directed link with the 168 m circle, even on very long links.
     through.length=0
@@ -365,7 +379,7 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
       }
     }
     const palette=car.bike?bikes:paints[car.kind]??colours
-    car.colour=car.kind==='taxi'?palette[!small&&serial%3===1?1:0]:fresh(palette,'colour',same)
+    car.colour=car.kind==='taxi'?/*city*/globalThis.POKHARA&&serial%4===2?0xc62a1d:/*end*/palette[!small&&serial%3===1?1:0]:fresh(palette,'colour',same)
     if(car.colour==null&&car.bike)car.colour=fresh(palette,'colour',nearby.filter(o=>o.kind===car.kind))
     if(car.colour==null)return false
     if(!small&&car.kind==='private'&&car.colour===paints.private[1])car.schoolBus=true
@@ -472,12 +486,13 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
   }
   function roadside(p,yaw,first,player){
     const e=!parking&&local.length?local[Math.floor(random()*Math.min(6,local.length))]:pick(lanes)
-    if(e.d<7||e.lane.w<4.5)return
+    if(e.d<7||e.lane.w<4.5/*city*/||globalThis.POKHARA&&(narrow(...nodes[e.a])||narrow(...nodes[e.b]))/*end*/)return
     const kind=!parking?'taxi':pick(['taxi','taxi','hatch','sedan','suv','jeep','van']),k=CARS[kind]
     const at=3+random()*(e.d-6),off=e.lane.way&&e.lane.w>=7?e.lane.w*.5-k.width*.5-.13:Math.max(e.lane.w*.5-.65,left(e.lane,false)+k.width/2+1.45)
     const x=nodes[e.a][0]+at*e.fx+off*e.fz,z=nodes[e.a][1]+at*e.fz-off*e.fx
     if((x-p[0])**2+(z-p[1])**2>130**2||!first&&(visible(x,z,p,yaw)||inShot(x,z,p,yaw)))return
-    const car=shape(kind,x,z,Math.atan2(e.fx,-e.fz))
+/*city*/    if(globalThis.POKHARA&&lakeKerb(e.lane,e.a===e.lane.from?1:-1))return // the scooters stand there
+/*end*/    const car=shape(kind,x,z,Math.atan2(e.fx,-e.fz))
     if(blocked(index,car)||streetHit(car)||walkingHit(car)||index.parkedProps?.some(o=>intersects(car,o,.2))||cars.some(o=>intersects(car,o,1))||player&&intersects(car,player,2))return
     for(const t of [-.7,0,.7])if(marketNear(x+car.fx*car.l*t,z+car.fz*car.l*t,null,car.w+.25))return
     const hit=index.nearest(x,z)
@@ -488,7 +503,7 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
   }
   function *candidate(p,yaw,share){
     const entry=entries.length&&random()<share?pick(entries):null
-    const e=entry?.e??pick(local.length&&random()<.24?local:lanes)
+    const e=entry?.e??/*city*/(globalThis.POKHARA&&shore.length&&random()<.8?pick(shore):null)??/*end*/pick(local.length&&random()<.24?local:lanes)
     if(!e||e.d<2)return
     const major=e.lane.w>=6&&e.lane.k>=2
     if(!major&&random()<.35)return
@@ -500,7 +515,8 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
     const at=entry?.at??random()*e.d
     const x=nodes[e.a][0]+e.fx*at,z=nodes[e.a][1]+e.fz*at
     if((x-p[0])**2+(z-p[1])**2>193**2)return
-    const path=yield* roads.plan(e,at,CARS[kind]??types.moto,origin,!CARS[kind],cars.filter(c=>c.parked).concat(still),yaw,null,hub&&(hub.rush||share>.5))
+/*city*/    if(globalThis.POKHARA)kind=vehicle(kind,x,z,random())
+/*end*/    const path=yield* roads.plan(e,at,CARS[kind]??types.moto,origin,!CARS[kind],cars.filter(c=>c.parked).concat(still),yaw,null,hub&&(hub.rush||share>.5))
     if(path){
       const route={kind,path}
       routes.push(route)
@@ -530,7 +546,10 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
     // valid lane through a crowded quarter can fill the whole fleet.
     if(!(first&&busy)&&clock<(route.next??0))return
     if(visible(path.at(-1).x,path.at(-1).z,p,yaw))return
-    // On arrival, spread the first wave along the inbound and outbound
+/*city*/    // A short route behind the camera can strand a bus in the road
+    // as soon as the player turns. Keep exits outside the full viewing circle.
+    if(globalThis.POKHARA&&(path.at(-1).x-p[0])**2+(path.at(-1).z-p[1])**2<161**2)return
+/*end*/    // On arrival, spread the first wave along the inbound and outbound
     // arms. After that, all additions use the ordinary visibility test.
     if(queue){
       const g=path.gates.find(g=>g.h===hub&&g.j!==hub.go)
@@ -575,7 +594,10 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
     }
     const a=path[n]
     if((a.x-p[0])**2+(a.z-p[1])**2>Math.min(198,range-2)**2||!seeded&&(!first||arriving)&&visible(a.x,a.z,p,yaw))return
-    let use=kind
+/*city*/    // Services on an unsignalled road share a single
+    // entry gap. Leave room for a long coach to get up to speed.
+    if(globalThis.POKHARA&&!first&&!hub&&clock-a.v.history.time<(path.k.big?4:2))return
+/*end*/    let use=kind
     if(!queue&&repeats(kind,a)){
       use=kind==='moto'?'scooter':kind==='scooter'?'moto':kind==='hatch'?'taxi':kind==='sedan'?'hatch':kind==='suv'?'sedan':kind==='micro'&&!path.gates.some(g=>!g.h)?'van':
         kind==='pickup'?'police':kind==='police'?'pickup':null
@@ -656,8 +678,8 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
     else if(peak&&!small&&level>=2)factor=hub&&!arterial?1:hub&&level===2?1.67:main?1.35:1
     const rush=arterial&&peak&&level>=1
     const dark=hour>=22||hour<5
-    const desired=small?Math.round(base*factor*portion('traffic',true)):rush?(level===1?48:Q.traffic>1?140:110):
-      arterial&&dark&&level>=2?25:Math.round(base*factor*portion('traffic',small))
+    const desired=small?Math.round(base*factor/*city*/*(globalThis.POKHARA?calm(...p,hour):1)/*end*/*portion('traffic',true)):rush?(level===1?48:Q.traffic>1?140:110):
+      arterial&&dark&&level>=2?25:Math.round(base*factor/*city*/*(globalThis.POKHARA?calm(...p,hour):1)/*end*/*portion('traffic',small))
     if(hub)hub.rush=rush
     if(first&&rush)signals.update(clock,null,events)
     // Spend the extra rush-hour capacity on traffic that passes the player.
@@ -721,7 +743,9 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
         }
         longer=null
       }
-      for(let i=0;i<(warm?12:3)&&parking<(small?4:10);i++)roadside(p,yaw,warm,player)
+      // As many tries in a second at 144 pictures as at 60; never more in one than at 60.
+      const tries=n=>Math.min(n/60,Math.max(1,Math.ceil(n*dt-.01)))
+      for(let i=0;i<(warm?12:tries(180))&&parking<(small?4:10);i++)roadside(p,yaw,warm,player)
       if(active<desired){
         // Keep route-building work proportional to elapsed simulation time.
         // At high refresh rates five chunks per frame swamp the main thread.
@@ -743,7 +767,7 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
         }
         let bikes=0
         if(busy)for(const c of cars)if(!c.parked&&c.bike)bikes++
-        for(let i=0;i<(warm&&busy?160:warm&&main&&!hub&&who?64:8)&&routes.length&&active<desired;i++){
+        for(let i=0;i<(warm&&busy?160:warm&&main&&!hub&&who?64:tries(480))&&routes.length&&active<desired;i++){
           const before=cars.length
           const route=pick(through.length&&random()<share?through:routes)
           if(busy&&route.path.bike&&bikes>=desired*(rush?.45:.5))continue
@@ -757,9 +781,13 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
     for(let i=0,n=Math.ceil(dt/.055);i<n;i++){
       clock+=dt/n
       signals.update(clock,who?.kind==='walk'?null:player,events)
-      for(const car of cars){
+      if(cars.length>atX.length){atX=new Float64Array(cars.length*2);atZ=new Float64Array(cars.length*2)}
+      for(let k=0;k<cars.length;k++){atX[k]=cars[k].x;atZ[k]=cars[k].z}
+      for(let k=0;k<cars.length;k++){
+        const car=cars[k]
         if(car.kick&&!car.taking)scrub(car,dt/n,player)
         if(!car.parked)move(car,dt/n,player,who,p,yaw)
+        atX[k]=car.x;atZ[k]=car.z
       }
     }
     // Keep simulating the full fleet. Only send distant bodies to the
@@ -783,6 +811,9 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
     post?.(p)
   }
   const probe={},other={},neighbours=[]
+  // Where every car of `cars` stands, in step with it: each asks for its neighbours among all
+  // the others, and two flat lists answer that far sooner than 140 large objects.
+  let atX=new Float64Array(256),atZ=new Float64Array(256)
   // Shared scratch for hoisted watch() to avoid per-car closure allocations in move().
   let wClear=24,wLeader=0,wStop=null
   function watchCar(c,path,i,last,speed,reach,o){
@@ -912,7 +943,9 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
     for(let end=path.length-2;end>start+8;end-=3){
       const a=path[end],lane=a.v.lane
       if(!lane||path.gates.some(g=>Math.abs(g.i-end)*step<c.l+8))continue
-      const d=(a.x-lane.a[0])*a.fz-(a.z-lane.a[1])*a.fx
+/*city*/      // Where scooters take the lake-side kerb, whoever stops closes a lane.
+      if(globalThis.POKHARA&&own(lane)&&(lane.w<12||lakeKerb(lane,a.v.a===lane.from?1:-1)))continue
+/*end*/      const d=(a.x-lane.a[0])*a.fz-(a.z-lane.a[1])*a.fx
       const offset=lane.w/2-c.w-.12-d
       if(offset<-.2||offset>4.5||lane.w<2*c.w+2.3)continue
       const n=Math.max(8,Math.ceil(Math.max(c.l*2.6,offset*4)/step)),begin=end-n
@@ -928,7 +961,19 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
         arc.push(q);prev=q
       }
       if(arc.length!==n)continue
-      const route=path.slice(0,begin+1).concat(arc)
+/*city*/      // Keep the approach to a reserved bay open. A bike follows
+      // the kerb for some distance before it starts its parking turn.
+      if(globalThis.POKHARA&&cars.some(o=>{
+        if(o===c||!o.berth||o.parked)return false
+        const bay=arc.at(-1)
+        for(let j=Math.floor(o.i);j<=o.berth;j++){
+          const q=o.path[j]
+          if(Math.abs(bay.x-q.x)+Math.abs(bay.z-q.z)>18)continue
+          if(intersects(bay,{...q,l:o.l,w:o.w,hull:o.hull},.45))return true
+        }
+        return false
+      }))continue
+/*end*/      const route=path.slice(0,begin+1).concat(arc)
       c.path=Object.assign(route,{gates:path.gates.filter(g=>g.i<begin),k:path.k,bike:path.bike})
       c.berth=end
       return
@@ -1028,12 +1073,13 @@ export function createTraffic(scene,assets,uniforms,index,graph,nodes,small,preb
     // Reuse this broad phase for the swept box. Its minimum range
     // includes the longest bus, its overhang and a full movement step.
     neighbours.length=0
-    for(let idx=0;idx<cars.length;idx++){
+    const cx=c.x,cz=c.z,total=cars.length
+    for(let idx=0;idx<total;idx++){
+      if(!(Math.abs(cx-atX[idx])<radius&&Math.abs(cz-atZ[idx])<radius))continue
       const o=cars[idx]
-      if(o!==c&&Math.abs(c.x-o.x)<radius&&Math.abs(c.z-o.z)<radius){
-        neighbours.push(o)
-        watchCar(c,path,i,last,speed,reach,o)
-      }
+      if(o===c)continue
+      neighbours.push(o)
+      watchCar(c,path,i,last,speed,reach,o)
     }
     // Dropped loads use the same swept stop and detour as parked cars.
     if(index.parkedProps)for(const o of index.parkedProps)if(Math.abs(c.x-o.x)<radius&&Math.abs(c.z-o.z)<radius){

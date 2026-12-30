@@ -1,12 +1,14 @@
-import {instruments} from './music.js'
+import {festivalSounds} from './events/drums.js'
 // A small sample bank, synthesised in the load worker. All times are in seconds.
+import {contacts} from './contact-sound.js'
+import {buildPipes} from './engine-bank.js'
 export const rate=16000
 const tau=2*Math.PI
 export const rnd=(a,b)=>a+Math.random()*(b-a)
 const sin=x=>Math.sin(tau*x)
 export const clamp=x=>Math.max(0,Math.min(1,x))
 // Returns every sound as raw samples, so a worker can prepare them off the main thread.
-export function bank(){
+function generators(){
   const clips={}
   function make(name,len,fn){
     const data=clips[name]=new Float32Array(Math.round(len*rate))
@@ -23,7 +25,6 @@ export function bank(){
   }
   const empty=(key,len)=>make(key,len,()=>0)
   const noise=()=>rnd(-1,1)
-  make('air',2,noise)
   // A resonant noise burst, with independent grain and body.
   function dust(d,s,l,f,q,a,decay){
     let x=0,y=0
@@ -38,6 +39,11 @@ export function bank(){
     add(d,s,.22,t=>a*Math.exp(-24*t)*(sin(f*t+1.1*(1-Math.exp(-50*t)))+.32*sin(f*2.23*t)))
     dust(d,s,.14,830,.6,a,32)
   }
+  return {clips,make,add,noise,empty,dust,knock}
+}
+export function bank(full=true){
+  const {clips,make,add,noise,empty,dust,knock}=generators()
+  make('air',2,noise)
   for(const [key,f,a] of [['tap',520,.35],['stamp',116,1],['mount',190,.65],['dismount',132,.6],['kick',80,.9]]){
     const d=empty(key,.86)
     knock(d,0,f,a)
@@ -48,15 +54,25 @@ export function bank(){
   }
   // Voiced harmonics concentrated around two vowel formants.
   function vowel(d,s,l,f,a,F,G,bend){
+    const partials=new Float64Array(18)
+    let last=0
     for(let h=1;h<18;h++){
       const k=a*(.32/h+Math.exp(-(((h*f-F)/160)**2))+.46*Math.exp(-(((h*f-G)/230)**2)))
-      if(k<.009)continue
-      add(d,s,l,t=>k*sin(.5*t/l)*sin(h*(f*t+bend*t*(1-t/l)+.026*sin(5*t))),.03)
+      if(k>=.009){partials[h]=k;last=h}
     }
+    // Each harmonic shares the same bend and envelope. Use the sine
+    // recurrence so the worker only computes the phase once per sample.
+    add(d,s,l,t=>{
+      const phase=tau*(f*t+bend*t*(1-t/l)+.026*sin(5*t)),twice=2*Math.cos(phase)
+      let prev=0,now=Math.sin(phase),sum=0
+      for(let h=1;h<=last;h++){
+        sum+=partials[h]*now
+        const next=twice*now-prev
+        prev=now;now=next
+      }
+      return sin(.5*t/l)*sum
+    },.03)
   }
-  // Phase-locked crank harmonics keep gear changes audible below the
-  // recorded engine's mechanical noise.
-  make('moto',.6,t=>.18*sin(40*t)+.41*sin(80*t)+.14*sin(120*t))
   // Stand-ins until the recordings arrive: an engine at forty strokes a second, a street heard
   // through a wall, a horn and struck metal.
   const engine=empty('engine',1.2),murmur=empty('murmur',4.3)
@@ -68,7 +84,6 @@ export function bank(){
   for(let i=0;i<70;i++)dust(murmur,rnd(0,4.3),rnd(.3,1.2),rnd(140,900),.9,.12,1.6)
   add(empty('hoot',.6),0,.55,t=>.2*(sin(405*t)+sin(508*t)+.5*sin(812*t)+.4*sin(1015*t)+.25*sin(1520*t)),.02)
   add(empty('strike',2.6),0,2.5,t=>.3*(Math.exp(-2.2*t)*sin(620*t)+.6*Math.exp(-3.5*t)*sin(1301*t)+.4*Math.exp(-6*t)*sin(2110*t)),.002)
-  make('turbo',1,t=>.32*sin(1380*t+.24*sin(7*t))+.07*sin(2763*t))
   make('turbine',2,t=>.19*sin(720*t+.11*sin(6*t))+.09*sin(1451*t)+.054*sin(2840*t)+.26*noise())
   for(const [key,f] of [['doorOpen',212],['doorClose',81],['heliDoor',117],['camera',510],['passengerIn',105],['passengerOut',183]]){
     const d=empty(key,.79),s=key==='camera'?.072:key==='heliDoor'?.57:.19
@@ -139,8 +154,9 @@ export function bank(){
   }
   const cheer=empty('cheer',3.2)
   for(let i=0;i<68;i++)vowel(cheer,rnd(0,1.6),rnd(.52,1.54),rnd(143,357),.03,625,1290,38)
-  instruments(empty,add,dust)
+  festivalSounds({empty,add,dust})
   title(empty,add,dust)
+  if(full)Object.assign(clips,driveAndFight())
   return clips
 }
 
@@ -177,4 +193,35 @@ function title(empty,add,dust){
     },.064)
     dust(menu,s,l,bow?1300:2600,.66,.073,3)
   }
+}
+
+// The normal worker builds these only when Play starts the audio device.
+// A single call to bank() still prepares everything for offline rendering.
+export function driveAndFight(){
+  const {clips,make,add,noise,empty,dust,knock}=generators()
+  const spool=empty('spool',1.8),wheel=empty('freewheel',1.3)
+  for(let j=0;j<32;j++)dust(spool,j*.056,.23,rnd(850,1250),.23,.22,6)
+  make('mesh',1,t=>.26*sin(780*t+.17*sin(4*t))+.14*sin(1560*t+.32*sin(3*t))+.16*noise())
+  for(let j=0;j<72;j++)dust(wheel,j*1.3/72,.014,rnd(1900,2700),.45,rnd(.32,.6),176)
+  const ratchet=empty('ratchet',.33),spring=empty('spring',.39),stop=empty('stop',.47)
+  for(let i=0;i<5;i++)dust(ratchet,.027*i,.054,1450-i*94,.46,.6,76)
+  knock(ratchet,.14,206,.39)
+  for(const t of [0,.102]){
+    dust(spring,t,.25,113,.45,1.1,21)
+    dust(spring,t,.145,612,.75,.29,34)
+  }
+  for(let i=0;i<5;i++){
+    const t=.023*i+.012*i*i
+    dust(stop,t,.142,135-i*14,.39,1.24-.18*i,29)
+    dust(stop,t,.067,514-i*23,.65,.52-.08*i,37)
+  }
+  const coil=empty('coil',1.7)
+  for(let i=0;i<48;i++){
+    dust(coil,i*1.7/48,.21,rnd(260,385),.19,.22,8)
+    dust(coil,i*1.7/48,.17,rnd(470,590),.22,.12,11)
+  }
+  add(coil,0,1.7,t=>.082*sin(314*t+.44*sin(3.2*t))+.051*sin(628*t+.28*sin(6.3*t)))
+  contacts(empty,rate,rnd)
+  buildPipes(clips,rnd)
+  return clips
 }

@@ -16,9 +16,22 @@ function reflex(w,v){
   return Math.random()<.42*k?9:k*(.36+.42*Math.random())
 }
 
+// The shortest way out from the front or the flank of a slow vehicle that needs this spot.
+const push=[0,0]
+function nudged(x,z,p,rider,clear,out){
+  const [u,v]=rider.dir,dx=x-p[0],dz=z-p[1],along=dx*u+dz*v,lat=dz*u-dx*v
+  const l=rider.length*.5+.15,w=rider.width*.5+.15
+  if(along<-l||along>l+rider.speed*.7||Math.abs(lat)>w)return false
+  const side=lat<0?-1:1
+  const ways=[[w-side*lat,-v*side,u*side],[w+side*lat,v*side,-u*side],[l-along,u,v],[l+along,-u,-v]]
+  if(rider.speed<.3)ways.sort((a,b)=>a[0]-b[0])
+  for(const [,a,b] of ways)if(clear(x+a*.25,z+b*.25)){out[0]=a;out[1]=b;return true}
+  return false
+}
+
 // Pick a shoulder once, using the real position after crowd separation.
 // Don't choose a path across a vendor, the kerb, or the other escapee.
-export function avoid(w,p,dt,rider,combat,passing,clear,warned){
+export function avoid(w,p,dt,rider,combat,passing,clear,warned,beyond){
   const off=w.off2??=[0,0]
   if(w.newPose){w.sees=null;w.jump=w.yieldSpeed=w.rest=0;w.escape=null;off[0]=off[1]=0}
   const x=w.pos[0]+off[0]+(w.shove?.[0]||0),z=w.pos[1]+off[1]+(w.shove?.[1]||0)
@@ -54,6 +67,9 @@ export function avoid(w,p,dt,rider,combat,passing,clear,warned){
     const dir=w.escape
     dx=dir[0];dz=dir[1];speed=Math.min(4.55,2.5+(rider?.speed??0)*.32)
     w.rest=.65
+  }else if(beyond&&!w.reaction&&nudged(x,z,p,rider,beyond,push)){
+    // The player's own vehicle creeps up or stops on someone: they make room at once.
+    dx=push[0];dz=push[1];speed=1.7+rider.speed;w.rest=.45;w.yieldSpeed=Math.max(1.2,w.yieldSpeed||0);clear=beyond
   }else if(car){
     const side=(z-car.z)*car.fx-(x-car.x)*car.fz<0?-1:1
     for(const s of [side,-side]){

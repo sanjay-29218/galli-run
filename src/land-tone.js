@@ -1,4 +1,5 @@
-// What grows in the open land and in which colours, for this city.
+/*city*/import './pokhara/land-tone.js'
+/*end*/// What grows in the open land and in which colours, for this city.
 //
 // These are the winter fields of Kathmandu. Another city on the same engine puts
 // its own values in `globalThis.galliLand` before this file runs; whatever it

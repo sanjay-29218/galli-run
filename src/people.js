@@ -1,5 +1,13 @@
+import {groom} from './characters/hair.js'
+import {surfaces} from './characters/surfaces.js'
+import {fabric} from './skin.js'
+import {finish} from './characters/finish.js'
+import {accessories} from './characters/accessories.js'
+import {defaults,encodeStyle,decodeStyle} from './characters/profile.js'
+import {chair} from './places/tu-cricket.js'
 import {poseInWater} from './swim-pack.js'
-import {Q} from './quality.js'
+/*city*/import {packed} from './pokhara/life.js'
+/*end*/import {Q} from './quality.js'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {receiveCityShadows} from './sunlight.js'
@@ -18,6 +26,7 @@ import {rider,transfer} from './rider.js'
 import {streetObstacles,streetObstacleHit} from './streets-edge.js'
 import {helmet} from './runner-seats.js'
 import {dress,wardrobe,packCloth} from './skin.js'
+import {closet} from './economy/clothes.js'
 import {gait} from './gait.js'
 
 const TAU=Math.PI*2,PELVIS='Bip01_Pelvis'
@@ -36,9 +45,8 @@ export function face(person,emotion,strength=1,seconds=1.5){
   else cues.set(pose,{emotion,strength:clamp(strength,0,1),seconds,t:0})
 }
 export const heroes=[
-  {id:'hero',name:'Crimson track jacket',animation:'male'},
-  {id:'heroHood',name:'Black hoodie',animation:'female'},
-  {id:'heroDenim',name:'Charcoal jacket',animation:'male'}
+  {id:'hero',name:'पुरुष · Man',animation:'male'},
+  {id:'heroHood',name:'महिला · Woman',animation:'female'}
 ]
 
 function inPlace(clip){
@@ -282,36 +290,40 @@ function contacts(scene,capacity){
 }
 const soles=bone=>['L','R'].map(s=>[bone(s+'_Foot'),bone(s+'_Toe0')])
 
-export async function warmCourier(art,renderer,nextFrame){
+export async function warmCourier(art,renderer,nextFrame,id='hero'){
   await nextFrame()
-  const model=await art.loadModel('heroHD')
-  let map,coat
+  const model=await art.loadModel(id+'HD')
+  const parts={},maps=new Set()
   model.scene.traverse(o=>{
     if(!o.isSkinnedMesh)return
-    if(o.material.map)map=o.material.map
-    else coat=o.geometry
+    parts[o.material.name]=o
+    for(const map of [o.material.map,o.material.emissiveMap])if(map)maps.add(map)
   })
-  map.anisotropy=8
-  await upload2DTexture(renderer,map,nextFrame)
-  art.models.courierDetail={map,coat}
+  for(const map of maps){
+    map.anisotropy=8
+    await upload2DTexture(renderer,map,nextFrame)
+  }
+  art.models[id+'Detail']=parts
 }
 
-export function hero(scene,models,uniforms,animations='male',choice=animations==='female'?'heroHood':'hero'){
+export function hero(scene,models,uniforms,animations='male',choice=animations==='female'?'heroHood':'hero',friend=false){
   const model=clone(models[choice].scene)
-  const jacketDye=new T.Color(),meshes=dress(model,uniforms,true,jacketDye),eyes=meshes.filter(o=>o.morphTargetInfluences)
-  const jacket=choice==='hero'&&meshes.find(m=>/body/.test(m.material.name))
-  const portrait=jacket&&eyes[0]?.material.userData.portrait
+  const female=choice==='heroHood'||animations==='female'
+  const jacketDye=new T.Color(),finishLook=finish(female)
+  jacketDye.avatar=finishLook
+  const suit=surfaces(model,uniforms,female,finishLook,jacketDye,fabric)
+  const {meshes}=suit,eyes=meshes.filter(o=>o.morphTargetInfluences)
   const expressions=eyes.flatMap(o=>Object.entries(o.morphTargetDictionary).map(([name,index])=>({
     values:o.morphTargetInfluences,index,
     mode:/EyeBlink/.test(name)?0:/Squint/.test(name)?1:/Smile/.test(name)?2:/Jaw/.test(name)?3:4
   })))
   wardrobe(model,meshes,choice,uniforms)
+  const straps=meshes.at(-1)
   for(const o of meshes)o.frustumCulled=false
-  const female=choice==='heroHood'||animations==='female'
   const clips=models[female?'female':animations].animations
   const bone=n=>model.getObjectByName('Bip01_'+n)
   const pelvis=bone('Pelvis'),spine=bone('Spine2'),neck=bone('Neck'),head=bone('Head')
-  const emote=expression(head,expressions)
+  const emote=expression(head,expressions.length?expressions:null)
   const solve=feet(model,bone),strap=strapGesture(model,bone),touch=pilgrim(model,bone)
   const pack=models.bag.scene.clone()
   pack.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.material=receiveCityShadows(o.material.clone(),uniforms);if(Q.rich)packCloth(o.material)}})
@@ -336,8 +348,26 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
     const geo=new T.BufferGeometry().setIndex(idx)
     for(const [k,a] of Object.entries({position:pos,normal,color}))geo.setAttribute(k,new T.Float32BufferAttribute(a,3))
     shell=new T.Mesh(geo,receiveCityShadows(new T.MeshStandardMaterial({vertexColors:true,roughness:.29,side:T.DoubleSide}),uniforms))
-    shell.frustumCulled=false;head.attach(shell);shell.visible=false
+    shell.userData.personal=true;shell.frustumCulled=false;head.attach(shell);shell.visible=false
   }
+  // Bought clothes (src/economy/clothes.js), measured while the model still stands as it was made.
+  const dressed=closet(model,meshes,jacketDye,uniforms,female)
+  const extras=accessories(head,uniforms,female)
+  const cut=finishLook.u.cut.value
+  const hair=groom(model,uniforms,female,finishLook)
+  let cameraRange=0
+  const detailKey=choice+'Detail'
+  let profile,style,topi=false,covered=false
+  function customise(code){
+    if(code===style)return
+    profile=decodeStyle(code);style=code
+    finishLook.change(profile);extras.change(profile)
+    const size=profile.build-1
+    model.scale.set(1+.052*size,1+.023*(profile.height-1),1+.062*size)
+    holder.visible=straps.visible=!!profile.bag
+    extras.hat(profile.cap&&!topi&&!covered)
+  }
+  customise(encodeStyle(defaults(choice)))
   const root=new T.Group();scene.add(root)
   const mount=rider(root,model,models,uniforms)
   const shadows=contacts(root,1),shoes=soles(bone)
@@ -351,16 +381,17 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
   let blend=0,fast=0,rush=0,phase=0,yaw=null,look=0,prev=0,lean=0,clock=0,blink=2.4
   let idle=0,lastX,lastZ,turnStep=0,pivotTime=1,lead=1,strapWeight=0,stairY
   const perform=expressivePose(model,bone,female,undefined,choice)
+  const leftElbow=bone('L_Forearm'),rightElbow=bone('R_Forearm')
+  const arms=[[bone('L_UpperArm'),-1],[bone('R_UpperArm'),1]],forward=new T.Vector3(0,0,1)
+  const swing=new T.Quaternion(),frame=new T.Quaternion(),torso=new T.Quaternion()
   let combat,stroke,below=false
   const update=(p,level,heading,speed,dt,ride,cameraYaw=heading,ground,airborne,fight,shoulder,gesture=local,bath)=>{
     if(bath?.water){ground=null;gesture=null}
     if(typeof level==='function'){ground=level;level=ground(...p)}
-    if(portrait&&models.courierDetail){
-      const {map,coat}=models.courierDetail
-      jacket.geometry=coat
-      portrait.map.value=map
-      portrait.mix.value=Math.min(1,portrait.mix.value+dt*2.8)
-    }
+    const detail=!friend&&cameraRange<(Q.name==='ultra'?13:7)&&Q.hd&&models[detailKey]
+    const lod=detail?0:friend||!Q.rich||cameraRange>12?2:1
+    suit.update(detail,dressed)
+    straps.geometry=straps.userData.levels[lod]
     if(fight?.dead?.frozen===model)return
     shadows([],0)
     perform(null)
@@ -432,6 +463,18 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
     emote(update,dt,clock,-look*.24,fight?.dead?'pain':fight?'anger':null,Math.max(.065,1-Math.abs(blink+.055)/.073),fast,blend)
     neck.rotateX(-look*.23);head.rotateX(-look*.48)
     idle=ride||speed>.18||pivot>.15?0:idle+dt
+    if(!ride&&!gesture&&!fight&&!bath?.water){
+      // The clips were recorded for a stockier suit. Let the arms hang closer
+      // to these bodies, about the axis the figure is facing along.
+      const relaxed=1-blend,hang=(female?.012:.11)*(relaxed+.45*blend)
+      for(const [arm,sign] of arms){
+        swing.setFromAxisAngle(forward,sign*hang);arm.parent.getWorldQuaternion(frame)
+        model.getWorldQuaternion(torso);frame.premultiply(torso.invert())
+        arm.quaternion.premultiply(swing.premultiply(torso.copy(frame).invert()).multiply(frame))
+      }
+      leftElbow.rotateZ(relaxed*.15)
+      rightElbow.rotateZ(relaxed*.11)
+    }
     const breath=Math.sin(clock*1.65)
     spine.rotateZ(.012*breath*(1-blend))
     lean+=(clamp((speed-prev)/(dt||1)*.006,-.09,.14)-lean)*k;prev=speed
@@ -446,7 +489,7 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
       const cycle=idle%16
       const adjust=T.MathUtils.smoothstep(cycle,4.2,5.03)*(1-T.MathUtils.smoothstep(cycle,5.72,6.38))
       strapWeight+=(adjust-strapWeight)*k
-      if(!gesture&&strapWeight>.001){
+      if(profile.bag&&!gesture&&strapWeight>.001){
         spine.rotateZ(.055*strapWeight);head.rotateZ(.18*strapWeight)
         strap(strapWeight)
       }
@@ -456,6 +499,10 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
     }
     const bike=!taxi&&(ride||move?.r)
     if(shell)shell.visible=!!bike&&Q.rich&&!mount.inside&&(bike.family??bike.kind)!=='cycle'&&!head.children.some(o=>o!==shell&&o.isMesh&&o.visible)
+    covered=!!shell?.visible||topi
+    extras.hat(!!profile.cap&&!covered)
+    cut.z=covered||profile.cap?1:0
+    hair(profile.hair,lod,bath?.water||bath?.pull,cut.z||mount.inside)
     mount(bike,dt,move)
     if(bath?.water&&poseInWater&&!stroke)stroke=poseInWater(model,bone,meshes)
     if(stroke){
@@ -469,7 +516,7 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
     if(bath?.water)return
     if(fight&&!ride){
       root.rotation.y=facing(yaw=heading)
-      combat??=fightingPose(model,female)
+      combat??=fightingPose(model,female,true)
       if(fight.dead){
         const d=fight.dead,t=T.MathUtils.smoothstep(d.t,0,d.fall)
         root.rotation.y=facing(d.yaw+d.turn*t);root.position.y=d.y
@@ -481,25 +528,34 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
     if(taxi)body.door(move)
     else if(!bike)body.leap(airborne,dt)
     if(shoulder&&!ride&&!move){
-      combat??=fightingPose(model,female)
+      combat??=fightingPose(model,female,true)
       combat.shoulder(shoulder)
     }
     solve(ground,level,dt,yaw,bike||(airborne??(ground&&level-ground(...p)>.13)),lift)
     if(gesture){
-      perform(gesture)
+      const place=gesture.name==='sit'&&chair(...p)
+      if(place){
+        const t=gesture.weight
+        root.rotation.y=facing(yaw+angleTo(place.yaw,yaw)*t)
+        root.position.x+=(place.at[0]-p[0])*t
+        root.position.z+=(place.at[1]-p[1])*t
+        root.updateMatrixWorld(true)
+        perform({...gesture,name:'chair'})
+      }else perform(gesture)
     }else if(!bike&&!taxi)touch(p,level,yaw,dt,!airborne&&speed>.12&&speed<4.3&&travel>0)
     if(!bike&&!taxi&&!airborne){
       for(const [,toe] of shoes)toe.updateWorldMatrix(true,false)
       shadows(shoes,level)
     }
   }
-  update.show=(on,ride)=>{
+  update.show=(on,ride,range=0)=>{
+    cameraRange=range
     const own=!on&&mount.close?.(ride)
     mount.inside=!!own
-    root.visible=on||!!own;head.scale.setScalar(own?.001:1);holder.visible=!own
+    root.visible=on||!!own;head.scale.setScalar(own?.001:1);holder.visible=straps.visible=!!profile.bag&&!own
     return !!own
   }
-  update.kit={jacketDye,head,neck,rack:model.parent}
+  update.kit={customise,get style(){return style},jacketDye,head,neck,bag:holder,machine:mount.machine,rack:model.parent,undress:dressed.dispose,wear(n,remote){dressed.wear(n,remote);topi=!!(n&96);this.tailored=n}}
   update.eye=mount.eye;update.close=mount.close
   update.warmBikes=mount.warmBikes
   return update
@@ -692,7 +748,7 @@ function createClipPlayer(rig,compiledClips){
     }
   }
 }
-function placeRoot(root,x,y,z,rotY){
+export function placeRoot(root,x,y,z,rotY){
   const p=root.position
   if(p.x===x&&p.y===y&&p.z===z&&root._rotY===rotY)return
   p.x=x;p.y=y;p.z=z;root._rotY=rotY
@@ -703,17 +759,17 @@ function placeRoot(root,x,y,z,rotY){
   e[12]=x;e[13]=y;e[14]=z;e[15]=1
   root.userData.wRev=(root.userData.wRev|0)+1
 }
-export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
+export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null,kit){
   const child=childOf[kind]
   const body=clone(models[kind].scene),root=new T.Group()
-  const dye=new T.Color(child?0xffffff:kind==='M03'||kind==='M17'?[0x363c46,0x5b4a40,0x283b51,0x52575a][variant%4]:DYES[(variant*3+kinds.indexOf(kind))%DYES.length])
+  const dye=new T.Color(kit??(child?0xffffff:kind==='M03'||kind==='M17'?[0x363c46,0x5b4a40,0x283b51,0x52575a][variant%4]:DYES[(variant*3+kinds.indexOf(kind))%DYES.length]))
   const hd=models[kind+'HD']
   if(hd&&!hd.parts){
     hd.parts=new Map()
     hd.scene.traverse(o=>{if(o.isSkinnedMesh)hd.parts.set(o.material.name,o)})
   }
-  const meshes=dress(body,uniforms,false,dye,true,hd?.parts)
-  wardrobe(body,meshes,kind,uniforms,variant)
+  const meshes=dress(body,uniforms,false,dye,true,hd?.parts,!!kit)
+  if(!kit)wardrobe(body,meshes,kind,uniforms,variant)
   const rig=body.getObjectByName('Bip01')
   rig.removeFromParent()
   root.matrixAutoUpdate=root.matrixWorldAutoUpdate=false
@@ -754,9 +810,12 @@ export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
     }
   }
   const head=rig.getObjectByName('Bip01_Head'),spine=rig.getObjectByName('Bip01_Spine2')
-  const headBase=quat(),chestBase=quat(),habit=player&&gait(rig,kind,compiledClips) // own posture, gait and things to carry (gait.js)
+  const headBase=quat(),chestBase=quat(),habit=player&&!kit?gait(rig,kind,compiledClips):null // own posture, gait and things to carry (gait.js)
   let emote=hd?expression(head,null,variant*3+kinds.indexOf(kind)+1):null
   let looking=false,look=0,clock=0
+  // Things in the hands of whoever is posed; made once, not in every pose.
+  let holder=null
+  const hold=(...item)=>(holder.items??=[]).push(item)
   const high=meshes.filter(o=>o.userData.levels?.[3])
   function detail(on){
     if(on===detail.active)return
@@ -819,7 +878,7 @@ export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
         if(w.still||w.waiting)spine.rotateY(.036*Math.sin(t*.87))
       }
       const mood=w?.dead||w?.reaction?.down?'pain':w?.fight?.flee?'fear':w?.fight?'anger':
-        w?.reaction?'surprise':['talk','call','phone'].includes(task)?'talk':task==='listen'?'smile':null
+        w?.reaction?'surprise':task==='talk'||task==='call'||task==='phone'?'talk':task==='listen'?'smile':null
       const period=3.3+.65*Math.sin(w?.id??0)
       emote??=expression(head)
       emote(pose,dt,t,looking?-look*.27:0,mood,Math.max(0,1-Math.abs(t%period-1.27)/.091))
@@ -831,9 +890,10 @@ export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
         combat.apply(w.dead??w.fight??w.entry)
       }else if(task){
         actor??=gestures(rig,kind[0]==='F')
-        actor.apply(w,task,time,(...item)=>(w.items??=[]).push(item))
+        holder=w;actor.apply(w,task,time,hold)
       }
-      if(w.reaction&&!w.fight&&task!=='photo'){
+/*city*/      if(globalThis.POKHARA&&!w.dead&&!w.fight&&!w.job?.seat&&distance<40&&packed(w))(w.items??=[]).push(['rucksack',0,kind[0]==='F'?1.2:1.27,-.2])
+/*end*/      if(w.reaction&&!w.fight&&task!=='photo'){
         combat??=fightingPose(rig,kind[0]==='F')
         combat.bump(w.reaction)
       }
@@ -844,15 +904,15 @@ export function pedestrian(models,uniforms,kind,variant=0,compiledClips=null){
       plant(null,0,dt,0,false,w.pivot)
     }else if(plant)plant(null,0,dt,0,true)
     rig.updateMatrixWorld(true)
-    if(w)habit?.carry(w,(...item)=>(w.items??=[]).push(item))
+    if(w&&habit){holder=w;habit.carry(w,hold)}
   }
   detail.shoes=soles(name=>rig.getObjectByName('Bip01_'+name))
-  return {root,mixer,player,pose,detail}
+  return {root,mixer,player,pose,detail,rig}
 }
 
 const mainRoad=(k,w)=>k>=2||k===1&&w>=6
 const offsets=[.9,.6,1.2,.36,1.53,1.78]
-function crowdClips(models,kind){
+export function crowdClips(models,kind){
   const child=childOf[kind]
   const source=models[child?child.gender:kind[0]==='F'?'female':'male'].animations
   return Object.fromEntries(source.filter(c=>c.name!=='sprint').map(c=>{
@@ -940,7 +1000,14 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     return b&&a.d+b.d<(l.w+b.lane.w)/2+5.6
   }
   const openHits=[]
+  // The vehicle the player sits in, while it stands or creeps: as solid to a walker as any other.
+  let own=null
+  const inOwn=(x,z,r)=>{
+    const dx=x-own.at[0],dz=z-own.at[1],[u,v]=own.dir
+    return Math.abs(dx*u+dz*v)<own.length*.5+r&&Math.abs(dz*u-dx*v)<own.width*.5+r
+  }
   function open(x,z,cross=false){
+    if(own&&inOwn(x,z,.2))return false
     if(index.inside(x,z,.24)||index.wet(x,z)||!cross&&(road(x,z)||median(x,z)))return false
     if(streetObstacleHit(x,z,.27))return false
     if(trees){
@@ -985,7 +1052,7 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
   // of each car for the whole crossing, including parked vehicles.
   function crossing(w,p,rider){
     if(w.t<2||w.d-w.t<2||Math.hypot(w.pos[0]-p[0],w.pos[1]-p[1])<3||w.rest>0||
-      Math.hypot(...(w.shove??[0,0]))>.04||Math.hypot(...(w.off2??[0,0]))>.01)return
+      w.shove&&Math.hypot(w.shove[0],w.shove[1])>.04||w.off2&&Math.hypot(w.off2[0],w.off2[1])>.01)return
     const end=pavement({...w,bias:-w.bias},w.t)
     if(end===null)return
     const distance=Math.abs(end-w.off),steps=Math.ceil(distance/.27)
@@ -1117,7 +1184,11 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
       }
       const s=spot(w,w.off)
       if(!open(s[0],s[1])||list.some(o=>o!==w&&o.live&&Math.hypot(o.pos[0]-s[0],o.pos[1]-s[1])<(o.kind===w.kind?25:1.3)))continue
-      if(Math.hypot(s[0]-p[0],s[1]-p[1])<3)continue
+      const far=Math.hypot(s[0]-p[0],s[1]-p[1])
+      if(far<3)continue
+      // The camera need not look the way the player faces: after a crash or a turn of the head
+      // the cone above misses a part of the picture.
+      if(!near&&far<38&&sight?.(s,index.level(s[0],s[1])+.7))continue
       w.pos=[s[0],s[1]];w.off2=[0,0];w.jump=0;w.live=true;w.outfit=1+Math.floor(Math.random()*9999);w.newPose=true;w.held=-1;w.waiting=w.stuck=false;w.turns=0;w.aside=null
       w.cross=null;w.until=4+Math.random()*40;w.twist=0
       if(w.still){w.yaw=s[2]-w.bias*Math.PI/2+(Math.random()-.5);play(w,pick(['idle','talk','idle_look_around']))}
@@ -1180,6 +1251,8 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
   }
   let honked=-9,cars=[]
   const escape=(x,z)=>free(x,z)&&!life.occupied(x,z)
+  // Out from under the player's own bumper one may step anywhere the street allows.
+  const beyond=(x,z)=>{const o=own;own=null;const k=escape(x,z);own=o;return k}
   // The moving vehicle that needs this spot, a little ahead of its bonnet.
   function passing(x,z){
     for(const c of cars){
@@ -1390,6 +1463,8 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
     const allCars=traffic?.()??[]
     cars.length=0
     for(let i=0;i<allCars.length;i++){const c=allCars[i];if(!c.parked&&Math.abs(c.x-p[0])<60&&Math.abs(c.z-p[1])<60)cars.push(c)}
+    own=rider?.ground&&rider.speed<4?rider:null
+    if(own)own.at=courier
     life.prepare(p,dt,first,hour,goods,seen)
     // The player's own velocity decides which way people step aside.
     if(dt>0){stride[0]=first?0:(courier[0]-was[0])/dt;stride[1]=first?0:(courier[1]-was[1])/dt}
@@ -1427,10 +1502,20 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
         w.root.visible=true
         w.pose(dt,0,0,w,null);continue
       }
+      // Somebody with a part in the story stands or walks where src/story/stage.js says.
+      if(w.role){
+        const g=w.role.gesture
+        if(g)gestureFace(w.pose,g,face)
+        placeRoot(w.root,w.at[0],index.level(...w.at),w.at[1],facing(w.yaw))
+        w.live=w.root.visible=true;w.task=g??null;w.pose(dt,0,0,w,g??null);continue
+      }
       if(w.sleep)continue
       let away=Math.hypot(w.pos[0]-p[0],w.pos[1]-p[1])
       if(!w.job&&(!w.live||away>54&&(away>85||!seen(w)))){
         w.live=false;w.root.visible=false;w.aside=null
+        // In open country fourteen tries find no lane: not again in the very next picture.
+        if(!first&&clock<w.tryAt)continue
+        w.tryAt=clock+.1+w.id%5*.01
         if(lateBudget<=0){remainingLate=true;continue}
         lateBudget--
         spawn(w,p,yaw,first)
@@ -1443,7 +1528,8 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
       if(!w.reaction&&!w.job&&!w.still&&dt>0){
         // Hemmed in between walls and someone else: stand until there is room.
         // One step is tried now and then; the walk starts again once it works.
-        const held=w.held>0&&!w.cross,waiting=held||w.waiting&&w.held>-.2&&!w.cross
+        if(w.leave>0)w.leave-=dt
+        const held=w.held>0&&!w.cross&&!(w.leave>0),waiting=held||w.waiting&&w.held>-.2&&!w.cross
         if(waiting!==!!w.waiting){w.waiting=waiting;play(w,waiting?'idle':'walk',waiting?1:w.speed/w.natural)}
         if(!held&&!(w.jump>0))walk(w,courier,rider,dt,manual)
       }
@@ -1456,15 +1542,28 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
       if(w.aside&&!w.reaction&&dt>0)if(w.job)w.aside=null;else stepAside(w,dt)
       // Walkers on a kerb can be in a vehicle’s path just like those in a
       // lane. Let them step aside on the pavement without entering traffic.
-      if(w.cross||w.job?.seat){
+      if(w.cross||w.job?.seat||w.job?.fixed){
         if(!w.at||w.at===w.pos)w.at=[0,0];w.at[0]=w.pos[0];w.at[1]=w.pos[1];w.hop=w.twist=0
-      }else avoid(w,courier,dt,rider,combat,passing,escape,clock-honked<1.5)
+      }else avoid(w,courier,dt,rider,combat,passing,escape,clock-honked<1.5,own&&beyond)
       const at=w.at
-      if(state&&(w.reaction||w.contact||manual&&away<5))respond(w,state,combat,dt,manual)
+      if(state&&!w.job?.fixed&&(w.reaction||w.contact||manual&&away<5))respond(w,state,combat,dt,manual)
       if(w.fight)continue
       const {from,worst,path}=w.aside??{}
-      const canStep=path?(x,z)=>passable(x,z,from,worst):w.reaction||w.contact?w.cross?safeCross:safeStep:w.cross?openRoad:rider?escape:open
-      if(away<55)elbow(w,near,courier,rider?null:stride,dt,canStep,manual);else w.shove=null
+      const canStep=path?(x,z)=>passable(x,z,from,worst):w.reaction||w.contact?w.cross?safeCross:safeStep:w.cross?openRoad:own&&w.at&&inOwn(...w.at,.2)?beyond:rider?escape:open
+      if(away<55&&!w.job?.fixed)elbow(w,near,courier,rider?null:stride,dt,canStep,manual);else w.shove=null
+      // A walker who gets no further. Either their line walked on without them: they start afresh
+      // from here, round whatever is in the way, instead of leaning against it for good. Or there
+      // is no room to pass: after a while they turn round, as anybody does.
+      const mark=w.mark??=[at[0],at[1]]
+      if(w.still||w.job||w.reaction||w.newPose||(at[0]-mark[0])**2+(at[1]-mark[1])**2>.12){mark[0]=at[0];mark[1]=at[1];w.lost=0}
+      else if((w.lost=(w.lost??0)+dt)>1){
+        if(w.shove&&Math.hypot(...w.shove)>1.6||w.cross&&w.lost>4){w.lost=0;w.cross=null;w.still=w.stuck=true;w.aside={walk:true,wait:0}}
+        else if(w.lost>4){
+          // From where they stand, the first steps lead away from whoever they were waiting for.
+          w.lost=0;w.pos[0]=at[0];w.pos[1]=at[1];w.shove=[0,0];w.base=[at[0],at[1]];w.off2=[0,0]
+          turnBack(w);w.leave=1.5
+        }
+      }
       // Drawn sidewalk slabs have a 156 mm top. Raised sites take priority.
       let level=w.job?.level??index.level(...at)
       if(w.paved&&Math.abs(w.off)>w.kerb+.18&&level<.156&&index.raised?.(...at)===null)level=.156
@@ -1529,14 +1628,20 @@ export function crowd(scene,models,uniforms,index,edges,nodes,count,trees,traffi
   }
   // Appends [x,z,radius] of everyone within a metre. The entries are reused.
   function around(x,z,out=[]){
-    for(const w of list)if(w.live&&!w.dead&&w.at&&Math.abs(w.at[0]-x)<1&&Math.abs(w.at[1]-z)<1){
+    for(const w of list)if(w.live&&!w.dead&&!w.job?.fixed&&w.at&&Math.abs(w.at[0]-x)<1&&Math.abs(w.at[1]-z)<1){
       const b=w.body??=Object.assign([0,0,.2],{person:true})
       b[0]=w.at[0];b[1]=w.at[1];out.push(b)
     }
     return out
   }
-  return {update,near:around,honk(){honked=clock},
+  return {update,near:around,now:()=>clock,honk(){honked=clock},
     all:()=>list,play,rejoin,
     // How busy it is here, 0 to 1.
     busy:(x,z)=>Math.min(1,list.reduce((n,w)=>n+(w.live?Math.max(0,1-Math.hypot(w.pos[0]-x,w.pos[1]-z)/26):0),0)/7)}
+}
+// games: one more person for the games in the city (src/games/kit.js), posed there by hand.
+const gameClips={}
+export function figure(models,uniforms,kind,variant){
+  const p=pedestrian(models,uniforms,kind,variant,gameClips[kind[0]]??=crowdClips(models,kind))
+  return {...p,put:(x,y,z,heading)=>placeRoot(p.root,x,y,z,facing(heading))}
 }

@@ -50,6 +50,7 @@ const guide={
   Swayambhunath:['stupa'],Boudhanath:['stupa'],Pashupatinath:['pagoda'],Dharahara:['tower'],'Rani Pokhari':['pagoda'],
   'Patan Durbar Square':['palace'],'Narayanhiti Palace Museum':['palace','Narayanhiti'],'Singha Durbar':['palace'],
   'Tribhuvan International Airport':['plane','Tribhuvan Airport'],'Dasharath Rangasala':['stadium'],'Garden of Dreams':['garden'],
+  'TU International Cricket Ground, Kirtipur':['stadium','TU Cricket, Kirtipur'],
   'Maitighar Mandala':['mandala'],'International Convention Centre':['palace','Convention Centre'],'Golden Temple':['pagoda'],Kumbheshwar:['pagoda']
 }
 export const highlights=places.map(({name,ne,at,stops,focus=at,arrival=0,icon:symbol})=>{

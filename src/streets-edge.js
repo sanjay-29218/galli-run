@@ -1,6 +1,7 @@
 import {courtSurface} from './streets-mesh.js'
 import {board} from './streets-signs.js'
-import {inSight,protectedFront} from './streets-sight.js'
+/*city*/import {part as lakeStreet,sandy} from './pokhara/strip.js'
+/*end*/import {inSight,protectedFront} from './streets-sight.js'
 // For placement use the edge of *every* carriageway, including the wide
 // through road behind a nearer narrow footway.
 export function clear(index,[x,z],r,ignore){
@@ -15,12 +16,13 @@ const solids=new Map()
 let noted=null
 export const note=list=>{noted=list}
 const key=(i,j)=>i*8192+j
-export function solid([x,z],r){
-  noted?.push([x,z,r])
+// `low`: height of something a jump gets over.
+export function solid([x,z],r,low){
+  noted?.push(low?[x,z,r,low]:[x,z,r])
   const k=key(Math.floor(x/8),Math.floor(z/8))
   let list=solids.get(k)
   if(!list)solids.set(k,list=[])
-  if(!list.some(p=>Math.abs(x-p[0])<.04&&Math.abs(z-p[1])<.04))list.push([x,z,r])
+  if(!list.some(p=>Math.abs(x-p[0])<.04&&Math.abs(z-p[1])<.04))list.push(low?Object.assign([x,z,r],{low}):[x,z,r])
 }
 export function streetObstacles(x,z,hits=[]){
   for(let i=Math.floor((x-3.1)/8);i<=Math.floor((x+3.1)/8);i++)for(let j=Math.floor((z-3.1)/8);j<=Math.floor((z+3.1)/8);j++){
@@ -43,7 +45,8 @@ export function streetObstacleHit(x,z,r){
 export function bridge(f,index){
   if(f.bridge!==undefined)return f.bridge
   if(/\bbridge\b/i.test(f.l.name))return f.bridge=true
-  for(let s=Math.min(2,f.d/2);s<f.d;s+=6)if(index.wet(...f.at(s)))return f.bridge=true
+/*city*/  if(globalThis.POKHARA&&index.deep.some(d=>d.bank?.(...f.at(f.d/2))))return f.bridge=false // a path beside the falls
+/*end*/  for(let s=Math.min(2,f.d/2);s<f.d;s+=6)if(index.wet(...f.at(s)))return f.bridge=true
   return f.bridge=false
 }
 // A continuous section, mitred at both ends to match the road surface.
@@ -98,7 +101,7 @@ function rail(b,f,a,e,t,high,detail){
     if(detail&&i<n)b.box(...pos,.135,.135,.54,.17,0xeac44b,angle,42)
   }
   const steps=Math.ceil((e-a)/.65)
-  for(let i=0;i<steps;i++)solid(at(a+(e-a)*(i+.5)/steps,t),.27)
+  for(let i=0;i<steps;i++)solid(at(a+(e-a)*(i+.5)/steps,t),.27,high?0:top)
 }
 export function deck(b,f,index){
   const {at,r,d}=f
@@ -198,12 +201,15 @@ export function edge(b,f,index,detail){
       if(Math.abs(width-last)<.09)continue
       const a=d*begin/n,e=d*i/n
       if(last){
+/*city*/        // Round Hallan Chowk the town side has no kerb: trodden sand up to the asphalt.
+        const sand=globalThis.POKHARA&&last>1&&sandy(l,side)
+        if(sand)strip(b,f,a,e,side*r,side*last,.06,49,49,0xd8bf95);else/*end*/
         strip(b,f,a,e,side*r,side*.18,.17,98,98)
-        if(last<0){
+        /*city*/if(!sand)/*end*/if(last<0){
           strip(b,f,a,e,side*(r+.18),side*(-last-.18),.092,62,0,0xebedd7)
         }else if(last>1){
           strip(b,f,a,e,side*(r+.18),side*(last-.18),.156,60,49,0xf4ede2)
-          if(last>2)strip(b,f,a,e,side*(r+.91),side*.29,.169,99)
+          if(last>2/*city*/&&!(globalThis.POKHARA&&lakeStreet(l))/*end*/)strip(b,f,a,e,side*(r+.91),side*.29,.169,99)
           if(detail&&e-a>5){
             const t=side*(r+.43),s=(a+e)*.5
             b.box(...at(s,t),.81,.36,.154,.009,0x47433c,angle)

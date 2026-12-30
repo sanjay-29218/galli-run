@@ -1,8 +1,8 @@
 # Galli Run
 
-An open-world browser game set in the real Kathmandu Valley. Streets and building footprints come from OpenStreetMap, with detailed models of famous places such as Swayambhunath, Boudhanath, Pashupatinath and the Durbar Squares.
+An open-world browser game set in the real Kathmandu Valley and Pokhara. Streets and building footprints come from OpenStreetMap, with detailed models of famous places such as Swayambhunath, Boudhanath, Pashupatinath and the Durbar Squares.
 
-Walk, ride, drive or fly, take jobs, and explore the city by day or at night, alone or with up to seven friends through a private link. The whole game builds into one HTML file that works offline.
+Walk, ride, drive or fly, take jobs, and explore the city by day or at night, alone or with up to seven friends through a private link. Each city builds into an offline HTML file. Keep both files together to travel between them.
 
 **Content note:** the game has fighting, blood and Nepali swearing. Blood and voices can be turned off in Settings.
 
@@ -17,7 +17,7 @@ npm ci
 npm run build
 ```
 
-Then open `dist/Galli-Run.html` in a browser. `npm test` runs the quick checks.
+Then open `dist/Galli-Run.html` or `dist/Galli-Run-pokhara.html` in a browser. Choose a city and use Change to pick a starting place, hour and weather. The pause menu offers a bus to the other city. The online version lives in `dist/site/`. `npm test` runs the quick checks.
 
 ## Controls
 
@@ -34,6 +34,8 @@ Then open `dist/Galli-Run.html` in a browser. `npm test` runs the quick checks.
 | X | Test flight (local copy only) |
 
 ## Credits
+
+In the game, open **Settings → Credits** from the title or pause menu for “Where the city comes from”.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. People, props, textures, sounds, terrain and voices are listed with their licences in [assets/CREDITS.md](assets/CREDITS.md).
 

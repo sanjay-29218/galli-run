@@ -1,8 +1,9 @@
-import {look} from './look.js'
+/*city*/import {pokhara} from './city.js'
+/*end*/import {look} from './look.js'
 import {Color,Vector3,Vector4,MathUtils} from 'three'
 import {kathmandu,presets} from './weather.js'
 
-const {sin,cos,PI}=Math,rad=PI/180,lat=27.706*rad
+const {sin,cos,PI}=Math,rad=PI/180,lat=(/*city*/globalThis.POKHARA?pokhara.origin[1]:/*end*/27.706)*rad
 const smooth=MathUtils.smoothstep,wrap=h=>(h%24+24)%24
 // Fractional-year solar declination and equation of time. East, up, south.
 // The accelerated game uses an early April sky. Live mode follows the seasons.
@@ -10,7 +11,7 @@ export function solar(hour,day=96,out=new Vector3()){
   const g=2*PI/365*(day-1+(hour-12)/24)
   const eq=229.18*(.000075+.001868*cos(g)-.032077*sin(g)-.014615*cos(2*g)-.040849*sin(2*g))
   const dec=.006918-.399912*cos(g)+.070257*sin(g)-.006758*cos(2*g)+.000907*sin(2*g)-.002697*cos(3*g)+.00148*sin(3*g)
-  const h=rad*((hour-12)*15+85.309-5.75*15+eq*.25)
+  const h=rad*((hour-12)*15+(/*city*/globalThis.POKHARA?pokhara.origin[0]:/*end*/85.309)-5.75*15+eq*.25)
   return out.set(-cos(dec)*sin(h),sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(h),
     sin(lat)*cos(dec)*cos(h)-cos(lat)*sin(dec))
 }
@@ -36,6 +37,7 @@ export function headlights(){
     }
   }
   // Pass null to release manual control back to the player and nearby traffic.
+  const closest=[]
   function follow(cars,focus,ride,height,length,night){
     if(manual)return
     count.value=0
@@ -43,12 +45,24 @@ export function headlights(){
     if(night<.01)return
     if(ride&&ride.type!=='air'&&ride.kind!=='cycle'){
       const dx=sin(ride.heading),dz=-cos(ride.heading)
-      cone(count.value++,ride.pos[0]+dx*length,height+.88,ride.pos[1]+dz*length,dx,-.16,dz,night*1.25,.48,2*length)
+      // A broken headlamp takes its half of the light with it (src/damage).
+      const lamps=ride.wound?.w.lamps,out=lamps?lamps[0]+lamps[1]:0,aside=lamps&&out===1?(lamps[0]?.4:-.4):0
+      cone(count.value++,ride.pos[0]+dx*length-dz*aside,height+.88,ride.pos[1]+dz*length+dx*aside,dx,-.16,dz,night*1.25*(1-.42*out),out?.38:.48,2*length)
     }
-    const closest=cars.filter(c=>!c.parked&&Number.isFinite(c.y)&&(c.x-focus[0])**2+(c.z-focus[1])**2<48**2)
-    closest.sort((a,b)=>a.distance-b.distance)
-    for(const c of closest){
-      if(count.value===6)break
+    // The nearest few, put in order as they are found.
+    const room=6-count.value
+    let n=0
+    for(const c of cars){
+      if(c.parked||!Number.isFinite(c.y)||(c.x-focus[0])**2+(c.z-focus[1])**2>=48**2)continue
+      let i=n
+      while(i>0&&closest[i-1].distance>c.distance)i--
+      if(i>=room)continue
+      if(n<room)n++
+      for(let k=n-1;k>i;k--)closest[k]=closest[k-1]
+      closest[i]=c
+    }
+    for(let i=0;i<n;i++){
+      const c=closest[i]
       const power=night*(1-smooth(c.distance,24**2,48**2))*(c.bike?.54:1.)
       cone(count.value++,c.x+c.fx*c.l,c.y+.8,c.z+c.fz*c.l,c.fx,-.16,c.fz,power,.42,2*c.l)
     }
@@ -148,5 +162,5 @@ export function atmosphere(u,ambient,sun){
     sun.position.copy(u.sunDir.value).multiplyScalar(10);sun.color.copy(direct);sun.intensity=PI
     return 1-.31*rain-.15*night-.16*fog
   }
-  return {tick,setTime,setWeather,clock:()=>({hour,mode,night:u.night.value,damp:u.damp.value,...now})}
+  return {tick,setTime,setWeather,clock:()=>({hour,mode,day,night:u.night.value,damp:u.damp.value,...now})}
 }

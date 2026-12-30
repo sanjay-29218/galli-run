@@ -51,6 +51,20 @@ globalThis.galliWants=n=>n!=='x.webp';assert(!p.has('x.webp'));assert.equal(awai
   assert.equal(q.received('city'),4);assert.equal(q.received(one),0)
   finish.art();finish[one]();await Promise.all([art,a]);await tick()
   assert.equal(order.at(-1),two);finish[two]();await b
+  // The player model waits for the hair before the city opens the other packs.
+  const early=filePacks(Object.fromEntries(['haircuts','cars'].map(n=>[n,[n,4]])))
+  early.request('haircuts');early.request('cars');await tick()
+  assert(order.includes('haircuts'),'the hair comes before open()');assert(!order.includes('cars'))
+  finish.haircuts();await tick();early.cancel()
+  // A slow cache lookup may finish after the destination changed.
+  let release,looking
+  globalThis.caches={open:async()=>({match:()=>new Promise(r=>{release=r;looking=true})})}
+  const stopped=filePacks({city:['old-city',4]})
+  stopped.request('city',0)
+  await tick();assert(looking)
+  stopped.cancel();release();await tick()
+  assert(!order.includes('old-city'))
+  delete globalThis.caches
   console.log('online packs OK')
 }
 

@@ -71,7 +71,7 @@ function supply(b,f,at,index,wire,ctx,kind){
     for(let t=3;t<22;t+=.65){
       const q=at(1.65+t*a,t)
       if(index.inside(...q,.1)){
-        if(t>4&&index.roof(...q)>7)run(q,4)
+        if(t>4&&index.deck(...q)>7)run(q,4)
         break
       }
     }

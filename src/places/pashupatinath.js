@@ -642,14 +642,14 @@ function* draw(batch,detail){
       batch.flat(base,y-.24,wood,30)
     }
   }
-  function pati(u,v,w,d,a,y,n,id){
+  function pati(u,v,w,d,a,y,n,id,open){
     const f=frame(u,v,a),h=y+n*3.12
     const ring=rect(f,w,d)
     for(let i=0;i<4;i++){
       const l=i%2?d:w,N=Math.max(2,Math.round(l/3)),p=ring[i],q=ring[(i+1)%4]
       const at=t=>[mix(p[0],q[0],t),mix(p[1],q[1],t)]
       if(detail){
-        batch.wall(p,q,y,y+3.12,id===2?white:wood,31,N)
+        if(!open||i)batch.wall(p,q,y,y+3.12,id===2?white:wood,31,N) // INSIDES: a rest house open to the river
         for(let j=0;j<N;j++){
           batch.box(...at(j/N),.3,.3,y,3.12,id===2?cream:wood,A+a,id===2?51:27)
           batch.box(...at(j/N),.5,.5,y,.5,stone,A+a,53,54)
@@ -700,7 +700,7 @@ function* draw(batch,detail){
           }
         }
       }
-    }else pati(...house)
+    }else pati(...house,i===6)
     if(i===4)yield
   }
   yield

@@ -1,0 +1,28 @@
+// One sentence about each place of Pokhara, for its card on the map and its page in the album.
+export const lakeFacts={
+  'Barahi Ghat':'Painted wooden doongas leave from here for the island temple and the far shore.',
+  'Tal Barahi':'A two-storey pagoda on an island in Phewa, home of the goddess Barahi. Row across from Barahi Ghat or swim to the jetty.',
+  Bindhyabasini:'The hilltop temple of Bhagwati is a favourite place for weddings, with the Annapurnas behind it.',
+  'Bindhyabasini Fountain':'The basin at the foot of the temple hill, where the climb to Bindhyabasini begins.',
+  'Old Bazaar · Bhimsen Tole':'Newar traders built these brick houses when mule trains still carried salt down from Tibet.',
+  'Bhimsen Mandir':'The small temple of Bhimsen, the god traders ask for good business.',
+  'Mahendra Pul':'Under this bridge the Seti runs so deep in its narrow gorge that one hears it before one sees it.',
+  'K.I. Singh Pul':'Look over the rail: the white Seti has cut a slot through the ground of the city.',
+  'Gurkha Memorial Museum':'Uniforms, medals and letters tell of the Gurkha soldiers who left these hills.',
+  'International Mountain Museum':'Everything about high mountains: the people who live there, the peaks and those who climbed them.',
+  'Mountaineers’ Memorial':'A quiet monument for climbers who did not come back from the Himalaya.',
+  'Devi’s Falls':'A whole stream drops into a hole in the ground and goes on in the dark. Nepalis call it Patale Chhango.',
+  'Gupteshwor Mahadev':'A spiral stair leads down to a cave shrine of Shiva. Behind it one sees Devi’s Falls from below.',
+  'World Peace Pagoda':'Japanese Buddhist monks built the white stupa above the lake. Four golden Buddhas look out from it.',
+  'Pumdikot Shiva':'A giant seated Shiva looks over the lake from the ridge.',
+  'Phewa Landing':'The paragliders from Sarangkot come down on this grass beside the lake.',
+  'Sarangkot Takeoff':'The wind climbs the slope here nearly every day. Pilots run a few steps and are gone.',
+  'Sarangkot View Tower':'People climb up in the dark to see the first sun touch Dhaulagiri, the Annapurnas and Machhapuchhre.',
+  'Sarangkot Zipline':'The cable runs from the ridge down to Hemja, more than one and a half kilometres.',
+  'Hemja Zipline':'The end of the ride from Sarangkot, among the fields of the Seti valley.',
+  'Bat Cave':'Chamere Gufa: thousands of bats sleep on the ceiling, and the way out is a narrow chimney.',
+  'Mahendra Cave':'A limestone cave named after King Mahendra. In Nepali it is simply Mahendra Gufa.',
+  'Tourist Bus Park':'Buses for Kathmandu, Chitwan and Lumbini leave in the morning, mountains in the mirror.',
+  'Pokhara Airport':'The old airport in the middle of town, where the small planes for Jomsom have started for decades.',
+  'Pokhara International Airport':'The new airport east of the city opened on the first day of 2023.'
+}

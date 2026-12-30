@@ -1,12 +1,10 @@
 import {build} from 'esbuild'
-import {webkit} from 'playwright'
-import {dirname} from 'node:path'
 import {execFileSync,spawnSync} from 'node:child_process'
-import {existsSync,mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs'
-import {openBrowser} from './headless.mjs'
+import {mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs'
+import {openBrowser,openWebKit} from './headless.mjs'
 import {fieldPacks} from './field-pack.mjs'
 
-const {outputFiles}=await build({stdin:{contents:"export {sound} from './src/sound.js';export {recordings,fieldLibrary,voices} from './src/foley.js'",resolveDir:process.cwd()},loader:{'.mp3':'base64'},bundle:true,write:false,format:'iife',globalName:'audio'})
+const {outputFiles}=await build({stdin:{contents:"export {sound} from './src/sound.js';export {recordings,fieldLibrary,voices} from './src/foley.js';",resolveDir:process.cwd()},loader:{'.mp3':'base64'},bundle:true,write:false,format:'iife',globalName:'audio'})
 mkdirSync('checks/sound',{recursive:true})
 mkdirSync('checks/sounds',{recursive:true})
 const field='assets/runtime/field/'
@@ -39,16 +37,17 @@ async function decode(page,phone){
     return {phone,base,cache:lib.bytes,total,worst,peak}
   },{clips,phone,names})
 }
-const wk=webkit.executablePath()
-const root=dirname(dirname(wk))
-const fallback=()=>readdirSync(root).filter(n=>/^webkit-\d+$/.test(n)).sort().reverse()
-  .map(n=>wk.replace(/webkit-\d+/,n)).find(existsSync)
-const safari=await webkit.launch({executablePath:existsSync(wk)?wk:fallback()})
-let mobile
-try{mobile=await decode(await safari.newPage(),true);console.log('WebKit',mobile)}finally{await safari.close()}
 const browser=await openBrowser()
 try{
+  // Keep the cross-browser default. Allow a labelled single-engine run on
+  // build hosts which have only Chromium installed.
+  const safari=process.env.CHROMIUM_ONLY?browser:await openWebKit()
+  let mobile
+  try{mobile=await decode(await safari.newPage(),true);console.log(safari===browser?'Chromium phone':'WebKit',mobile)}
+  finally{if(safari!==browser)await safari.close()}
   const page=await browser.newPage()
+  const studio=await build({entryPoints:['src/radio/worker.js'],bundle:true,write:false,format:'iife'})
+  await page.evaluate(code=>{window.radioURL=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))},studio.outputFiles[0].text)
   const desktop=await decode(page,false)
   console.log('Chromium',desktop,'encoded',bytes)
   const worker=await build({entryPoints:['src/bank-worker.js'],bundle:true,write:false,format:'iife'})
@@ -56,22 +55,24 @@ try{
     const start=performance.now()
     const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'})),w=new Worker(url)
     const data=window.samples=await new Promise((resolve,reject)=>{
-      w.onmessage=e=>resolve(e.data);w.onerror=reject
+      w.onerror=reject
+      w.onmessage=e=>{
+        w.onmessage=more=>resolve(Object.assign(e.data,more.data))
+        w.postMessage('play')
+      }
     })
     w.terminate();URL.revokeObjectURL(url)
     const ms=performance.now()-start,bytes=Object.values(data).reduce((sum,d)=>sum+d.byteLength,0)
-    if(ms>2500||bytes>=40e6)throw Error('Bank budget '+ms+' ms, '+bytes+' bytes')
+    if(bytes>=40e6)throw Error('Bank budget '+bytes+' bytes')
     for(const [key,d] of Object.entries(data))if(!d.every(Number.isFinite))throw Error('Invalid '+key)
-    const loops='air menu lamp deusi spout turbo turbine moto'.split(' ')
+    const loops=['air','menu','lamp','deusi','spout','spool','mesh','freewheel','coil','turbine',...Object.keys(data).filter(k=>k.startsWith('pipe'))]
     for(const k of loops){
       const d=data[k]
       let max=0
       for(let i=1;i<d.length;i++)max=Math.max(max,Math.abs(d[i]-d[i-1]))
       if(Math.abs(d.at(-1)-d[0])>max*1.02+.0001)throw Error('Loop seam '+k)
     }
-    const musicBytes=Object.keys(data).filter(k=>k.startsWith('fm')).reduce((n,k)=>n+data[k].byteLength,0)
-    if(musicBytes>6e6)throw Error('Station samples exceed budget')
-    return {ms,bytes,musicBytes,loops:loops.length}
+    return {ms,bytes,loops:loops.length}
   },'let seed=781;Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);'+worker.outputFiles[0].text)
   console.log(bank)
   for(const item of [mobile,desktop]){
@@ -80,6 +81,7 @@ try{
     if(memory>(item.phone?25e6:60e6))throw Error('Audio memory')
   }
   const failures=[]
+  if(bank.ms>2500)failures.push('Bank budget '+bank.ms+' ms')
   if(Math.max(mobile.peak,desktop.peak)>=1.05)failures.push('Decoder overshoot')
   const levels={}
   const walks=['stone','asphalt','dirt','grass','wet','wood','metal'].flatMap(g=>['walk','jog','sprint'].map(p=>p+'-'+g))
@@ -108,7 +110,7 @@ try{
       // Repeat the same street scene for each pass.
       let seed=738
       Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-      const station=['himal-fm','radio-ratna','night-98'].indexOf(name)
+      const station=['radio-juhari','sanjhbatti','dhime-khalah','jhyal-fm','tal-kinar','raat-baki'].indexOf(name)
       const [pace,ground]=name.split('-'),speed={walk:1.5,jog:4.2,sprint:7}[pace]
       const fight=['whoosh','punch','punch','punch','kickHit','block','hurt','hurt','fall','heal','knockout','crashLight','crashHeavy','glass']
       const isolated=name==='fight'||speed||pace==='reference'||pace==='contact'
@@ -135,13 +137,38 @@ try{
       }
       // Silence unrelated ambience without altering gain, room or dynamics.
       const bankData=isolated?Object.fromEntries(Object.entries(samples).map(([key,d])=>
-        [key,/^(foot|step|splash|horn|bump|land)/.test(key)?d:new Float32Array(d.length)])):samples
+        [key,/^(foot|step|splash|horn|bump|land|fist|boot|guard|swing|stoneFall|earthFall)/.test(key)?d:new Float32Array(d.length)])):samples
       // The city's murmur never stops. These measure single sounds, so they go without the beds.
       const lib=window.fields,bed=/^(square|market|lane|workshop|junction|court|airport|garden|fields|night|frogs|river|wind)$/
       const alone=isolated||name==='animals'||name==='switch'
       const fields=alone?{phone:lib.phone,near:k=>!bed.test(k)&&lib.near(k),get:k=>bed.test(k)?undefined:lib.get(k),
         request:k=>bed.test(k)||lib.request(k),load:async k=>bed.test(k)?undefined:lib.load(k)}:lib
-      const game=audio.sound({context,bankData:name==='animals'||name==='switch'?{...bankData,murmur:new Float32Array(bankData.murmur.length)}:bankData,fields})
+      // Earlier scenes can evict effects from the bounded field cache.
+      // Decode them before the offline clock races past their cue.
+      if(name==='animals')for(const key of ['bark0','bark1','bark2','screech','flutter','moo']){
+        if(!await fields.load(key))throw Error('Missing animal clip '+key)
+      }
+      // Use the game's actual worker. Offline audio can run faster than the
+      // studio, so keep the clock still while it supplies the requested blocks.
+      // Time both posting and receiving on the main thread.
+      let studio,due=0,waiting,ready,fail
+      const radio={postMessage(m){
+        if(!studio){
+          studio=new Worker(window.radioURL)
+          studio.onerror=e=>fail(Error(e.message))
+          studio.onmessage=e=>{
+            const begin=performance.now()
+            try{radio.onmessage(e)}catch(error){fail(error)}
+            cost+=performance.now()-begin
+            if(!--due)ready()
+          }
+        }
+        const replies=m.street?1:m.more||0
+        if(replies&&!due)waiting=new Promise((resolve,reject)=>{ready=resolve;fail=reject})
+        due+=replies
+        studio.postMessage(m)
+      }}
+      const game=audio.sound({context,radio,bankData:name==='animals'||name==='switch'?{...bankData,murmur:new Float32Array(bankData.murmur.length)}:bankData,fields})
       await game.prepare()
       game.update({dt:0})
       for(let i=0;i<station;i++)game.nextStation()
@@ -182,7 +209,7 @@ try{
           return
         }
         if(station>=0||name==='switch')Object.assign(state,{dt:0,crowd:0,ride:'tempo'})
-        if(name==='switch'&&[30,60,90].includes(i))game.nextStation()
+        if(name==='switch'&&[20,34,48,62,76,90].includes(i))game.nextStation()
         if(name==='junction'){
           signal.go=t<1?1:t<3.6?-1:0
           state.signals=[signal]
@@ -274,13 +301,16 @@ try{
         cost+=performance.now()-start
       }
       tick(0)
+      if(due)await waiting
       const stops=Array.from({length:length*20-1},(_,i)=>context.suspend((i+1)/20))
       const rendering=context.startRendering()
       for(let i=0;i<stops.length;i++){
         await stops[i]
         tick(i+1)
+        if(due)await waiting
         await context.resume()
       }
+      studio?.terminate()
       const result=await rendering,L=result.getChannelData(0),R=result.getChannelData(1)
       if(speed){
         const surface=ground==='wet'?'stone':ground
@@ -328,21 +358,19 @@ try{
         sum+=x*x;peak=Math.max(peak,Math.abs(x))
         pcm[i]=Math.round(x*32767)
       }
-      // Hann-windowed energy scan of the dominant exhaust harmonic.
-      function dominant(t){
-        let best=0,hz=0
-        for(let f=60;f<=170;f++){
-          let re=0,im=0
-          for(let i=-2400;i<2400;i+=6){
-            const x=L[Math.round(t*rate)+i]*(1+Math.cos(Math.PI*i/2400)),p=2*Math.PI*f*i/rate
-            re+=x*Math.cos(p);im+=x*Math.sin(p)
-          }
-          const power=re*re+im*im
-          if(power>best){best=power;hz=f}
-        }
-        return hz
+      // The old check followed one sine between 60 and 170 Hz. A single
+      // cylinder changes its strongest harmonic as it crosses a resonance.
+      // Measure unloading in the actual mix, including road and traffic.
+      function db(t){
+        let power=0
+        const at=Math.round(rate*t)
+        for(let i=at;i<at+.09*rate;i++)power+=L[i]**2+R[i]**2
+        return 10*Math.log10(power)
       }
-      const bands=name==='moto'?[.87,1.44,1.83,2.65,3.04,4.14,4.54,5.64,5.96].map(dominant):[]
+      const bands=name==='moto'?[.23,.414,.64,.863].map(u=>{
+        const t=Math.ceil(20*6*22*u/20)/20
+        return db(t-.13)-db(t+.025)
+      }):[]
       // Log-frequency spectrogram from stereo frames (35 Hz to 10 kHz).
       const canvas=document.createElement('canvas'),w=canvas.width=512,h=canvas.height=180
       const g=canvas.getContext('2d'),pixels=g.createImageData(w,h)
@@ -399,15 +427,13 @@ try{
     levels[name]=rms
     console.log(name,'peak',peak.toFixed(4),'RMS',rms.toFixed(4))
     if(bands.length){
-      console.log('Exhaust Hz, alternating rise and shift:',bands.join(' '))
-      for(let i=1;i<bands.length;i++){
-        if((bands[i]-bands[i-1])*(i%2?1:-1)<5)throw Error('Missing rev rise or shift at sample '+i)
-      }
+      console.log('Motorcycle shift dips dB',bands.map(x=>x.toFixed(1)))
+      if(bands.filter(d=>d>1).length<3)throw Error('Missing shift dips')
     }
     if(!(peak<=.8&&rms>.004&&rms<.16))throw Error('Invalid level for '+name)
   }
   for(const name of process.argv.length>2?process.argv.slice(2):['tour','reference-horn','contact-bump','contact-land',...walks,'fight',
-    'junction','tihar','late-night','charumati','balaju','kirtipur','stadium','hill','bike-descent','storm-roofs','festival-car','himal-fm','radio-ratna','night-98','switch','bed','run','moto','scooter','cycle','rain','shots','old-town-noon','boudha-dawn','ring-road-taxi','truck-passing','helicopter-flight','pashupati-evening','rain-night','menu','surfaces','runway','plane','rickshaw','fleet','sliders','silence','animals','street','idle','entry','pileup','drive']){
+    'junction','tihar','late-night','charumati','balaju','kirtipur','stadium','hill','bike-descent','storm-roofs','festival-car','radio-juhari','sanjhbatti','dhime-khalah','jhyal-fm','tal-kinar','raat-baki','switch','bed','run','moto','scooter','cycle','rain','shots','old-town-noon','boudha-dawn','ring-road-taxi','truck-passing','helicopter-flight','pashupati-evening','rain-night','menu','surfaces','runway','plane','rickshaw','fleet','sliders','silence','animals','street','idle','entry','pileup','drive']){
     try{await render(name)}catch(error){console.error(name,error.message);failures.push(name)}
   }
   if(failures.length)throw Error('Audio failures '+failures.join(', '))

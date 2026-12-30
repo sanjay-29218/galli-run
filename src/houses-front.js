@@ -1,4 +1,5 @@
-import {bayFront} from './houses-modern.js'
+/*city*/import {trade} from './pokhara/shops.js'
+/*end*/import {bayFront} from './houses-modern.js'
 import {board} from './streets-signs.js'
 import {services,dish,planter} from './houses-fittings.js'
 import {signColour} from './shop-art.js'
@@ -117,7 +118,8 @@ export function front(batch,plan,p,q,L,n,style,flags,r,lod,glass,mapped,mask,ret
       const closed=id===10||id===15,door=id===17||id===25||id===12
       const lintel=named&&!tenant?g:a-(tenant?(old&&!floors?.19:.07):0),drop=closed?lintel-step:door?0:Math.min(.39,Math.max(.06,lintel-2.07))
       const shutter=retail&&closed?[0x326987,0xb95236,0x43897c,0xb67b33][(r+j)%4]:id===15?[0x68737e,0x7c7975,0x71808b][slot%3]:id===10?[0x879f96,0x7f9295,0x7e887d][slot%3]:iron[(slot+1)%5]
-      if(detail){
+/*city*/      if(plan.bay)plan.bay(trade(tenant,slot+j),u,v,step,lintel,a,slot+j*3,detail);else
+/*end*/      if(detail){
         if(slot%5===1&&!closed)shopDoor(at(u+w*.69,.65),s*dz,-s*dx,seed)
         if(closed)wall(u,v,step,g,-.055,0x77736c,49)
         else recess(u,v,step,g,door?.22:.66,color,id,finish,door?0:.18)
@@ -146,7 +148,7 @@ export function front(batch,plan,p,q,L,n,style,flags,r,lod,glass,mapped,mask,ret
         const A=at(u),B=at(v),cut=door?0:.18
         batch.quad([[A,step],[B,step],[B,g],[A,g]],color,id+mask,1,1-cut,0,cut)
       }
-      if(drop>0){
+      if(drop>0/*city*/&&!plan.bay/*end*/){
         const A=at(u+.155,.011),B=at(v-.155,.011)
         batch.quad([[A,lintel-drop],[B,lintel-drop],[B,lintel],[A,lintel]],shutter,87+mask,1,drop)
         if(detail)wall(u+.14,v-.14,lintel-drop,lintel-drop+.063,.04,0x3c4041,49)

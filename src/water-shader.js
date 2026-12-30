@@ -36,7 +36,7 @@ export const waterFragment=`
   varying float vTile;
   vec3 vP;
   ${shadows}
-  // land: far water turns into the river on the map of the city (far-map.js, which declares `scans`).
+  // land: far water turns into the river on the map of the city (far-map.js, which declares scans).
   #define PLAN
   #if LEVEL == 0
   #define FLATREAD
@@ -106,7 +106,7 @@ export const waterFragment=`
       +textureLod(mirror,min(uv+tall*.45,.998),lod).rgb*.24+textureLod(mirror,max(uv-tall*.35,s0+way*at*.3),lod).rgb*.18
       +textureLod(mirror,min(uv+tall,.998),lod+.7).rgb*.14+textureLod(mirror,min(uv+tall*1.9,.998),lod+1.2).rgb*.10;
     vec2 rim=smoothstep(vec2(0.),vec2(.07,.10),min(uv,1.-uv));
-    return vec4(c,rim.x*mix(1.,rim.y,step(.5,uv.y))*smoothstep(.03,.14,d.w));
+    return vec4(c,rim.x*mix(1.,rim.y,step(.5,uv.y))*smoothstep(.03,.14,d.w)/*city*/${globalThis.POKHARA?'*(1.-smoothstep(1700.,3200.,a.w))':''}/*end*/);
   }
   #endif
   void main(){
@@ -344,7 +344,9 @@ export const waterFragment=`
     #endif
     #endif
     col*=incident;
-
+/*city*/${globalThis.POKHARA?`    // Lamps light a lake by their mirror, hardly by what floats in it.
+    if(far)col*=mix(1.,.28,night);
+`:''}/*end*/
     // 5. The mirror. Rough water shows less of it and from a little higher up.
     float mu=clamp(dot(n,eye),.015,1.),spread=sqrt(rough+1e-6);
     float fresnel=.02+.98*pow(1.-mu,5.*exp(-2.69*spread))/(1.+22.7*pow(spread,1.5));
@@ -450,4 +452,7 @@ export const mirrorFragment=`
   void main(){
     float z=texture(zbuffer,st).r;
     gl_FragColor=vec4(min(texture(frame,st).rgb,vec3(30.)),z>=.9999995?0.:(1.-z*(1.-nearZ/farZ))/nearZ);
-  }`
+/*city*/${globalThis.POKHARA?`    // Far land and the far end of the lake: back from the scale of src/range/depth.js.
+    float t=(1.-z)*2./2.4e-5;
+    if(t<1.&&z<.9999995)gl_FragColor.a=exp2(-7.6*(1.-t))/1200.;
+`:''}/*end*/  }`

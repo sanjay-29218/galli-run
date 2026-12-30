@@ -37,6 +37,18 @@ assert(m.money===1234&&thieves.done&&thieves.medal==='silver')
 m.knockout()
 const kept=JSON.parse(text)
 assert.equal(kept.money,1209);assert.deepEqual(kept.future,{a:1});assert.deepEqual(kept.records.gone,old.records.gone)
+// Loading the current journal and using each new system must keep the other entries.
+m=open({...old,dharahara:{seen:'bad',climbed:true}})
+assert.deepEqual(m.tower(),[]);assert.equal(m.tower('climb'),0)
+m.wallet.saveWork({count:4});m.wallet.keep({cars:[{kind:'taxi'}]})
+for(const bad of [NaN,Infinity,-1,2000])assert.equal(m.spend(bad),false)
+assert(!m.pay(-1300)&&!m.wallet.pay(NaN))
+assert(m.pay(10)&&m.spend(45)&&m.pay(-20))
+assert.equal(m.tower(0,1),100)
+m=open(JSON.parse(text))
+assert.equal(m.tower(0,1),0);assert.equal(m.money,1279)
+assert.deepEqual(m.wallet.work,{count:4});assert.deepEqual(m.wallet.saved.cars,[{kind:'taxi'}])
+assert.deepEqual(JSON.parse(text).future,old.future)
 // Every chapter: play to a stop in the middle, close the page there, open it again.
 let resumed=0
 const chapters=createMissions({data,index,graph,places,save:{get:()=>({}),set(){}}}).list().filter(j=>j.chapter)

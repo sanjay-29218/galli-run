@@ -6,7 +6,7 @@ process.env.GALLI_GPU??=process.platform==='darwin'?'metal':'software'
 const software=process.env.GALLI_GPU==='software'
 process.env.GALLI_LIMIT??=software?'1500':'110'
 const {feedbackServer,password}=await import('./feedback-server.mjs')
-const {openBrowser,gameURL,undrawn}=await import('./headless.mjs')
+const {openBrowser,gameURL,undrawn,waitForCity}=await import('./headless.mjs')
 const out=process.argv[2]??'checks/feedback'
 mkdirSync(out,{recursive:true})
 const [server,browser]=await Promise.all([feedbackServer(),openBrowser()])
@@ -15,14 +15,17 @@ async function open(options,welcome=''){
   const p=await browser.newPage(options)
   // Skip intermediate loading frames on CPU renderers. Draw the actual city for the screenshots.
   p.setDefaultTimeout(software?240000:25000)
-  if(software)await p.addInitScript(undrawn)
+  if(software){await p.addInitScript(undrawn);await p.addInitScript(waitForCity)}
   p.on('pageerror',e=>errors.push(e.message))
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   await p.addInitScript(()=>localStorage.setItem('galli-settings',JSON.stringify({quality:'low',mouse:false,sound:false})))
   await p.goto(gameURL+'?feedback='+server.url+welcome+'#qa')
   await p.waitForFunction(()=>!!window.__probe)
   if(software){
-    await p.evaluate(()=>{window.renderScene=true})
+    // Hold only the real frames we photograph. Resume the normal loop for the movement test.
+    if(!welcome)await p.evaluate(()=>{
+      __probe.manualFrames(true);window.renderScene=true;__probe.combatStep(2)
+    })
     done('Ready '+options.viewport.width+'×'+options.viewport.height)
   }
   return p
@@ -46,11 +49,16 @@ const ownPicture=async p=>{
   await p.setInputFiles('#feedbackFile',{name:'my screen.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')})
   await p.waitForFunction(()=>document.querySelector('#feedbackMedia img')?.naturalWidth===1600)
 }
-const sent=p=>p.waitForSelector('#feedbackThanks:not([hidden])')
+async function sent(p){
+  await p.waitForSelector('#feedbackNotice:visible')
+  assert.equal(await p.innerText('#feedbackNotice'),'Sent, thank you')
+  assert.equal(await p.locator('#feedback[open],#feedbackThanks').count(),0)
+}
 
 async function computer(){
   const p=await open({viewport:{width:1440,height:900}})
   await p.evaluate(()=>{document.getElementById('loading')?.remove();document.activeElement?.blur()})
+  await shot(p,'computer-hud')
   await p.keyboard.press('Escape');await p.waitForSelector('#guide[open]')
   await shot(p,'computer-pause');await p.keyboard.press('Escape')
   await p.waitForSelector('#guide:not([open])',{state:'attached'})
@@ -61,11 +69,15 @@ async function computer(){
   assert.equal(await p.evaluate(()=>document.activeElement.id),'feedbackText')
   // A picture of the street, not an empty black one.
   assert.ok(await shades(p,'#feedbackMedia img')>200,'the street is in the picture')
+  await shot(p,'computer-quick')
+  if(software)await p.evaluate(()=>__probe.manualFrames(false))
   const before=await p.evaluate(()=>JSON.stringify(__probe.pose().pos))
   await p.keyboard.type('Wide wheels would be nice here')
   await p.waitForTimeout(300)
   assert.equal(await p.evaluate(()=>JSON.stringify(__probe.pose().pos)),before,'typing does not move the player')
+  if(software)await p.evaluate(()=>__probe.manualFrames(true))
   // A screenshot of one's own instead, and back to the game's.
+  await p.click('#feedbackMore')
   await ownPicture(p)
   await p.click('text=Picture of the game');await media(p)
   // What was picked last counts, however long the one before takes to read.
@@ -101,12 +113,11 @@ async function computer(){
   await p.unroute('**/send*')
   await p.click('#feedbackSend');await sent(p)
   await shot(p,'computer-thanks')
-  await p.keyboard.press('Escape')
   await p.waitForSelector('#feedback:not([open])',{state:'attached'})
   // Opening again provides a fresh, optional picture. Text alone must still work.
   await p.keyboard.press('i');await media(p);await picturesOnly(p)
   assert.equal(await p.inputValue('#feedbackText'),'')
-  await p.click('text=Remove picture')
+  await p.getByRole('button',{name:'Remove picture'}).click()
   assert.equal(await p.locator('#feedbackMedia img').count(),0)
   await p.fill('#feedbackText','Running looks <b>good</b>')
   await shot(p,'computer-text-only')
@@ -116,6 +127,7 @@ async function computer(){
 async function phone(){
   const p=await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
   await p.evaluate(()=>document.getElementById('loading')?.remove())
+  await shot(p,'phone-hud')
   await p.tap('#info');await p.waitForSelector('#guide[open]')
   await shot(p,'phone-pause')
   await p.tap('#pauseFeedback');await p.waitForSelector('#feedback[open]');await media(p)
@@ -123,11 +135,38 @@ async function phone(){
   const wide=await p.evaluate(()=>({over:document.getElementById('feedback').scrollWidth-document.getElementById('feedback').clientWidth,
     small:[...document.querySelectorAll('#feedback button,#feedback fieldset label')].filter(b=>b.offsetParent&&(b.offsetHeight<44||b.offsetWidth<44)).map(b=>b.textContent)}))
   assert.deepEqual(wide,{over:0,small:[]})
-  await p.locator('#feedbackMedia button',{hasText:'Remove picture'}).tap()
+  await p.getByRole('button',{name:'Remove picture'}).tap()
   await p.fill('#feedbackText','मलाई यो खेल मन पर्‍यो');await p.locator('#feedback label:has([value=praise])').tap()
   await p.locator('#feedbackSend').scrollIntoViewIfNeeded();await shot(p,'phone-end')
   await p.tap('#feedbackSend');await sent(p)
   await shot(p,'phone-thanks')
+  assert.ok(await p.locator('#guide[open]').count())
+  await p.tap('#dismiss')
+  for(const [width,height] of [[320,568],[568,320],[844,390]]){
+    await p.setViewportSize({width,height})
+    const overlap=await p.evaluate(()=>{
+      const icon=document.getElementById('playFeedback'),r=icon.getBoundingClientRect()
+      if(r.width<44||r.height<44||r.right>innerWidth||r.left<0)return ['target size']
+      return [...document.querySelectorAll('#stage button')].filter(b=>{
+        if(b===icon||!b.checkVisibility({visibilityProperty:true,opacityProperty:true}))return false
+        const q=b.getBoundingClientRect()
+        return q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top
+      }).map(b=>b.id)
+    })
+    assert.deepEqual(overlap,[],width+' px touch HUD')
+  }
+  if(software)await p.evaluate(()=>__probe.combatStep(2))
+  await shot(p,'sideways-hud')
+  await p.tap('#playFeedback');await media(p)
+  await shot(p,'sideways-dialog')
+  // Short visual viewport with a keyboard, and a narrow one at 200% zoom.
+  for(const [width,height] of [[568,154],[320,284],[195,422]]){
+    await p.setViewportSize({width,height})
+    await p.waitForFunction(()=>{
+      const box=document.querySelector('#feedback'),r=box.getBoundingClientRect(),t=document.querySelector('#feedbackText').getBoundingClientRect()
+      return box.scrollWidth===box.clientWidth&&r.top>=0&&r.bottom<=innerHeight&&t.top>=r.top&&t.bottom<=r.bottom
+    },null,{timeout:5000})
+  }
   await p.close();done('Phone')
 }
 async function lobby(size,name,touch){

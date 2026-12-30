@@ -97,7 +97,7 @@ export class Batch {
   }
   // `n` is an optional smooth normal [x, y, z]; without it the face shades flat.
   vert(p,height,c,id,u,v,n){
-    if(id>=110&&id<=112)this.cutout=true
+    if(id>=110&&id<=112&&!this.cutout){this.cutout=true;this.cutAt=this.data.length/10} // plots: where the first leaf stands
     // Water is a surface of its own (src/water.js), drawn with the mesh of this batch.
     if(id===44&&globalThis.galliWater)return globalThis.galliWater.wetVertex(this.sea??=new FloatStream(),p,height,this.body,u,v)
     let bend=0

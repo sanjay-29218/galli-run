@@ -4,6 +4,12 @@ import {mapSheets} from './far-map.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 
+// The haircuts come with the first player (scripts/build.mjs leaves them out of the opening).
+let cuts
+const haircuts=()=>globalThis.galliCuts&&(cuts??=(async()=>{
+  const url=URL.createObjectURL(new Blob([await globalThis.galliInflate(await globalThis.galliBlob('haircuts'))],{type:'text/javascript'}))
+  try{globalThis.galliCuts((await import(url)).tailorHair)}finally{URL.revokeObjectURL(url)}
+})().catch(error=>{cuts=null;throw error}))
 export const breathe=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0))
 // Tall strips of square tiles share one texture array. Keep the decoded
 // ImageBitmaps so WebGL2 can upload layers directly via texSubImage3D without
@@ -108,7 +114,7 @@ export async function loadAssets(opening,heroId='hero',onImages=null){
   const modelPromises={}
   const loadModel=name=>{
     if(models[name])return Promise.resolve(models[name])
-    return modelPromises[name]??=file(name+'.glb').then(bytes=>loader.parseAsync(bytes,'')).then(model=>{
+    return modelPromises[name]??=Promise.all([file(name+'.glb').then(bytes=>loader.parseAsync(bytes,'')),/^hero/.test(name)&&haircuts()]).then(([model])=>{
       delete opening.files[name+'.glb']
       return models[name]=model
     }).catch(error=>{
@@ -129,10 +135,13 @@ export async function loadAssets(opening,heroId='hero',onImages=null){
   // Tier 1: only street textures and the active hero's rig/clips/bag.
   const streetTex=['sky','living','shops','lanes','heritage','materials']
   // land: room for the map of the city from above (far-map.js).
-  const sheets=mapSheets(matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<560)
+  const sheets=/*city*/globalThis.POKHARA?[0,0]:/*end*/mapSheets(matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<560)
   const ground=layers([file('ground.webp'),file('facades.webp')],sheets[0]*sheets[1]),relief=layers([file('relief.webp')])
   const anim=heroId==='heroHood'?'female':'male'
-  const heroModels=[heroId,anim,'bag']
+  // The welcome cards are photographs. Wait for Play or the mirror
+  // before fetching a skinned model. QA and instant starts need it now.
+  const heroModels=[anim,'bag']
+  if(!opening.welcome||opening.requested)heroModels.push(heroId)
   const imagesReady=Promise.all([...streetTex.map(loadTexture),ground,relief]).then(async()=>{
     textures.ground=await ground;textures.relief=await relief
     performance.mark('open:images')

@@ -1,4 +1,5 @@
-import {VERSION,encode,decode,legacyFrame,validRoom,validName,validLook,validSay,validSky} from './wire.js'
+import {fromWire,toWire,wireRig} from '../characters/profile.js'
+import {VERSION,encode,decode,legacyFrame,validRoom,validName,validLook,validSay,validSky,validWear} from './wire.js'
 
 const delay=150,lead=250,beat=10000
 const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
@@ -53,7 +54,7 @@ function track(info){
 export function createNet({server,name,look,now=()=>performance.now()}){
   const players=new Map(),listeners=new Map()
   let status='off',socket,room,retry,deadline,attempt=0,finish,disposed=false
-  let lastSent=-Infinity,previous,seq=0,fleet=false,swim=false
+  let lastSent=-Infinity,previous,seq=0,fleet=false,swim=false,styles=false,shared,clothes=false,worn=0,shown=0
 
   function on(event,fn){
     if(!listeners.has(event))listeners.set(event,new Set())
@@ -73,8 +74,8 @@ export function createNet({server,name,look,now=()=>performance.now()}){
     finish?.(value)
     finish=null
   }
-  function add({id,name,look}){
-    const p=track({id,name,look})
+  function add({id,name,look,wear,style}){
+    const p=track({id,name,look,style:fromWire(style),wear:validWear(wear)?wear:0})
     players.set(id,p)
     emit('in',p)
   }
@@ -98,7 +99,8 @@ export function createNet({server,name,look,now=()=>performance.now()}){
     try{e=JSON.parse(data)}catch{return}
     if(e?.t==='you'&&status!=='on'&&Array.isArray(e.players)){
       clearTimeout(deadline)
-      fleet=e.fleet===1;swim=fleet&&e.swim===1
+      styles=e.style===1;shared=undefined
+      fleet=e.fleet===1;swim=fleet&&e.swim===1;clothes=e.wear===1;shown=0
       attempt=0
       for(const p of e.players)add(p)
       if(e.sky)emit('sky',e.sky)
@@ -107,12 +109,14 @@ export function createNet({server,name,look,now=()=>performance.now()}){
     }else if(status==='on'){
       if(e?.t==='in')add(e)
       else if(e?.t==='out')remove(e.id)
+      else if(e?.t==='style'){const p=players.get(e.id),n=fromWire(e.n);if(p&&n!==undefined){p.style=n;p.look=wireRig(e.n)}}
+      else if(e?.t==='wear'){const p=players.get(e.id);if(p&&validWear(e.n))p.wear=e.n}
       else if(e?.t==='say'||e?.t==='sky')emit(e.t,e)
     }
   }
   function connect(){
     let ws
-    try{ws=new WebSocket(server.replace(/\/$/,'')+'/room/'+room+'?fleet=1&swim=1')}
+    try{ws=new WebSocket(server.replace(/\/$/,'')+'/room/'+room+'?fleet=1&swim=1&wear=1&style=1')}
     catch{settle(false);state('failed');return}
     socket=ws
     ws.binaryType='arraybuffer'
@@ -180,6 +184,13 @@ export function createNet({server,name,look,now=()=>performance.now()}){
     return true
   }
   return {join,leave,send,on,players,get status(){return status},
+    // What one wears, sent when it changes. A room of before does not know the word.
+    style(code,id=look){
+      if(!styles||shared===code&&look===id)return
+      const n=toWire(code,id)
+      if(n&&event({t:'style',n})){shared=code;look=id}
+    },
+    wear(n){worn=n;if(clothes&&worn!==shown&&validWear(n)&&event({t:'wear',n}))shown=n},
     say:n=>validSay(n)&&event({t:'say',n}),
     sky:({hour,weather})=>validSky({hour,weather})&&event({t:'sky',hour,weather}),
     dispose(){disposed=true;leave();listeners.clear()}}

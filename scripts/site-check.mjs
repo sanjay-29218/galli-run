@@ -95,12 +95,17 @@ async function speed(name,rate,o){
 }
 const say=(ok,name,more='')=>{console.log(ok?'ok  ':'FAIL',name,more);if(!ok)bad++}
 async function test(name,work){try{await work()}catch(e){say(false,name,e.message.split('\n')[0])}}
+// Independent cold starts otherwise compete for the same CPU, GPU and cache.
+// TOGETHER=1 still runs the multi-tab stress case.
+async function run(jobs){
+  if(process.env.TOGETHER)await Promise.all(jobs.map(job=>job()))
+  else for(const job of jobs)await job()
+}
 try{
   if(mode==='speed'){
     const lines=(process.env.RATES||'40,12,4,1.5,4g').split(',')
     const jobs=lines.flatMap(l=>[true,false].filter(o=>!o||single).map(o=>()=>l==='4g'?speed('4G phone',1.2,{phone:true,delay:80,old:o}):speed(l+' MB/s',+l,{old:o})))
-    // Fast lines one after the other, so that they do not share the processor; TOGETHER=1 for slow ones.
-    if(process.env.TOGETHER)await Promise.all(jobs.map(j=>j()));else for(const j of jobs)await j()
+    await run(jobs)
   }else{
     const only=process.env.ONLY?.split(','),list={
       async second(){
@@ -145,7 +150,7 @@ try{
         say(!wrong.length&&!errors.length,'a phone asks for nothing it does not use',`${v.sent} bytes ${wrong.join()} ${errors[0]??''}`);await close()
       },
       async mixed(){
-        await Promise.all([7,1234,99].map(async seed=>{
+        await run([7,1234,99].map(seed=>async()=>{
           const v=visit(40,{mixed:seed}),{p,errors,close}=await enter(v);let late=''
           await until(p,()=>performance.getEntriesByName('part:outfits').length&&window.__probe.people().length&&window.__probe.cars().length).catch(()=>{late='late'})
           if(late)errors.push(await p.evaluate(()=>'after '+Math.round(performance.now())+' ms '+JSON.stringify({title:window.siteTimes.title,play:window.siteTimes.play,playable:window.siteTimes.playable,frames:window.siteTimes.frames.length,cars:window.__probe?.cars().length,waiting:window.galliPacks.names(/./).filter(n=>['waiting','loading'].includes(window.galliPacks.state(n)))})))
@@ -168,7 +173,7 @@ try{
         say(v.asked.filter(n=>!n||n==='index.html').length>=2,'a page older than its packs is fetched afresh',errors[0]??'');await close()
       }
     }
-    await Promise.all(Object.entries(list).filter(([n])=>!only||only.includes(n)).map(([n,f])=>test(n,f)))
+    await run(Object.entries(list).filter(([n])=>!only||only.includes(n)).map(([n,f])=>()=>test(n,f)))
   }
 }finally{await b.close();server.closeAllConnections();server.close()}
 process.exitCode=bad?1:0

@@ -1,0 +1,192 @@
+Registered checks  109 PASS  10 FAIL  42 NOT RUN
+PASS     fast  characters-check            verifyFinal.log 16 s
+PASS     fast  powertrain-check            fast1.log 0.5 s
+PASS     fast  radio-check                 fast1.log 8.6 s
+PASS     fast  radio-desk-check            fast1.log 1.3 s
+PASS     fast  radio-mix-check             fast1.log 3.4 s
+PASS     fast  work-check                  fast1.log 40 s
+PASS     fast  wear-check                  verifyFinal.log 0.1 s
+PASS     fast  tundikhel-check             fast1.log 3.5 s
+PASS     fast  talk-play-check             fast1.log 2.7 s
+PASS     fast  talk-check                  fast1.log 5.0 s
+PASS     fast  story-check                 fast1.log 40 s
+PASS     fast  speed-check                 fast1.log 3.4 s
+PASS     fast  places-walk-check           fast1.log 34 s
+PASS     fast  open-ground-check           fast1.log 25 s
+PASS     fast  low-walls-check             fast1.log 4.6 s
+PASS     fast  interiors-check             fast1.log 2.5 s
+PASS     fast  insides-check               fast1.log 63 s
+PASS     fast  games-views-check           fast1.log 7.6 s
+PASS     fast  games-race-check            fast1.log 5.7 s
+PASS     fast  games-kite-check            fast1.log 1.4 s
+PASS     fast  games-football-check        fast1.log 2.3 s
+PASS     fast  games-carrom-check          fast1.log 1.3 s
+PASS     fast  games-badminton-check       fast1.log 2.1 s
+PASS     fast  foot-ways-check             fast1.log 9.2 s
+PASS     fast  events-scene-check          fast1.log 4.0 s
+PASS     fast  events-play-check           fast1.log 3.9 s
+PASS     fast  events-people-check         fast1.log 0.9 s
+PASS     fast  events-check                fast1.log 2.9 s
+PASS     fast  economy-check               verifyFinal.log 2.0 s
+PASS     fast  dharahara-check             fast1.log 3.2 s
+PASS     fast  damage-check                fast1.log 0.5 s
+PASS     fast  cricket-check               verifyFinal.log 4.2 s
+PASS     fast  clothes-check               verifyFinal.log 1.9 s
+PASS     fast  crowd-car-check:car         fast1.log 34 s
+PASS     fast  crowd-car-check:heli        fast1.log 37 s
+PASS     fast  crowd-car-check:kerb        fast1.log 23 s
+PASS     fast  crowd-car-check:post        fast1.log 22 s
+PASS     fast  long-play-check:a           fast1.log 115 s
+PASS     fast  long-play-check:b           fast2.log 34 s
+PASS     fast  long-play-check:c           fast2.log 151 s
+PASS     fast  long-play-check:rules       fast2.log 42 s
+PASS     fast  check                       fast4ride.log 112 s
+PASS     fast  airspace-check              fast2.log 11 s
+PASS     fast  animals-check               fast2.log 42 s
+PASS     fast  arrival-check               fast2.log 48 s
+PASS     fast  buried-lanes-check          fast2.log 10 s
+PASS     fast  bump-check                  fast2.log 0.6 s
+PASS     fast  death-check                 fast2.log 0.1 s
+PASS     fast  dodge-check                 fast2.log 99 s
+PASS     fast  driver-check                verifyFinal.log 1.7 s
+PASS     fast  duty-check                  fast2.log 6.4 s
+PASS     fast  east-check                  fast2.log 3.2 s
+PASS     fast  elbow-check                 fast2.log 0.2 s
+PASS     fast  emotes-check                verifyFinal.log 0.1 s
+PASS     fast  ends-check                  fast2.log 28 s
+PASS     fast  feel-check                  fast2.log 0.3 s
+PASS     fast  fight-check                 verifyFinal.log 3.8 s
+PASS     fast  fight-play-check            verifyFinal.log 16 s
+PASS     fast  flight-check                fast2.log 8.0 s
+PASS     fast  flight-stream-check         fast2.log 4.6 s
+PASS     fast  glide-check                 verifyFinal.log 76 s
+PASS     fast  gpu-unit                    fast2.log 0.9 s
+PASS     fast  hair-check                  verifyFinal.log 1.6 s
+PASS     fast  houses-check                fast3a.log 13 s
+PASS     fast  jobs-play-check:auto        fast3a.log 199 s
+PASS     fast  landing-check               fast3a.log 33 s
+PASS     fast  kiln-check                  fast3a.log 3.0 s
+PASS     fast  lanes-check:a               fast3a.log 140 s
+PASS     fast  lanes-check:b               fast3a.log 217 s
+PASS     fast  lanes-check:c               fast3a.log 399 s
+PASS     fast  missions-check              fast3b.log 85 s
+PASS     fast  monkey-check:a              fast3b.log 120 s
+PASS     fast  monkey-check:b              fast3b.log 122 s
+PASS     fast  monkey-check:c              fast3b.log 174 s
+PASS     fast  mouse-race-check            fast3b.log 0.1 s
+PASS     fast  mouse-release-check         fast3b.log 0.9 s
+PASS     fast  swim-check                  verifyFinal.log 16 s
+PASS     fast  openings-check              fast4a.log 11 s
+PASS     fast  overlap-check               fast4a.log 700 s
+PASS     fast  packs-check                 verifyFinal.log 1.4 s
+PASS     fast  parked-check                fast4a.log 12 s
+PASS     fast  passages-check              fast4a.log 55 s
+PASS     fast  places-check                fast4a.log 4.1 s
+PASS     fast  plants-check                fast4a.log 5.8 s
+PASS     fast  pointer-check               fast4a.log 0.1 s
+PASS     fast  quality-check               verifyFinal.log 0.9 s
+PASS     fast  range-check                 fast4a.log 8.0 s
+PASS     fast  range-worker-check          fast4a.log 14 s
+PASS     fast  roofs-check                 fast4a.log 24 s
+PASS     fast  saves-check                 verifyFinal.log 3.5 s
+PASS     fast  shops-check                 fast4a.log 5.0 s
+PASS     fast  skin-check                  verifyFinal.log 0.3 s
+PASS     fast  solid-check                 fast4a.log 140 s
+PASS     fast  stand-check                 fast4a.log 95 s
+PASS     fast  takeover-check              fast4a.log 4.4 s
+PASS     fast  terrain-check               fast4traffic.log 4.5 s
+PASS     fast  traffic-check:a             fast4traffic.log 86 s
+PASS     fast  traffic-check:b             fast4traffic.log 84 s
+PASS     fast  traffic-check:c             fast4traffic.log 145 s
+PASS     fast  traffic-hours-check         fast4traffic.log 320 s
+PASS     fast  trapped-check               fast4ride.log 5.7 s
+PASS     fast  underfoot-check             fast4ride.log 6.9 s
+PASS     fast  air                         fast4ride.log 15 s
+PASS     fast  drive                       fast4ride.log 130 s
+NOT RUN  long  drive-sound-check           outside the selected page and fast checks
+NOT RUN  long  jobs-play-check:people      outside the selected page and fast checks
+PASS     page  characters-page-check       extraFinal.log 158 s
+PASS     page  destination-check           extraFinal.log 185 s
+NOT RUN  page  radio-page-check            outside the selected page and fast checks
+NOT RUN  page  work-page                   outside the selected page and fast checks
+NOT RUN  page  games-page-check            outside the selected page and fast checks
+PASS     page  economy-page-check          menus.log 234 s
+PASS     page  economy-menu-check          menus.log 14 s
+NOT RUN  page  crash-check                 outside the selected page and fast checks
+NOT RUN  page  drawn-check                 outside the selected page and fast checks
+NOT RUN  page  early-check                 outside the selected page and fast checks
+PASS     page  emotes-check:page           menus.log 55 s
+NOT RUN  page  fallback-check              outside the selected page and fast checks
+NOT RUN  page  feel-check:page             outside the selected page and fast checks
+FAIL     page  input-states                pages1.log 123 s, exit 1, checks/test/input-states.log
+NOT RUN  page  jobs-page-check             outside the selected page and fast checks
+FAIL     page  light-check                 pages1.log 72 s, exit 1, checks/test/light-check.log
+NOT RUN  page  monkey-check:page           outside the selected page and fast checks
+NOT RUN  page  mouse-check                 outside the selected page and fast checks
+FAIL     page  newcomer-check:laptop       known1.log 359 s, exit 1, checks/test/newcomer-check-laptop.log
+FAIL     page  newcomer-check:phone        known1.log 104 s, exit 1, checks/test/newcomer-check-phone.log
+FAIL     page  newcomer-check:retina       known1.log 282 s, exit 1, checks/test/newcomer-check-retina.log
+FAIL     page  page-check                  pages2.log 77 s, exit 1, checks/test/page-check.log
+FAIL     page  pause-check                 extraLast.log 128 s, exit 1, checks/test/pause-check.log
+NOT RUN  page  people-check                outside the selected page and fast checks
+NOT RUN  page  play-air                    outside the selected page and fast checks
+NOT RUN  page  play-bump                   outside the selected page and fast checks
+NOT RUN  page  play-death                  outside the selected page and fast checks
+FAIL     page  play-fight                  action.log 1500 s, slot time limit after blackout, exit 124
+NOT RUN  page  play-fly                    outside the selected page and fast checks
+NOT RUN  page  play-jobs                   outside the selected page and fast checks
+NOT RUN  page  play-takeover               outside the selected page and fast checks
+NOT RUN  page  pointer-check:page          outside the selected page and fast checks
+FAIL     page  quality-check:page          pages1.log 335 s, exit 1, checks/test/quality-check-page.log
+NOT RUN  page  quality-race-check          outside the selected page and fast checks
+NOT RUN  page  report-check                outside the selected page and fast checks
+FAIL     page  run-over-check              known2.log 246 s, exit 1, checks/test/run-over-check.log
+NOT RUN  page  sound-check                 outside the selected page and fast checks
+NOT RUN  page  stream-check                requires a listening port
+NOT RUN  page  menus-online                requires a listening port
+NOT RUN  page  traffic-view-check          outside the selected page and fast checks
+NOT RUN  page  site-check                  requires a listening port
+NOT RUN  fast  net-check                   fast4ride.log because the room server's package is not installed (npm ci --prefix server)
+NOT RUN  fast  feedback-check              fast4ride.log because the room server's package is not installed (npm ci --prefix server)
+NOT RUN  page  feedback-page               room service dependencies absent, listening ports prohibited
+NOT RUN  page  play-friends                listening ports prohibited
+NOT RUN  page  cpu-check                   requires graphics hardware
+NOT RUN  page  gpu-check                   requires graphics hardware
+NOT RUN  page  long-check                  requires graphics hardware
+NOT RUN  page  perf                        requires graphics hardware
+NOT RUN  page  hitch                       requires graphics hardware
+NOT RUN  page  soak                        requires graphics hardware
+NOT RUN  page  open-check                  requires graphics hardware
+NOT RUN  page  arrive-check                requires a comparison build
+NOT RUN  page  live-check                  public game outside scope
+NOT RUN  fast  tiles-check                 fast4ride.log because it prints a fingerprint to compare by hand and has no verdict
+
+Additional local checks
+PASS Pokhara save  pkr-save.log
+PASS Pokhara glide  pkr-glide.log
+PASS Pokhara models  pkr-models.log
+PASS Pokhara swim  pkr-swim.log
+PASS Pokhara book  pkr-book.log
+PASS Pokhara map  pkr-map.log
+PASS Pokhara starts  pkr-starts.log
+PASS Pokhara excursions  pkr-excursions.log
+PASS Pokhara city build
+PASS Kathmandu city build
+PASS Render all haircuts, poses, clothing and four detail levels
+PASS Split site request and geometry changes on desktop and phone
+
+Earlier attempts and limits
+The initial panel test hit a stale image loader reference and was stopped. Fixed and passed on rerun.
+A 920 x 540 viewport was small enough to disable HD. The first fixture timed out waiting for it. The 960 x 640 desktop and 390 x 780 phone assertions both passed.
+The room test used the actual Worker code and in-process sockets. No listening ports or live services. Software rendering only.
+
+Details of page failures and retries
+FAIL baseline comparison. The unmodified server/both game also timed out in page-check.mjs at line 45, before the probe was available. Both attempts on heroes timed out at the same line after 30 seconds.
+FAIL light-check waited 30 seconds for startup. FAIL input-states waited 120 seconds.
+FAIL quality-check:page did not reach Medium. The fast quality check passed.
+FAIL newcomer-check input timeouts after 8 seconds on laptop (exitPhoto), phone (mapSearch) and retina (skyMenu).
+The laptop run also found an off-screen portrait and a controls row below the fold. After the fix, the new layout assertions failed twice on the edge of Customise. The second spacing fix passed all four sizes in characters-page-check. The full newcomer tests were not repeated after that fix.
+FAIL run-over-check. Slow taxi hit 1/3, exceeding the less-than-20% limit. Fast taxi hit 1/2, horn 0/3, motorcycle 1/3 and protected 0/3.
+Pause passed in picker2 and extraPause. It timed out before readiness after 120 seconds in travel, pages2, extraFinal and the isolated extraLast retry. The same chooser opened successfully from Pause in characters-page-check.
+FAIL play-fight reached the blackout after knockout, then hit the machine’s 25-minute limit. Recovery, vehicle collisions and touch stages were not completed. Both fast fight checks passed.
+The latest result for each registered check is listed above. Durations and log names refer to the local software-rendered runs. No timing threshold was raised.

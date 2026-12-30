@@ -6,10 +6,20 @@ import {presets,kathmandu,timeLabel} from '../src/weather.js'
 import {solar,atmosphere,headlights} from '../src/light.js'
 import assert from 'node:assert/strict'
 process.env.GALLI_GPU??='metal'
-const {openBrowser,gameURL}=await import('./headless.mjs')
+const {openBrowser,waitForCity,gameURL}=await import('./headless.mjs')
 const out='checks/light',name=process.argv[2]??'review',width=Number(process.argv[3])||1440,height=Math.round(width*5/8)
 const low=process.argv.includes('--low')||height<560
-const views=[
+// heights in look() count from the ground
+const views=process.env.GALLI_CITY==='pokhara'?[
+  ['Lakeside',[-1300,3,-150],[-400,300,-5150]],
+  ['Sarangkot',[-1957,8,-4014],[-1057,300,-9014]],
+  ['Peace Pagoda',[-2320,22,980],[-1420,300,-4020]],
+  ['Lake',[-1500,2,-300],[-2600,5,300]],
+  ['South',[-1957,60,-4014],[-1000,0,6000]],
+  ['Old bazaar',[1665,1.7,-2574],[1661,3.5,-2619]],
+  ['Air west',[0,900,0],[-9000,100,-1500]],
+  ['Air east',[0,900,0],[9000,100,3000]]
+]:[
   ['Start',[-294,2.45,231],[-317,6,229]],
   ['Asan',[322,2.5,-163.5],[318,4,-151]],
   ['Kalanki',[-2707,3,1423],[-2707,4,1370]],
@@ -62,6 +72,7 @@ try{
   const p=await b.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:low})
   p.on('console',msg=>{if(msg.type()==='error'||/GL_INVALID|Using map mode/.test(msg.text())){errors.push(msg.text());if(errors.length<4)console.error(msg.text().slice(0,2500))}})
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  if(process.env.GALLI_GPU==='software')await p.addInitScript(waitForCity)
   await p.goto(gameURL+'#qa')
   await p.waitForFunction(()=>window.__probe)
   assert(!errors.length,errors[0])

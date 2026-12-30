@@ -1,6 +1,7 @@
 import {setback,garden} from './houses-modern.js'
 import {protectedFront} from './streets-sight.js'
 import {shops} from './shop-data.js'
+import {stepped} from './houses-rooms.js'
 import {rot,offsets,ringPoints,center,tint} from './batch.js'
 import {faces} from './houses-map.js'
 import {arcade} from './houses-passages.js'
@@ -48,7 +49,8 @@ function mandir(batch,poly,levels,h,seed,lite){
       const b=sided(j,-.5,0,core),e=sided(j,.5,0,core)
       const openings=Math.max(1,Math.round(len*core/2.7))
       if(i===0){
-        batch.wall(b,e,y,ey,0xbcaba0,31,openings)
+        // INSIDES: Kasthamandap is an open hall (src/insides/kasthamandap.js).
+        if(!kastha||lite)batch.wall(b,e,y,ey,0xbcaba0,31,openings)
       }else if(i===levels-1){
         batch.wall(b,e,y,ey,0xead3bf,29,Math.max(2,n*2),2)
       }else{
@@ -199,8 +201,7 @@ function shell(batch,b,pts,lod,mask,arch,index){
     const id=old0?37:info.rana&&closed?50:closed&&raw?78:raw?style+4:style
     const c=raw?city.brick[(seed>>>3)%city.brick.length]:bare?city.cement[seed%city.cement.length]:plain?tint(paint,.93):paint
     if(decorated){
-      const deck=primary&&pts.length>=4&&pts.length<=12&&!tenants&&!glass&&floors>=2&&L>3.6&&
-        info.family>=0&&info.family<6&&setback(batch,pts,i,info,L,n,lod,mask,b[1])
+      const deck=!blank&&stepped(b[6],info,pts,i,L)&&setback(batch,pts,i,info,L,n,lod,mask,b[1])
       front(batch,deck?deck.lower:info,p,q,L,n,style,flags,r,lod,glass,mapped,mask,retail)
       if(lod&&primary&&info.family>=0&&info.family<6&&!tenants&&!retail&&!(flags&12)&&L>5.2)
         garden(batch,index,info,p,q,L,n,lod)
@@ -281,7 +282,9 @@ function shell(batch,b,pts,lod,mask,arch,index){
 }
 
 export function farHouse(batch,b,sub,index){
-  if(b[5]>=0)shell(batch,b,ringPoints(b[0]),0,sub*128,index?.opening(b))
+/*city*/  // OLD TOWN of Pokhara, see src/pokhara/oldtown.js
+  if(globalThis.POKHARA&&b[5]>=0&&landmark(batch,b,null,sub*128))return
+/*end*/  if(b[5]>=0)shell(batch,b,ringPoints(b[0]),0,sub*128,index?.opening(b))
 }
 export function building(batch,b,detail,index){
   if(landmark(batch,b,detail))return

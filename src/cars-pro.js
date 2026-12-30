@@ -1,4 +1,5 @@
 import {fitStruts,settleWheels,settleVertex} from './struts.js'
+import {wearShader} from './damage/shader.js'
 // The cars of today's Kathmandu, close up. Bundled after Play with src/fleet-view.js,
 // which hands over every car whose body is listed here. Built by
 // assets/source/vehicles/cars; strong computers only.
@@ -38,7 +39,8 @@ export function proCars(T,{receiveCityShadows,LENS}){
     const mat=receiveCityShadows(new T.MeshLambertMaterial({vertexColors:true,side:glass?T.DoubleSide:0}),lit)
     if(glass){mat.transparent=true;mat.depthWrite=false;mat.premultipliedAlpha=true}
     const city=mat.onBeforeCompile
-    mat.customProgramCacheKey=()=>'car-pro-4'+glass+(fine&&PRO_COAT)+far
+    /*city*/    const roof=globalThis.POKHARA&&car.cab // Pokhara's taxis have yellow roofs
+/*end*/    mat.customProgramCacheKey=()=>'car-pro-5'+glass+(fine&&PRO_COAT)+far/*city*/+(roof?'roof':'')/*end*/
     if(fine&&!glass)coated.add(mat)
     mat.onBeforeCompile=shader=>{
       const coat=fine&&PRO_COAT
@@ -99,7 +101,8 @@ export function proCars(T,{receiveCityShadows,LENS}){
         float grainy=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         if(tooClose(actualWorld,grainy))discard;
         #include <color_fragment>
-        float tag=floor(finish.x+.5),chart=floor(cavity*.5+.001),shade=cavity-2.*chart;
+/*city*/        ${roof&&!glass?'if(floor(finish.x+.5)==1.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.46,.018),smoothstep(1.235,1.25,site.y));':''}
+/*end*/        float tag=floor(finish.x+.5),chart=floor(cavity*.5+.001),shade=cavity-2.*chart;
         float dirt=0.,open=1.;vec3 bump=vec3(0.);
         if(tag==5.||tag==10.){vec4 m=texture2D(marks,sheet);diffuseColor.rgb*=m.rgb;if(m.a<.5)discard;}
         ${coat&&!glass?`
@@ -204,6 +207,7 @@ export function proCars(T,{receiveCityShadows,LENS}){
         if(tag==10.)outgoingLight+=diffuseColor.rgb*finish.z*(.10+1.25*night);`}
         outgoingLight=aerial(`)
       if(glass)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','gl_FragColor=vec4(outgoingLight,diffuseColor.a);')
+      wearShader(shader,{pro:true,glass}) // dents and scratches, src/damage
     }
     return mat
   }
@@ -212,7 +216,7 @@ export function proCars(T,{receiveCityShadows,LENS}){
   return function(scene,assets,uniforms,index){
     const textures=assets.textures??assets,cars={},batches=[]
     for(const model of assets.pro){
-      const name=model.name,car=cars[name]={levels:[],hinge:new T.Vector3(...model.meta.door),screen:new T.Vector3(...model.meta.screen),detail:model.detail,meta:model.meta}
+      const name=model.name,car=cars[name]={levels:[],hinge:new T.Vector3(...model.meta.door),screen:new T.Vector3(...model.meta.screen),detail:model.detail,meta:model.meta/*city*/,cab:name==='maya'/*end*/}
       if(model.meta.seat){const [across,hip,seat]=model.meta.seat;car.sit={across,hip,seat}}
       const solid=material(uniforms,car,textures),plain=material(uniforms,car,textures,{coat:false}),pane=material(uniforms,car,textures,{glass:true})
       for(const obj of model.meshes){
@@ -253,7 +257,7 @@ export function proCars(T,{receiveCityShadows,LENS}){
           m.count++
           settleWheels(index,m.geometry,n,matrix)
           m.setMatrixAt(n,matrix);m.setColorAt(n,color)
-          m.geometry.attributes.controls.setXYZW(n,c.spin??0,c.steer??0,(c.braking?1:0)+2+2*signal+reverse+call,occupancy)
+          m.geometry.attributes.controls.setXYZW(n,c.spin??0,c.steer??0,(c.braking?1:0)+2+2*signal+reverse+call+32*(c.wound?.slot??0),occupancy)
           m.geometry.attributes.outfit.setXYZW(n,c.shirt??0x557087,c.door?.angle??0,1000+((c.id??7)*2741+(c.colour??0))%8999,own?-1:0)
         }
       },

@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import {pilot,guess,LEVELS,NAMES,Q,choose,customise,recipe,PARTS} from '../src/quality.js'
 assert.equal(['cars-taxi','materials-hd3'].some(globalThis.galliWants),false,'nothing before a level is chosen')
 const cost={low:1,medium:2.2,high:6.5,ultra:13} // chip time next to Low
-async function play({chip,cpu=4,timer=true,start,store={},seconds=150,noise=.12,hz=60,beat=0,capAt=1e9}){
+async function play({chip,cpu=4,timer=true,start,store={},seconds=150,noise=.12,hz=60,beat=0,capAt=1e9,sharp=0}){
   let seed=7;const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   choose(start);let scale=Q.start,log=[],moves=[],t=0
-  const p=pilot({gpu:'x',start,beat:()=>beat,store:{read:()=>store.v??{},write:v=>store.v=v},resize:s=>{scale=s;log.push([t,s])},set:async n=>{choose(n);moves.push([+(t/1000).toFixed(0),n])}})
+  const p=pilot({gpu:'x',start,beat:()=>beat,sharp:()=>sharp,store:{read:()=>store.v??{},write:v=>store.v=v},resize:s=>{scale=s;log.push([t,s])},set:async n=>{choose(n);moves.push([+(t/1000).toFixed(0),n])}})
   const vs=1000/hz,late=[]
   for(let i=0;t<seconds*1000;i++){
     const g=chip*cost[Q.name]*(.25+.75*(scale/Q.start)**2)*(1+noise*(random()-.5)*2),c=cpu*(.6+.4*NAMES.indexOf(Q.name))*(1+noise*(random()-.5))
@@ -35,6 +35,21 @@ for(const timer of [true,false])for(const [name,o] of Object.entries({
   // The next visit starts where this one settled and stays.
   const again=await play({...o,timer,start:r.store.v?.level??r.level,store:r.store,seconds:60})
   assert.ok(again.moves.length<=1,name+' moves again: '+JSON.stringify(again.moves))
+}
+// Pokhara on this laptop: the script alone rules out 60, so 30 are held with a sharper picture.
+// Where the smallest picture does reach 60, 60 stay.
+{
+  const heavy=await play({chip:24,cpu:33,start:'low',sharp:.76})
+  console.log('30 held',heavy.scale,heavy.median.toFixed(1),heavy.p95.toFixed(1),heavy.resizes)
+  assert.ok(heavy.scale>=.8&&heavy.median<=34&&heavy.p95<=34&&heavy.resizes<=6,'30 with a sharper picture')
+  const chip=await play({chip:36,cpu:9,start:'low',sharp:.76})
+  console.log('30 held, slow chip',chip.scale,chip.median.toFixed(1),chip.p95.toFixed(1),chip.resizes)
+  assert.ok(chip.scale>=.64&&chip.median<=34&&chip.resizes<=6,'30 on a slow chip')
+  const light=await play({chip:24,cpu:9,start:'low'});assert.ok(light.median<17,'60 where 60 can be had')
+  const plain=await play({chip:38,cpu:9,start:'low'});assert.equal(plain.scale,.6,'without a sharp size nothing changes')
+  // Pokhara keeps its picture sharp for 60, and gives it up only when 30 are in danger.
+  const keen=await play({chip:19,cpu:9,start:'low',sharp:.76});console.log('sharp 60',keen.scale,keen.median.toFixed(1));assert.ok(keen.scale>=.76&&keen.median<17&&keen.resizes<=6)
+  const poor=await play({chip:55,cpu:9,start:'low',sharp:.76});console.log('sharp, poor chip',poor.scale,poor.median.toFixed(1),poor.resizes);assert.ok(poor.scale<.7&&poor.median<=34&&poor.resizes<=6)
 }
 // A battery saver holds the screen to 30 pictures a second: nothing is wrong with the picture.
 for(const [name,o] of Object.entries({'30 Hz':{hz:30,beat:33.3},'30 Hz, no timer':{hz:30,beat:33.3,timer:false},'saver comes on in play':{capAt:20}})){
@@ -85,7 +100,7 @@ console.log('OK: settles, never flips, remembers')
 // With a build named, every change between two levels in one running page, without one complaint
 // from WebGL:  GALLI_GPU=linux GALLI_OUT=game.html node scripts/quality-check.mjs
 if(process.env.GALLI_OUT){
-  const {openBrowser,gameURL}=await import('./headless.mjs')
+  const {openBrowser,waitForCity,gameURL}=await import('./headless.mjs')
   const tour=['low','medium','low','high','low','ultra','medium','high','medium','ultra','high','ultra','low']
   assert.equal(new Set(tour.slice(1).map((n,i)=>tour[i]+n)).size,12)
   const b=await openBrowser();let bad=0,step='start'
@@ -98,6 +113,7 @@ if(process.env.GALLI_OUT){
       if(++bad<6)console.log(step,m.text().slice(0,220))
     })
     await p.addInitScript(q=>localStorage.setItem('galli-settings',JSON.stringify({quality:q})),tour[0])
+    if(process.env.GALLI_GPU==='software')await p.addInitScript(waitForCity)
     await p.goto(gameURL+'#qa');await p.waitForFunction(()=>window.__probe?.cars().length,null,{timeout:90000})
     for(let i=1;i<tour.length;i++){
       step=tour[i-1]+' to '+tour[i];const before=bad

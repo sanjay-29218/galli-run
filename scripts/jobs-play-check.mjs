@@ -1,5 +1,6 @@
 // Plays every job to its end by really moving, without a browser: the real session, vehicles,
 // routes, rules and Auto. No traffic and no people here; scripts/jobs-page-check.mjs has them.
+//   For Pokhara: sh scripts/pokhara/run scripts/jobs-play-check.mjs
 //   node scripts/jobs-play-check.mjs [id,id…] [--who auto,careful,good,quick] [--out dir] [--trace] [--jobs 4]
 // Drivers: auto = the Auto button. careful, good and quick follow the shown route with the same
 // keys a person has; they differ in top speed, bends and braking.
@@ -9,7 +10,7 @@ import {fileURLToPath} from 'node:url'
 import {cpus} from 'node:os'
 const argv=process.argv.slice(2),opt=(name,other)=>{const i=argv.indexOf('--'+name);return i<0?other:argv[i+1]??true}
 const only=argv[0]&&!argv[0].startsWith('--')?argv[0].split(','):null
-const out=opt('out','checks/jobs-play'),trace=argv.includes('--trace'),share=opt('share')
+const lake=process.env.GALLI_CITY==='pokhara',out=opt('out',lake?'checks/jobs-play-pokhara':'checks/jobs-play'),trace=argv.includes('--trace'),share=opt('share')
 // What a run needs: a person's cruise as a share of top speed, sideways pull in bends, braking, and the
 // most one dares in a lane under 5 m (m/s).
 const people={careful:{cruise:.58,side:2.6,brake:3,lane:8,look:.5},good:{cruise:.86,side:4.6,brake:5,lane:12,look:.45},quick:{cruise:1.12,side:6.4,brake:6.5,lane:17,look:.42}}
@@ -22,7 +23,7 @@ async function lead(){
   const n=+opt('jobs',Math.min(6,Math.max(1,cpus().length-3))),rows=[]
   let taken=0,total=1
   const failed=await Promise.all(Array.from({length:n},(_,i)=>new Promise(done=>{
-    const child=fork(fileURLToPath(import.meta.url),[...argv,'--share',i+'/'+n],{execArgv:['--max-old-space-size=3000']})
+    const child=fork(fileURLToPath(import.meta.url),[...argv,'--share',i+'/'+n],{execArgv:[...process.execArgv,'--max-old-space-size=3000']})
     // Whoever is free takes the next run, the long ones first.
     child.on('message',r=>{if(!r.next){rows.push(r);if(!r.ok||trace)console.log(line(r));return}total=r.next;child.send(taken<total?taken++:-1)})
     child.on('exit',code=>done(code))
@@ -50,30 +51,43 @@ function table(rows){
 }
 
 async function work(){
+  // Before anything reads the ground, or Pokhara is flat.
+  if(lake)globalThis.galliHasTerrain=true
   const chain=s=>{let o='';for(let n=s.front,i=0;n>=0&&i<4;n=s.field.next[n],i++)o+=graph.nodes[n].map(Math.round)+'('+Math.round(s.field.cost?.[n])+'/'+Math.round(s.field.far?.[n])+') ';return o}
   // The few page things jobs-book.js and quests.js touch.
-  const el=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':k==='style'||k==='classList'||k==='dataset'?el():t[k]??el(),set:(t,k,v)=>{t[k]=v;return true},apply:()=>el()})
+  const el=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':k==='querySelectorAll'?()=>[el(),el(),el()]:k==='style'||k==='classList'||k==='dataset'?el():t[k]??el(),set:(t,k,v)=>{t[k]=v;return true},apply:()=>el()})
   globalThis.document={getElementById:()=>el(),createElement:()=>el(),head:el(),body:el()}
   let saved={};globalThis.localStorage={getItem:()=>JSON.stringify(saved),setItem(){}}
   const {valley}=await import('./load.mjs'),{cityIndex}=await import('../src/spatial.js'),{network,footpath}=await import('../src/navigation.js')
   const {within}=await import('../src/survey.js'),{places}=await import('../src/places/index.js'),{newSession}=await import('../src/session.js')
   const {quests}=await import('../src/quests.js'),{waypoints}=await import('../src/atlas-route.js'),{jobBook}=await import('../src/jobs-book.js')
+  const {saga,sagaBook}=lake?await import('../src/pokhara/saga/index.js'):{}
   const {neighbourhood}=await import('../src/jobs-story.js'),{spec}=await import('../src/vehicles.js'),{pilot}=await import('../src/jobs-pilot.js')
   const {ahead:along,sight,bendSpeed,detour}=await import('../src/jobs-drive.js')
   const data=valley(),index=cityIndex(data,places),graph=network(data.nodes,data.roads,within(data)),dt=1/30
   const session=newSession(data,index,graph)
   const who=String(opt('who','auto,careful,good,quick')).split(',')
   let said=[]
+  // The boats, the wing and the cable of Pokhara, by the game's own rules.
+  let trips=null,helm=null
+  if(lake){
+    const {initTerrain}=await import('../src/terrain.js')
+    globalThis.galliHasTerrain=true;initTerrain(readFileSync('data/pokhara/terrain.bin'))
+    trips=(await import('../src/pokhara/trips.js')).excursions({data,index,session,stage:el(),notify:t=>said.push(t),
+      world:{recenter(){}},canPlay:()=>true,release(){},refresh(){}})
+    helm=(await import('../src/pokhara/job-auto.js')).helm
+  }
   const audio={play(){}},notify=t=>said.push(t)
   function game(rides=0,seed=0){
-    saved={rides,seed}
+    // GALLI_SAGA: the answers of Pokhara's long story, such as {"story":"quiet","first":"goat"}.
+    saved=lake?{pokhara:{rides,seed,saga:{answers:JSON.parse(process.env.GALLI_SAGA??'{}')}}}:{rides,seed}
     let ended=null
     const way=waypoints(index,session,()=>{},notify)
     const jobs=quests({data,index,graph,places,session,world:null,audio,notify,way,release(){},finish:e=>{ended=e},speak:(a,b)=>b&&said.push(b),refresh(){}})
-    globalThis.galliChapters(neighbourhood,jobBook)
+    lake?globalThis.galliChapters(saga(neighbourhood),sagaBook(jobBook)):globalThis.galliChapters(neighbourhood,jobBook)
     return {jobs,way,get ended(){return ended}}
   }
-  const first=game(),list=first.jobs.list().filter(m=>m.kind!=='flags'&&m.kind!=='wonders'&&m.id!=='thieves')
+  const first=game(),list=first.jobs.list().filter(m=>m.kind!=='flags'&&m.kind!=='wonders'&&m.kind!=='travel'&&m.id!=='thieves')
   // Fares and momo rushes are drawn by lot: play several.
   const runs=[]
   for(const m of list){
@@ -105,7 +119,7 @@ async function work(){
     if(!jobs.begin(id)){row.why='did not start: '+said.join(' / ');row.wrong.push(row.why);return {...row,ok:false,time:0}}
     if(m.vehicle&&session.state().ride?.kind!==m.vehicle)row.wrong.push('no '+m.vehicle)
     for(const [i,t] of m.steps.entries()){
-      if(t.at[2]>2)continue
+      if(t.at[2]>2||t.by==='doonga'||t.by==='tandem')continue
       const [x,z]=t.at,on=index.nearest(x,z)
       if(index.inside(x,z,.2)&&!(on?.d<1.2))row.wrong.push('stop '+(i+1)+' is inside a building')
       if(index.wet(x,z)&&!(on?.d<on?.lane.w/2+.5)&&!(index.raised(x,z)>.2))row.wrong.push('stop '+(i+1)+' is in water')
@@ -124,7 +138,7 @@ async function work(){
       const d=far(s.pos,target)
       // A run that gets no nearer for over a minute is over.
       const togo=r?.type==='air'?d+Math.abs((target[2]??0)-s.y):s.taskTarget?s.distance:d*2
-      if(togo<best-3||j.hold){best=togo;gain=t}
+      if(togo<best-3||j.hold||s.excursion?.kind==='tandem'){best=togo;gain=t}
       if(t-gain>70){row.why='no nearer for 70 s, ';break}
       let bars=r?{throttle:0,steer:0,drift:false,boost:false}:undefined,dir
       if(r?.type==='air')bars.climb=0
@@ -132,10 +146,22 @@ async function work(){
         jobs.book.drive(s,bars,dt)
         if(bars&&r.type!=='air')bars.auto=j.auto
         if(!j.auto&&jobs.state()&&!took){took=true;row.notes.push('Auto let go')}
-      }else if(!r)dir=walk(s,j)
+      }else if(lake&&j.afoot&&r){
+        // Whoever is at the wheel stops and gets out where the road ends.
+        if(session.leavable()&&Math.abs(r.v)<.5){session.dismount();continue}
+        bars.throttle=r.v>.3?-1:0;bars.drift=r.v<=.3
+      }else if(!r&&(s.excursion||j.board&&far(s.pos,target)<(lake?7.5:5))){}
+      else if(!r)dir=walk(s,j)
       else if(r.type==='air')fly(s,j,bars)
       else drive(s,j,bars,human)
-      session.step(dt/2,dir,bars);session.step(dt/2,dir,bars)
+      // Somebody at the oars has keys: all or nothing.
+      const key=v=>Math.abs(v)<.12?0:Math.sign(v),rest={steer:0,throttle:0,drift:false,boost:false}
+      let oar=rest
+      if(trips&&(trips.active||j.board)){
+        oar=who==='auto'?helm(j,trips,rest,session):helm({...j,auto:true},trips,rest,session)
+        if(who!=='auto')oar={...oar,steer:key(oar.steer),throttle:key(oar.throttle)}
+      }
+      if(!trips?.tick(dt,oar)){session.step(dt/2,dir,bars);session.step(dt/2,dir,bars)}
       t+=dt
       for(const [kind,v] of session.events.splice(0))if(kind==='bump'){row.bumps++;jobs.crash(v);if(row.stuck.length<30)row.stuck.push(['bump',...session.state().pos.map(Math.round),+v.toFixed(1)])}
       const now=session.state()
@@ -159,7 +185,8 @@ async function work(){
     }else row.wrong.push(row.why)
     return row
 
-    function ahead(s,left){return along(data.nodes,s,target,left)}
+    function open(a,b){const n=Math.ceil(far(a,b));for(let i=1;i<=n;i++)if(!session.free(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n))return false;return true}
+    function ahead(s,left){return along(data.nodes,s,lake&&!s.ride&&s.front<0&&s.waypoint||target,left)}
     function walk(s,j){
       const d=far(s.pos,target),fast=4.2
       if(j.kind==='photo'||m.steps[j.step-1]?.photo){
@@ -169,6 +196,8 @@ async function work(){
         }
       }else if(d<j.radius*.6)return
       // Close by one walks up to the mark by eye; further off along the arrows.
+      // Over open ground one walks straight to what one sees.
+      if(lake&&d<90&&!path&&open(s.pos,target))return [target[0]-s.pos[0],target[1]-s.pos[1],Math.min(fast,Math.max(1.5,d*2))]
       if(d<40&&path===null)path=footpath(s.pos,session.free,p=>far(p,target)<Math.min(1,j.radius*.5),p=>far(p,target),30000)??false
       if(d>45&&(!around||path&&far(s.pos,path.at(-1))<.6)){path=null;around=false}
       let to
