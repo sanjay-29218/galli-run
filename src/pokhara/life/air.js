@@ -113,6 +113,6 @@ export function cafeAir(group,uniforms,places,small){
   m.renderOrder=4;group.add(m)
   return (eye,diners)=>{
     busy.value=diners
-    m.visible=eye.x>-1335&&eye.x< -1190&&eye.z>-262&&eye.z<50&&(diners>.01||!small&&uniforms.night.value>.01)
+    m.visible=eye.x>-1360&&eye.x< -1190&&eye.z>-262&&eye.z<255&&(diners>.01&&eye.z<50||!small&&uniforms.night.value>.01)
   }
 }

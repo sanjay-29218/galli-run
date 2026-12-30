@@ -23,8 +23,19 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
     #excursions b{color:var(--haldi);font-variant-numeric:tabular-nums}#excursions small{display:block;font-size:13px}
     #excursions button{pointer-events:auto;touch-action:none;display:inline-flex;align-items:center;gap:12px;min-height:48px;margin:8px 4px 0;padding:7px 20px 6px;font:400 21px/1.15 var(--sign);color:var(--chuna);background:var(--plate-2);border:2px solid var(--brass);border-radius:4px}
     #excursions kbd{margin-left:-10px;font:800 14px/1 DM,sans-serif;color:var(--lac);background:var(--chuna);border-radius:4px;border-bottom:3px solid #b9a983;padding:7px 10px 6px}
-    #excursions [hidden],#excursions[hidden],.atlas #excursions,.welcoming #excursions,.excursion #ride,.excursion #jumpBtn,.excursion #action,.excursion #hint,.excursion #fightButtons,.excursion #handBtns,.excursion #gestureBtn,.excursion #actions,#stage:has(#excursions:not([hidden])) :is(#ride,#hint),#stage:has(#hillsport:not([hidden])) #hint{display:none!important}
+    #excursions [hidden],#excursions[hidden],.atlas #excursions,.welcoming #excursions,.excursion #ride,.excursion #jumpBtn,.excursion #action,.excursion #hint,.excursion #fightButtons,.excursion #handBtns,.excursion #gestureBtn,.excursion #actions,.excursion #work,#stage:has(#excursions:not([hidden])) :is(#ride,#hint),#stage:has(#hillsport:not([hidden])) #hint{display:none!important}
     @media(max-width:760px){#excursions{font-size:13px}#excursions button{font-size:18px;padding-inline:14px}}
+    /* Upright, the buttons keep to the right of the thumb stick, and those of a short screen clear of the taxi. */
+    @media(max-width:600px) and (orientation:portrait){.touch #excursions{box-sizing:border-box;width:calc(100vw - 2*var(--left));text-align:right}
+      .touch #excursions button{white-space:nowrap}
+      .touch.excursion #excursions{padding-left:140px}
+      .touch #excursions div{margin-left:50%;translate:calc(-50% - 70px);max-width:calc(100% + 140px);text-align:center}}
+    @media(max-width:600px) and (max-height:600px) and (orientation:portrait){
+      .touch:not(.excursion) #excursions{text-align:left}
+      /* The job offer lifts the boatman's call beside Hire taxi. Leave the controls still. */
+      .touch:not(.excursion):has(#excursions:not([hidden])) #speech{align-self:flex-start}
+      .touch:not(.excursion):has(#excursions:not([hidden])) #speech p{max-width:calc(100vw - var(--left) - var(--right) - 120px);font-size:15px;padding:7px 10px}
+      .touch:has(#excursions:not([hidden])):has(#speech p) #where{display:none}}
   </style><div><b></b><small></small></div><button></button><button>Brake</button><button>Spiral</button>`
   // One of the plates at the foot of the picture: they stand on each other, so none covers another.
   document.getElementById('actions').before(ui)

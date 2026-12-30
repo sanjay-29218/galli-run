@@ -37,14 +37,17 @@ export function text(b,f,str,x,z,y,w,col=0xf2ead6,id=50){
     b.wall(f(x+k*(l-W/2),z),f(x+k*(r-W/2),z),y+k*(H/2-u),y+k*(H/2-t),col,id)
   }
 }
-export function board(b,f,str,x,z,y,w,back=0x274a63,ink=0xf2ead6,{sub,legs=0,lit=false,rim=0x6a5240}={}){
-  const {box,panel}=craft(b,f),[W,H]=words[str],h=(w*.86)*H/W+(sub?(w*.62)*words[sub][1]/words[sub][0]+.07:0)+.2
+export function board(b,f,str,x,z,y,w,back=0x274a63,ink=0xf2ead6,{sub,legs=0,lit=false,both=false,rim=0x6a5240}={}){
+  const {box}=craft(b,f),[W,H]=words[str],h=(w*.86)*H/W+(sub?(w*.62)*words[sub][1]/words[sub][0]+.07:0)+.2
   if(legs)for(const s of signs)box(x+s*w*.42,z-.04,.06,.06,y-legs,legs+h,rim,30)
   box(x,z,w+.08,.06,y-.04,h+.08,rim,30)
-  panel(x,z+.036,w,y,h,back)
   const th=w*.86*H/W
-  text(b,f,str,x,z+.045,y+h-.1-th/2,w*.86,ink)
-  if(sub)text(b,f,sub,x,z+.045,y+.1+w*.31*words[sub][1]/words[sub][0],w*.62,ink)
+  for(const s of both?signs:[1]){
+    const face=(u,v)=>f(x+s*u,z+s*v)
+    b.wall(face(-w/2,.036),face(w/2,.036),y,y+h,back,50,1,1)
+    text(b,face,str,0,.045,y+h-.1-th/2,w*.86,ink)
+    if(sub)text(b,face,sub,0,.045,y+.1+w*.31*words[sub][1]/words[sub][0],w*.62,ink)
+  }
   if(lit){box(x,z+.3,w*.7,.05,y+h+.12,.035,lamplight,89);for(const s of signs)rod(b,f(x+s*w*.3,z),y+h,f(x+s*w*.3,z+.3),y+h+.15,.014,iron,56,.014,4)}
   return h
 }
@@ -64,6 +67,12 @@ const strokes={0:'0020240400',1:'1014',2:'002022020424',3:'00202404 0222',4:'000
 export function boat(b,p,a=0,index=0,near=true,y=0,o={}){
   const f=frame(p[0],p[1],a),[hull,inside,trim,deck]=o.colours??paints[o.paint??index%8]
   const L=o.length??3,W=o.width??.62,wear=.86+.2*hash(index*3.1)
+  const moored=near&&o.moored
+  const lining=o.moored?dim(inside,.96+.2*hash(index*3.39)):inside
+  const paint=o.moored?dim(trim,.72+.48*hash(index*1.8)):trim
+  // Fractional part of paint 50 is shore light reflected at night. The
+  // open inner gunwale catches more than the hull, thwarts or wet bilge.
+  const spill=o.moored?.72+.28*hash(index+7):0,side=50+.19*spill,rim=50+.42*spill
   const body=t=>1-Math.abs(t)**2.7
   const rail=(t,s,k=0)=>[f(s*(W*body(t)+.07-k),t*L),y+.33+.31*Math.abs(t)**3.4]
   const chine=(t,s,k=0)=>[f(s*(W*.68*body(t)+.045-k),t*L),y-.1+k+.27*Math.abs(t)**3.2]
@@ -71,60 +80,82 @@ export function boat(b,p,a=0,index=0,near=true,y=0,o={}){
   if(o.distant){
     for(let i=0;i<3;i++){
       const u=2*i/3-1,v=u+2/3
-      for(const s of signs)b.quad([chine(u,s),chine(v,s),rail(v,s),rail(u,s)],hull,50)
-      b.quad([rail(u,-1),rail(u,1),rail(v,1),rail(v,-1)],i===1?inside:trim,50)
+      for(const s of signs)b.quad([chine(u,s),chine(v,s),rail(v,s),rail(u,s)],hull,side)
+      b.quad([rail(u,-1),rail(u,1),rail(v,1),rail(v,-1)],i===1?inside:trim,side)
     }
     return
   }
   const mix=(A,B,k)=>[[A[0][0]+(B[0][0]-A[0][0])*k,A[0][1]+(B[0][1]-A[0][1])*k],A[1]+(B[1]-A[1])*k]
   const n=near?12:5,bare=dim(0x8a7f70,.8),floor=dim(inside,.74)
+  // Lift the painted boards just above the lake. The exterior chine
+  // remains submerged, including on the low-detail moorings.
+  const boards=(t,s)=>mix(chine(t,s,.06),rail(t,s,.06),.24)
   for(let j=0;j<n;j++){
     const u=2*j/n-1,v=u+2/n
-    // Damp boards inside, a darker line of bilge water in the middle.
-    b.quad([chine(u,-1,.07),chine(u,1,.07),chine(v,1,.07),chine(v,-1,.07)],j>n*.3&&j<n*.62?dim(floor,.62):floor,30,.9,2*L/n)
+    if(o.moored){
+      const a=boards(u,-1),c=boards(u,1),d=boards(v,1),e=boards(v,-1)
+      b.quad([a,c,d,e],dim(lining,.78+.13*hash(j+index*3)),side,.9,2*L/n)
+      if(near&&Math.abs(u)<.8&&Math.abs(v)<.8){
+        const strip=[mix(a,c,.44),mix(a,c,.56),mix(e,d,.56),mix(e,d,.44)]
+        b.quad(strip.map(([q,h])=>[q,h+.009]),dim(inside,.66),side)
+      }
+    }else b.quad([chine(u,-1,.07),chine(u,1,.07),chine(v,1,.07),chine(v,-1,.07)],j>n*.3&&j<n*.62?dim(floor,.62):floor,30,.9,2*L/n)
     for(const s of signs){
       const A=chine(u,s),B=chine(v,s),C=rail(v,s),D=rail(u,s)
       if(near){
         const k=.36,E=mix(A,D,k),F=mix(B,C,k)
         b.quad([A,B,F,E],dim(bare,.8+.25*hash(j+index)),30,2*L/n,.2)
-        b.quad([E,F,C,D],dim(hull,wear*(.93+.1*hash(j*7+index))),50,L/n,.2,j*L/n,index*.37)
+        b.quad([E,F,C,D],dim(hull,wear*(.93+.1*hash(j*7+index))),side,L/n,.2,j*L/n,index*.37)
         b.quad([mix(A,D,k-.035),mix(B,C,k-.035),mix(B,C,k+.045),mix(A,D,k+.045)].map(q=>[[q[0][0]+(q[0][0]-f(0,u*L)[0])*.012,q[0][1]+(q[0][1]-f(0,u*L)[1])*.012],q[1]]),dim(hull,.62),50)
-      }else b.quad([A,B,C,D],hull,50)
-      b.quad([chine(u,s,.06),chine(v,s,.06),rail(v,s,.06),rail(u,s,.06)],dim(inside,wear),50,L/n,.25,j*.4)
-      b.quad([rail(u,s,-.015),rail(v,s,-.015),rail(v,s,.075),rail(u,s,.075)].map(([q,h])=>[q,h+.012]),trim,50)
+      }else b.quad([A,B,C,D],hull,side)
+      const inner=[chine(u,s,.06),chine(v,s,.06),rail(v,s,.06),rail(u,s,.06)]
+      b.quad(inner,dim(lining,wear),rim,L/n,.25,j*.4)
+      b.quad([rail(u,s,-.015),rail(v,s,-.015),rail(v,s,.075),rail(u,s,.075)].map(([q,h])=>[q,h+.012]),paint,rim)
+      if(moored){
+        // The two side boards meet in a narrow dark seam. Worn stretches
+        // of the outside edge show the timber under the paint.
+        const joint=(t,k)=>mix(chine(t,s,.064),rail(t,s,.064),k)
+        b.quad([joint(u,.57),joint(v,.57),joint(v,.589),joint(u,.589)],dim(lining,.42),50)
+        const r=hash(index*4+j*3+s)
+        if(r<.66){
+          const edge=(t,w)=>{const [p,h]=rail(t,s,w-.014);return [p,h+.015]}
+          b.quad([edge(u,0),edge(v,0),edge(v,.005+.018*r),edge(u,.025-.029*r)],dim(0xba9271,.67+r*.49),30)
+        }
+      }
     }
     if(near&&j)for(const s of signs){
       const A=chine(u,s,.06),D=rail(u,s,.06),q=(k,d)=>{const m=mix(A,D,k);return [f(...(([U,V])=>[U-s*d,V])(local(m[0]))),m[1]]}
-      b.quad([q(0,0),q(0,.055),q(.97,.045),q(.97,0)],dim(inside,1.12),50)
+      b.quad([q(0,0),q(0,.055),q(.97,.045),q(.97,0)],dim(inside,1.12),side)
     }
   }
   function local([X,Z]){const c=Math.cos(a),s=Math.sin(a),dx=X-p[0],dz=Z-p[1];return [dx*c+dz*s,dz*c-dx*s]}
   // Blunt ends, end decks with a ring, benches.
   for(const e of signs){
-    b.quad([chine(e,-1),chine(e,1),rail(e,1),rail(e,-1)],deck,50)
+    b.quad([chine(e,-1),chine(e,1),rail(e,1),rail(e,-1)],deck,side)
     const r=[rail(e*.74,-1),rail(e*.74,1),rail(e,1),rail(e,-1)].map(([q,h])=>[q,h+.016])
-    b.quad(r,deck,50,.5,.5)
+    b.quad(r,deck,rim,.5,.5)
     if(near)b.wall(r[0][0],r[1][0],r[0][1]-.13,r[0][1],dim(deck,.7),50)
   }
-  const seats=near?[-.5,-.18,.16,.48]:[-.45,0,.45]
+  const seats=moored?[-.56,-.28,0,.28,.56]:near?[-.5,-.18,.16,.48]:[-.45,0,.45]
   for(const [i,t] of seats.entries()){
     const w=W*body(t)-.01
-    if(near)b.box(...f(0,t*L),2*w,.24,y+.2,.045,dim(trim,.92+.12*hash(i+index)),a,50,50)
-    else b.quad([[f(-w,t*L-.12),y+.24],[f(w,t*L-.12),y+.24],[f(w,t*L+.12),y+.24],[f(-w,t*L+.12),y+.24]],trim,50)
+    if(near)b.box(...f(0,t*L),2*w,.24,y+.2,.045,dim(paint,.92+.12*hash(i+index)),a,side,side)
+    else b.quad([[f(-w,t*L-.12),y+.24],[f(w,t*L-.12),y+.24],[f(w,t*L+.12),y+.24],[f(-w,t*L+.12),y+.24]],paint,side)
   }
   if(!near)return
   // A cushion or two, the paddle left lying, a plastic bailer.
   if(o.cushions??index%3!==1)for(const t of [seats[1],seats[2]])b.box(...f(0,t*L),.8,.25,y+.245,.05,clothes[(index*3+1)%8],a,50,50,.94)
   if(o.paddle??index%2===0)paddle(b,f,.2,-1.7,y+.27,-.12,1.75)
   if(index%4===1)b.lathe(...f(.16,.85*L*.7),[[.08,y+.02],[.1,y+.2],[.085,y+.2],[.07,y+.05],[0,y+.05]],[0xd9dcd8,0x3a6fa8][index%2],50,8)
-  // Its number, brushed on both bows.
+  // White number outside at the bow and, on the moored boats, inside
+  // at the far end. Reverse the lettering on the inner face.
   if(o.number!==false){
     const str=String(o.number??11+(index*37)%88)
-    for(const s of signs)for(let i=0;i<str.length;i++)for(const path of strokes[str[i]].split(' ')){
+    for(const end of moored?signs:[1])for(const s of signs)for(let i=0;i<str.length;i++)for(const path of strokes[str[i]].split(' ')){
       const at=j=>{
-        const u=+path[j]/2,v=+path[j+1]/4,t=.6-s*(i+u*.62-.5*str.length)*.17/L
+        const u=+path[j]/2,v=+path[j+1]/4,t=end*(.6-s*(i+u*.62-.5*str.length)*.17/L)
         const q=mix(chine(t,s),rail(t,s),.9-v*.42),[U,V]=local(q[0])
-        return [f(U+s*.018,V),q[1]]
+        return [f(U+s*(end>0?.018:-.078),V),q[1]]
       }
       for(let j=2;j<path.length;j+=2){
         const [P,h]=at(j-2),[Q,g]=at(j),l=Math.hypot(Q[0]-P[0],Q[1]-P[1],g-h)||1,k=.011
@@ -185,12 +216,13 @@ export function ferry(b,p,a,i,near=true,y=0,yellowRails=false,distant=false){
   }
 }
 // A life jacket: orange foam, two buckled straps, a pale collar.
-export function vest(b,f,x,z,y,turn=0,i=0,fold=1){
-  const c=[0xe8692c,0xe8a22a,0xd9532f][i%3],C=Math.cos(turn),S=Math.sin(turn),g=(u,v)=>f(x+u*C-v*S,z+u*S+v*C)
+export function vest(b,f,x,z,y,turn=0,i=0,fold=1,c=[0xe8692c,0xe8a22a,0xd9532f][i%3]){
+  const C=Math.cos(turn),S=Math.sin(turn),g=(u,v)=>f(x+u*C-v*S,z+u*S+v*C)
   for(const s of signs)b.quad([[g(s*.03,.075*fold),y],[g(s*.23,.05*fold),y+.02],[g(s*.19,.03*fold),y+.52],[g(s*.07,.055*fold),y+.5]],c,50,.3,.5)
   b.quad([[g(-.23,-.03),y],[g(.23,-.03),y],[g(.19,-.02),y+.52],[g(-.19,-.02),y+.52]],dim(c,.85),50,.4,.5)
   for(const s of signs)b.quad([[g(s*.23,.05*fold),y+.02],[g(s*.23,-.03),y],[g(s*.19,-.02),y+.52],[g(s*.19,.03*fold),y+.52]],dim(c,.7),50)
-  for(const h of [.13,.3])b.quad([[g(-.215,.088*fold),y+h],[g(.215,.088*fold),y+h],[g(.21,.085*fold),y+h+.035],[g(-.21,.085*fold),y+h+.035]],0x2f3136,50)
+  for(const h of [.13,.3])for(const v of [.088*fold,-.038])
+    b.quad([[g(-.215,v),y+h],[g(.215,v),y+h],[g(.21,v),y+h+.035],[g(-.21,v),y+h+.035]],0x2f3136,50)
   b.quad([[g(-.15,.07*fold),y+.4],[g(.15,.07*fold),y+.4],[g(.15,.066*fold),y+.43],[g(-.15,.066*fold),y+.43]],0xd9dcd8,50)
 }
 export function pedalo(b,p,a,i,near=true,y=0){

@@ -144,14 +144,19 @@ export function verge(T,scene,lit,terrain,shadows,Q,index,green,small,reserved,o
     for(let n=0;n<8;n++)if(index.inside(x0+2+11*Math.cos(n*.785),z0+2+11*Math.sin(n*.785),.1))walls++
     const trodden=walls>(lawn?2:1)?.8:walls&&!lawn?.45:0
     const field=lawn&&x0>3900&&x0<5700&&index.places.some(p=>p.radius>2000&&p.bare?.(x0+2,z0+2))&&Math.hypot(x0-4692,z0-740)>330
-    const pitch=pitches.find(p=>p.fieldGrass(x0+2,z0+2))
+    const pitch=pitches.find(p=>p.fieldGrass(x0+2,z0+2)/*city*/||
+      globalThis.POKHARA&&p.grassyBank&&Math.abs(x0-p.at[0])<p.radius+4&&
+      (p.fieldGrass(x0+3.65,z0+2)||p.fieldGrass(x0+.35,z0+2))/*end*/)
     if(pitch){
       // Kept short where people play. Only clumps off the worn tracks.
       for(let k=0;k<86;k++){
         const x=x0+4*rand(),z=z0+4*rand()
         if(!pitch.fieldGrass(x,z)||index.onRoad(x,z,.19,true)||index.inside(x,z,.18))continue
         const dry=.46+.23*Math.sin(x*.66+z*.2)+.34*rand()
-        put(x,z,.24+rand()*.21,.055+rand()*.063,rand()*3|0,.084+.22*dry,.18+.12*dry,.048+.085*dry,.027)
+/*city*/        // Four-metre tiles can have their centre in the water. Test the
+        // banks above at both edges too, then root taller clumps on the lip.
+        const bank=globalThis.POKHARA&&pitch.grassyBank?(pitch.floor(x,z)??.036)-.009:.027
+/*end*/        put(x,z,.24+rand()*.21,.055+rand()*.063/*city*/+Math.max(0,bank-.06)*.42/*end*/,rand()*3|0,.084+.22*dry,.18+.12*dry,.048+.085*dry,/*city*/globalThis.POKHARA?bank:/*end*/.027)
       }
     }else if(!oldTown(x0+2,z0+2)&&!(lawn&&!field&&index.places.some(p=>p.bare?p.bare(x0+2,z0+2):(p.at[0]-x0)**2+(p.at[1]-z0)**2<(p.radius+6)**2))){
       const drives=[]

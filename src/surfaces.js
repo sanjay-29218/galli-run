@@ -440,7 +440,10 @@ export const fragment=`
     #endif
     materialDetail=closeDetail;
     bool hdWall=hd&&(id==30.||id==34.||id>=36.&&id<=39.||id>=47.&&id<=51.||id==58.||id==59.);
-    vec3 tex=vec3(1.);
+/*city*/${globalThis.POKHARA?`    // The ghat floor uses the same concrete scan down to the water,
+    // without HD wall streaks or a change to terrain shading below 11.5 cm.
+    if(id==48.&&vTile>48.125){hdWall=false;ground=false;}
+`:''}/*end*/    vec3 tex=vec3(1.);
     if(id<9.)tex=sampleSheet(living,id,3.,st,ux,uy);
     else if(id<18.)tex=sampleSheet(shops,id-9.,3.,st,ux,uy);
     else if(id<27.)tex=sampleSheet(lanes,id-18.,3.,st,ux,uy);
@@ -665,7 +668,9 @@ export const fragment=`
       }
     }
     if(night>.001){
-      if(id==89.){
+/*city*/${globalThis.POKHARA?`      // Reflected light on the boats tied up at Phewa. Material selection rounds vTile.
+      if(id==50.)col+=night*max(0.,vTile-id)*vTint*vTint;
+`:''}/*end*/      if(id==89.){
         // Strips over the counters go out with the shops; a grey tint is a dead lamp.
         float on=vTint.r<.6||abs(vTint.b-.78)<.004&&(evening.w>22.2||evening.w<5.8)?0.:1.;
 /*city*/${globalThis.POKHARA?`        // Café strips use negative U to keep their painted hue when lit.

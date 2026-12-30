@@ -5,6 +5,7 @@ import {frame,craft,pi,signs,hash,dim,rod,board,boat,mooring,reeds,hyacinth,buff
 import {gilt} from './lakeside-temple.js'
 import {site,rect,inside} from './site.js'
 import {path} from '../life/places.js'
+import {fieldWalk} from './field-walk.js'
 import {promenade} from './promenade.js'
 const shore=[[-1321.8,-338.7],[-1318.8,-306.9],[-1314.8,-299.7],[-1311.8,-292.2],[-1303.6,-254.7],[-1295.7,-224.6],[-1285.2,-168.8],[-1280.2,-124.8],[-1273.9,-99.7],[-1272.7,-85],[-1274.5,-65.5],[-1274.8,-52.8],[-1272.3,-38.4],[-1267.9,-25],[-1261.8,-14],[-1260,-8.1],[-1259.5,-2.6],[-1259.5,2.2],[-1260.7,8.4],[-1264.5,16.9],[-1275.5,48],[-1278.7,159]]
 // Both lines run steadily south, so each has one x for every z.
@@ -130,25 +131,5 @@ export const lakesideTerrace=strand('Lakeside Terrace','किनार क्�
 })
 // 3–4. The willow walk past the cafés and the heart lookout.
 export const [lakesideCafes,lakesideSunset]=promenade(walkAt,shoreAt,shore)
-// 5. Under the old trees by the barracks fence: herds come down to drink.
-export const lakesidePasture=strand('Lakeside Pasture','भैंसी घाट',[-1262,38],50,[-1258,20.5,'Foot path'],{
-  z:[-6,78],lamps:[7,25,43,60,76],benches:[[1,2.4],[12.5,2.5],[52,2.6],[67,2.6]],figs:[[-1272,56.6,2.5,'pipal',1.4],[-1255.6,-3,2,'camphor',1.15]],
-  carts:[[33.8,3,2.9],[72.4,4,3]],nets:[[-1273.6,68.4,1.4]],
-  herd:[[-1272.4,30.6,2,2],[-1274,34.4,.8,2],[-1278.4,43.2,1.4,2],[-1267.6,35.6,2.4,0],[-1271.4,42.6,-.5,1],[-1270.4,47.6,1.5,0],[-1263.6,25.8,.6,1]],
-  trees:[[22,5.6,'camphor',1.05],[39.6,-4.6,'camphor',1.25],[17,-4.8,'silkoak',1.05],[62,-3.4,'jacaranda',1],[74,7.4,'camphor',1.2],[2.5,-5.6,'bottlebrush',1.05],[48,-3.8,'pipal',1.1]],
-  reeds:[[-3,1.1],[10,1.2],[20,1.6],[52,1.8],[62,1.9],[74,1.6]],people:[someone(frame(-1266.4,38.6,W),0,0,'phone',{turn:.5}),someone(frame(-1269.6,51,W),0,0,'call')]
-})
-// 6. The fish sellers' corner before the ghat.
-export const lakesideFishers=strand('Lakeside Fishers','माझी घाट',[-1273,117],46,[-1270.2,101,'Foot path'],{
-  z:[78,157],lamps:[92,109,126,143,155],benches:[[84.5],[101.6],[134.5],[149]],figs:[[-1274.8,120.6,2.5,'pipal',1.4]],
-  carts:[[113.6,0,3],[130,2,3],[140,1,3]],nets:[[-1276,88.2,1.5],[-1276.4,95.4,1.65],[-1276.8,107.4,1.5]],
-  trees:[[81,6.8,'camphor',1.1],[104.6,7,'silkoak',1],[137,6.6,'camphor',1.2],[151.5,6.2,'jacaranda',1.05],[92,-3.8,'camphor',1.1],[111,-3.8,'jacaranda',1],[131,-4,'camphor',1.15],[147,-4.2,'bottlebrush',1]],
-  reeds:[[82,1.5],[91.5,1.3],[112,1.4],[127,1.7],[146,1.6]],
-  solids:[rect([-1272.2,98.4],2,.9,E)],people:[someone(frame(-1273.2,98.4,E),0,0,'sort',{night:true}),someone(frame(-1270.9,98.2,W),0,0,'call',{turn:.2,night:true})],
-  more(b,near){for(const [i,z] of [85.2,99.2,117,132.4].entries())boat(b,[shoreAt(z)-1.6,z],W+.3*Math.sin(i*3)+(i%2?pi:0),i+52,near)},
-  *close(b){
-    // Table of the morning's catch, scales, a wet board with the price.
-    const f=frame(-1272.2,98.4,E),{box}=craft(b,f);for(const s of signs)for(const t of signs)box(s*.9,t*.35,.07,.07,0,.7,0x7d6a55,50);box(0,0,2,.9,.7,.05,0x9c8a72,50);for(const u of [-.6,.25])catchOf(b,f,u,.05,.75);box(.8,-.1,.26,.26,.75,.22,0x3f6f7a,50);b.drum(...f(.8,-.1),.97,.14,.02,0xb9bcbc,56,.16,10)
-    board(b,f,'ताजा माछा',0,.47,.38,1.3,0x2c5f7d,0xf6ecd2);parasol(b,f,0,-.6,0,1.6,2,true,2.3)
-  }
-})
+// 5–6. The bays and shelters between Love Garden and Barahi Ghat.
+export const [lakesidePasture,lakesideFishers]=fieldWalk(walkAt,shoreAt,shore)

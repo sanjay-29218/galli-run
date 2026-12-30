@@ -1,20 +1,31 @@
 // Run once per built page, alternating builds. Each row has the same
 // position, direction and hour, unlike the worst of four headings in cost.mjs.
 // GALLI_GPU=metal GALLI_OUT=game.html node scripts/pokhara/promenade-cost.mjs auto run.json
+// Append ghat to use the walk from Love Garden to the ferry, plus two controls.
 import {openBrowser,gameURL} from '../headless.mjs'
 import {writeFileSync} from 'node:fs'
 
-const [profile='auto',out]=process.argv.slice(2),phone=profile==='phone'
+const [profile='auto',out,section]=process.argv.slice(2),phone=profile==='phone'
 if(!['auto','phone','low','medium','high'].includes(profile))throw Error('Choose auto, phone, low, medium or high')
-const spots=[
+if(section&&section!=='ghat')throw Error('Omit the last argument or choose ghat')
+const spots=section==='ghat'?[
+  ['hallan',-1055,-489,3.14],['high-tide',-1258.6,-100,-.103],
+  ['love-garden',-1251,-32,-3],['wall',-1252.2,10,-2.82],
+  ['field',-1266.3,54,-3.02],['shelter',-1267.6,108,.25],['gate',-1270.1,145,-3.02],
+  ['approach',-1251.2,181.4,-1.75],['ticket',-1294.88,181.07,2.76,15.5,2.23],
+  ['landing',-1301.52,182.77,.11,11,1.92],['return',-1303.35,182.14,1.85,11,1.8],
+  ['moorings',-1276.65,124.5,-1.18,19.7,1.91],['wall-evening',-1252.2,10,-2.82,19.7],
+  ['queue',-1294.48,175.78,3.13,17.9,2.23],['ticket-night',-1291.61,178.4,-2.69,19.7,2.23],
+  ['landing-night',-1302.4,182.9,-.14,19.7,1.86]
+]:[
   ['high-tide',-1258.6,-100,-.103],['yard',-1262.5,-140,.62],['lookout',-1254.5,-60,-1.29],
   ['hallan',-1055,-489,3.14],['bank',-1271,-106,-1.5],['tide-evening',-1255.86,-97,.15,19.55],
   ['yard-evening',-1263.7,-149,2.9,19.55]
 ]
-const views=spots.map(([name,x,z,h,time=11])=>
-  [name,time,[x,1.64,z],[x+15*Math.sin(h),1.72,z-15*Math.cos(h)],h])
+const views=spots.map(([name,x,z,h,time=11,y=1.64])=>
+  [name,time,[x,y,z],[x+15*Math.sin(h),y+.08,z-15*Math.cos(h)],h])
 // The eight photo cameras. Leave the swing empty so the older build can take part.
-if(!phone&&profile!=='low')views.push(
+if(!section&&!phone&&profile!=='low')views.push(
   ['01-tide1',19.78,[-1256.1,1.62,-95.32],[-1251.32,3.07,-120.7]],
   ['02-entry3',12.6,[-1265.56,1.63,-162.59],[-1260.8,1.6,-140.66]],
   ['03-trees',17,[-1251.35,1.6,-29.3],[-1264.47,1.17,-60.6]],

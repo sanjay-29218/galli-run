@@ -26,6 +26,14 @@ function soar(b,c,under,finger=.16){
     for(let i=0;i<5;i++){const v=-.05*i;b.quad([at(1,v),at(1,v-.045),at(1+finger+.03*(i%3),v-.035-.03*i),at(1+finger+.03*(i%3),v-.015-.03*i)],dim(c,.7),50)}
   }
 }
+// Foam around the torso with armholes, twin straps and reflective patches.
+// The landing uses several colours of the same instanced jacket.
+function jacket(b,c){
+  const rows=[[-.25,.205,.16],[-.1,.22,.178],[.05,.215,.178],[.17,.19,.155],[.25,.135,.11]],at=(j,[y,w,d])=>[[w*sin(j*tau/16),d*cos(j*tau/16)],y]
+  for(let j=0;j<16;j++)for(let k=1;k<5;k++){const side=Math.abs(sin((j+.5)*tau/16));if(k>2&&side>.78||k>3&&side<.42)continue;b.quad([at(j,rows[k-1]),at(j+1,rows[k-1]),at(j+1,rows[k]),at(j,rows[k])],j===0||j===15?dim(c,.8):c,50)}
+  for(const y of [-.16,-.01])for(let j=0;j<16;j++){const r=[y,.222,.182],t=[y+.03,.222,.182];b.quad([at(j,r),at(j+1,r),at(j+1,t),at(j,t)],0x2f3136,50)}
+  for(const s of signs)b.box(s*.1,.166,.07,.012,.09,.025,0xe4e6df,0,50,50)
+}
 const mats=[0x6b4fa0,0x2f8a7a,0xc2503f,0x3a6ab0]
 export const things={
   // name: [how many at once, how many on a phone, what it is]
@@ -35,13 +43,8 @@ export const things={
   hullFar:[14,10,b=>boat(b,[0,0],0,3,false,0)],
   // Blade down along -y, the hands meet at the middle.
   paddle:[14,8,b=>{limb(b,[0,.12,0],[0,-.92,0],.018,0xa9824f,.018,5,30);ball(b,0,.13,0,.05,.025,.025,0x8a6238,6);b.quad([[[-.03,0],-.8],[[.03,0],-.8],[[.085,0],-1.08],[[-.085,0],-1.08]],0xc89a5e,30);b.quad([[[-.085,0],-1.08],[[.085,0],-1.08],[[.07,0],-1.38],[[-.07,0],-1.38]],0xc89a5e,30)}],
-  // Worn, not hung up: panels of orange foam round chest and back, straps over the shoulders.
-  vest:[24,12,b=>{
-    const rows=[[-.25,.205,.16],[-.1,.22,.178],[.05,.215,.178],[.17,.19,.155],[.25,.135,.11]],at=(j,[y,w,d])=>[[w*sin(j*tau/16),d*cos(j*tau/16)],y]
-    for(let j=0;j<16;j++)for(let k=1;k<5;k++){const side=Math.abs(sin((j+.5)*tau/16));if(k>2&&side>.78||k>3&&side<.42)continue;b.quad([at(j,rows[k-1]),at(j+1,rows[k-1]),at(j+1,rows[k]),at(j,rows[k])],j===0||j===15?0xc24f1c:0xf0661e,50)}
-    for(const y of [-.16,-.01])for(let j=0;j<16;j++){const r=[y,.222,.182],t=[y+.03,.222,.182];b.quad([at(j,r),at(j+1,r),at(j+1,t),at(j,t)],0x2f3136,50)}
-    for(const s of signs)b.box(s*.1,.166,.07,.012,.09,.025,0xe4e6df,0,50,50)
-  }],
+  vest:[24,12,b=>jacket(b,0xf0661e)],
+  shoreVest:[12,6,b=>jacket(b,0xeeeeee)],
   plate:[10,6,b=>offering(b,O,0,0,0,2)],
   // Net in flight or on the water: threads, a hem of lead, one metre across and scaled as it opens.
   net:[8,5,b=>{

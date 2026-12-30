@@ -80,7 +80,7 @@ export function work({world,index,session,jobs,way,audio,fight,notify,online,cit
     if(!['KeyU','Digit1','Digit2','Digit3'].includes(code))return false
     day()
     const s=session.state(),type=kind(s.ride)
-    if((s.water||s.interior)&&!state.on&&!state.hire&&!state.summary)return false
+    if((s.water||s.interior/*city*/||s.excursion/*end*/)&&!state.on&&!state.hire&&!state.summary)return false
     if(code==='KeyU'){
       if(state.on||state.summary||state.hire)end()
       else if(type==='foot'||type==='hire')state.hire={cost:driver.hire===driver.day?0:HIRE}

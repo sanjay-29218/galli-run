@@ -4,7 +4,7 @@ import {writeFileSync,readFileSync} from 'node:fs'
 import {chromium} from 'playwright'
 const words=['श्री तालबाराही मन्दिर','TAL BARAHI TEMPLE','ताल बाराही','दान पात्र','जुत्ता फुकाल्नुहोस्','श्री तालबाराही भगवती','डुङ्गा टिकट','BOAT TICKETS','फेवा डुङ्गा संघ','फेवा ताल','PHEWA LAKE','लाइफ ज्याकेट लगाउनुहोस्','WEAR A LIFE JACKET',
   'चटपटे','पानीपुरी','पपकर्न','POPCORN','मकै','चिया','मःमः','JUICE','स्वागतम्','LAKESIDE','लेकसाइड पोखरा','LIVE MUSIC','HAPPY HOUR','CAFE','BAR','किनार क्याफे','माछापुच्छ्रे क्याफे','छहारी बार','सुनौलो साँझ','ताजा माछा','KAYAK','TANDEM LANDING','अवतरण क्षेत्र','प्याराग्लाइडिङ','पौडी नखेल्नुहोस्','NO SWIMMING','५','PRICE LIST','OPEN','पोलेको मकै','RS 50','साइकल भाडामा','BICYCLE RENT','खुकुरी · पश्मिना','FIXED PRICE',
-  'HIGH TIDE','RESTRO & LOUNGE','FULL POWER','CAFE LAKE YARD','पोखरा','फेवाताल','COFFEE','BUBBLE TEA']
+  'HIGH TIDE','RESTRO & LOUNGE','FULL POWER','CAFE LAKE YARD','पोखरा','फेवाताल','COFFEE','BUBBLE TEA','टिकट घर','TICKET COUNTER','Fewa Boat Association']
 const font=readFileSync('node_modules/@fontsource/yatra-one/files/yatra-one-devanagari-400-normal.woff2').toString('base64')
 const browser=await chromium.launch({args:['--disable-gpu']}),page=await browser.newPage(),made={}
 const shots=await page.evaluate(async([words,font])=>{

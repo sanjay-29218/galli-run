@@ -8,7 +8,7 @@ import {ways} from '../../../data/pokhara/life-ways.js'
 import {spots} from '../../../data/pokhara/life-spots.js'
 import {folk} from '../../../data/pokhara/life-folk.js'
 import {people} from '../../../data/pokhara/life.js'
-import {promenade} from './places.js'
+import {promenade,passengers,watchers,pilgrims} from './places.js'
 import {troupe,stroke} from './troupe.js'
 import {kit} from './kit.js'
 import {mist,sparks,shade,cafeAir} from './air.js'
@@ -103,7 +103,7 @@ export async function pokharaLife({scene,models,lit,skin,index,data,small,camera
     w.stir(x+sin(h)*1.4,z-cos(h)*1.4,{radius:.85,power:.05+.1*speed,vx:sin(h)*speed,vz:-cos(h)*speed})
     if(sin(u*tau)>.4)w.stir(x+cos(h)*.75-sin(h)*1.1,z+sin(h)*.75+cos(h)*1.1,{radius:.26,power:.2})
   }
-  const jetty=R.track([[-1321.2,198.6],[-1304,198.6],[-1300.9,195.4],[-1296.5,191.6]])
+  const jetty=R.track(pilgrims)
   function lakeBoats(dt){
     const rock=min(1,gust+.5*sky.rain),hurry=1+.5*gust,ferries=small?3:4,turnaround=R.ferryRound(lane)
     for(let i=0;i<ferries;i++){
@@ -158,13 +158,43 @@ export async function pokharaLife({scene,models,lit,skin,index,data,small,camera
     {kind:'joggers',line:walk,offset:500,n:small?3:6,pace:2.7,act:'jog',who:['M08','F08']},
     {kind:'walkers',line:walk,offset:0,n:small?11:24,pace:1.12,act:'walk',who:['M02','F14','M08','F08','M02']},
     {kind:'walkers',line:garden,offset:200,n:small?6:14,pace:.94,act:'walk',who:['F08','M08','F14','M02']},
-    {kind:'diners',line:R.track(promenade.filter(([,z])=>z>=-206&&z<=-74)),offset:300,n:11,pace:1.01,act:'walk',who:['F08','M08','F14','M02']}
+    {kind:'diners',line:R.track(promenade.filter(([,z])=>z>=-206&&z<=-74)),offset:300,n:11,pace:1.01,act:'walk',who:['F08','M08','F14','M02']},
+    {kind:'diners',line:R.track(promenade.filter(([,z])=>z>=-6)),offset:600,n:11,pace:1.05,act:'walk',who:['F14','M08','M02','F08']}
   ]
   // Use the existing lower detail poses sooner in the supper crowd.
   const friends=['M08','F14','F08','M02'],crowd={distance:1.92}
+  // Only the ghat group wears the jackets. Draw all four paints in one
+  // batch and use the existing daily attendance and weather ramps.
+  const quay={distance:3.4},lightQuay={distance:5.1}
+  const vests=[null,[1,.43,.13],[.13,.57,.55],[.16,.26,.41],[.26,.26,.28]]
+  function onshore(list,short,evening){
+    const n=short?(evening?4:8):globalThis.galliLevel===1?(evening?8:12):list.length
+    const offset=evening?800:700
+    for(let i=0;i<n;i++){
+      const [x,z,h,jacket]=list[i],key=WALK+offset+i
+      if(!seen(x,1,z,2,short?29:42)){state.delete(key);continue}
+      if(!there(key,out(evening?'diners':'walkers',i,n),32))continue
+      // The pose batches skip Three's frustum culling. Don't keep a row
+      // of people just outside both sides of the camera in those batches.
+      if(from>9&&pos.dot(ahead)<from*.28)continue
+      const k=friends[(i+offset/100)%4],dye=k==='F14'?sari(i+11):shirt(i+offset)
+      if(!person(k,'stand',T*.14+i*.57,x,ground(x,z),z,h,dye,short||globalThis.galliLevel===1?lightQuay:quay))continue
+      solid(x,z,.25)
+      if(jacket&&from<31){
+        const [r,g,b]=vests[jacket]
+        on(0,k[0]==='F'?1.16:1.23,.024,0,1.03,1.08,1.04)
+        things.put('shoreVest',part,r,g,b)
+      }
+    }
+  }
   function strollers(dt){
     const short=small||globalThis.galliLevel===0
     const cafe=eye.x>-1360&&eye.x< -1160&&eye.z>-275&&eye.z<0
+    const field=eye.x>-1360&&eye.x< -1160&&eye.z>-71&&eye.z<250
+    if(field&&eye.z>88){
+      onshore(passengers,short,false)
+      onshore(watchers,short,true)
+    }
     if(cafe)for(let i=0,n=short?min(6,supper.length):supper.length;i<n;i++){
       const [x,z,h]=supper[i],key=WALK+400+i
       if(!seen(x,1,z,2,short?32:57)){state.delete(key);continue}
@@ -174,7 +204,7 @@ export async function pokharaLife({scene,models,lit,skin,index,data,small,camera
     }
     for(const {kind,line,offset,n:count,pace,act,who} of shore){
       const dinner=kind==='diners'
-      if(dinner&&!cafe)continue
+      if(dinner&&!(offset===600?field:cafe))continue
       const n=dinner&&short?4:count
       for(let i=0;i<n;i++){
         const key=WALK+offset+i,speed=pace*(.9+.2*hash(i+n)),s=(T-late(key))*speed+2*line.length*(i+.5*hash(i*7))/n

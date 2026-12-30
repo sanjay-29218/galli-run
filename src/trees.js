@@ -436,6 +436,9 @@ export function treeGeometry(){
     uvt=vec3(st.xy,min(1.,st.z+1.));
 /*city*/${globalThis.POKHARA?`    // Paint follows the actual bark on a minority of the lakeside trees.
     if(st.w==13.&&st.z==-1.&&tint<.34)uvt.z=-.25;
+    // The bare trunk on the raised chautari at Barahi Ghat. Colour the
+    // bark itself so the bands follow the lean at either mesh detail.
+    if(st.w==14.&&st.z==-1.&&abs(site.y-.64)<.001)uvt.z=-.375;
 `:''}/*end*/    colour*=n.w;
 `,shade:`
   #if LEVEL != 2
@@ -465,9 +468,11 @@ export function treeGeometry(){
       }
     }
   #endif
-/*city*/${globalThis.POKHARA?`    if(uvt.z==-.25){
+/*city*/${globalThis.POKHARA?`    if(uvt.z==-.25||uvt.z==-.375){
       float band=world.y-groundRise+.036*sin(uvt.x*6.283);
-      if(band>.59&&band<1.18)base=mix(base,abs(band-.89)<.104?vec3(.91,.67,.18):vec3(.72,.21,.14),.84);
+      if(uvt.z==-.375){
+        if(band<1.92)base=mix(base,band>1.27?vec3(.99,.78,.22):vec3(.81,.18,.095),.89);
+      }else if(band>.59&&band<1.18)base=mix(base,abs(band-.89)<.104?vec3(.91,.67,.18):vec3(.72,.21,.14),.84);
     }
 `:''}/*end*/    block=cityShade(world,n);
   #endif

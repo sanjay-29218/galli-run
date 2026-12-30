@@ -2,7 +2,7 @@
 // reference dates, site interpretations and the parts still to verify.
 import {rect,site} from './site.js'
 import {frame,craft,pi,signs,hash,dim,rod,layers,someone,bulbs,slack,boat,ferry,mooring,parasol} from './lakeside-kit.js'
-import {walk,stepping,lamp,head,seat,grass} from './walk.js'
+import {walk,stepping,lamp,head,seat,grass,bankLevel} from './walk.js'
 import {hall,highTide,lakeYard,pair,slates} from './sheds.js'
 import {lookout} from './lookout.js'
 import {swingFrame as swing} from '../swings.js'
@@ -85,15 +85,22 @@ function* drawCafes(b,near){
 // Bow towards the shore. A metre of water between each bow and the bank,
 // with clear stretches for walking down between the groups.
 const moored=[-197,-194.6,-191.8,-172.6,-169.6,-155.4,-152.8,-150.1,-135.4,-132.8,-110.3,-107.9,-105.2,
-  -86.3,-83.7,-80.8,-71.5,-47.8,-45.5,-43.2,-25.2,-22.5,-20.2,-13.8]
+  -86.3,-83.7,-80.8,-71.5,-47.8,-45.5,-43.2,-25.2,-22.5,-20.2,-13.8,
+  2.1,4.73,7.1,21.8,24,26.2,44.1,46.3,53.9,56.5,58.7,70.1,72.3,74.6,
+  81.4,84,86.3,97.4,99.6,101.8,104.1,111.6,113.9,116.1,118.3,120.6,122.9,125.2,
+  130.7,133,135.2,137.4,139.7,142,144.3,146.6]
 // The white twin floats sit in a second row behind the open boats.
-const roofs=[[-177.3,6.3,.15],[-124.8,7.4,-.27],[-92.6,15,.87],[-77.1,13.4,-.9],[-65.4,15.1,.94],[-32.6,7.7,-.36]]
-function* boats(b,bank,z0,z1,near){
+const roofs=[[-177.3,6.3,.15],[-124.8,7.4,-.27],[-92.6,15,.87],[-77.1,13.4,-.9],[-65.4,15.1,.94],[-32.6,7.7,-.36],
+  [13.7,6.2,.1],[50,7.3,.23],[90.5,6.1,-.15],[108,7.4,.12],[128.1,6.8,-.03]]
+export function* boats(b,bank,z0,z1,near){
   const rich=near&&globalThis.galliLevel!==0
   for(const [i,z] of moored.entries()){
     if(z<z0||z>=z1||!near&&i%3===0)continue
-    const a=-W+.33*(hash(i*3)-.5),p=[bank(z)-3.76-.31*hash(i),z]
-    boat(b,p,a,i+74,rich,0,{paint:[0,6,1,0,3,5,4][i%7],distant:!near})
+    // The later groups splay out towards the lake. Keep an open channel
+    // next to the water buffaloes and leave the fire circle clear.
+    const a=-W+(z>110?.22*Math.sin(z*.49):.33*(hash(i*3)-.5)),p=[bank(z)-3.76-.31*hash(i),z]
+    const paint=z>68?[0,0,6,0,1,0,0,3,0]:[0,6,1,0,3,5,4]
+    boat(b,p,a,i+74,rich,0,{paint:paint[i%paint.length],distant:!near,moored:true})
     if(near){
       const q=[bank(z)+.59,z]
       mooring(b,q,0,.51)
@@ -122,7 +129,7 @@ const willows=[
   [-49.3,4.73,1.21],[-43.6,3.71,1.02],[-37.1,5.09,0.89],[-28.9,3.98,1.15],[-21.6,3.61,1.14],
   [-14.3,5.16,0.86],[-8.35,4.91,0.91]
 ]
-const postZ=[-198.4,-180,-162,-143.5,-125.1,-106.9,-87.8,-68.57,-49.46,-30.2,-11.8]
+export const postZ=[-198.4,-180,-162,-143.5,-125.1,-106.9,-87.8,-68.57,-49.46,-30.2,-11.8,7.2,26,44,63,82,103,123,144]
 const benchZ=[-191,-174.6,-157.4,-129.1,-96.4,-81.4,-67.36,-44.7,-33,-17.4]
 
 // A timber raft on blue drum floats. The small landing and its loose boards
@@ -143,8 +150,8 @@ function pontoon(b,x,near){
     b.box(x+2.7,z+s*.235,2.35,.462,.281,.059,wood,0,30,30)
     if(near){
       const peg=[x+3.77,z+s*1.65]
-      b.drum(...peg,0,.055,.23,0x665649,30,.055,6)
-      rod(b,[x+1.29,z+s*1.19],.34,peg,.17,.019,0x927353,30,.019,4)
+      b.drum(...peg,0,.055,.32,0x665649,30,.055,6)
+      rod(b,[x+1.29,z+s*1.19],.34,peg,.26,.019,0x927353,30,.019,4)
     }
   }
 }
@@ -171,8 +178,7 @@ export function promenade(edge,bank,shore){
     }
     function* draw(b,near){
       yield* walk(b,edge,bank,shore,z0,z1,near)
-      // The north section contains both ends of the span across the join.
-      for(const p of lamps)lamp(b,p,near,posts[posts.indexOf(p)+1])
+      for(const p of lamps)lamp(b,p,near,north||p!==lamps.at(-1)?posts[posts.indexOf(p)+1]:null)
       for(const f of benches)seat(b,f,near)
       if(!north)pontoon(b,raftX,near)
       if(north&&near)for(const [z,x] of [[-145.62,-1255.52],[-135.5,-1255.9],[-109.01,-1249.96],[-101.41,-1249.86]])
@@ -189,10 +195,10 @@ export function promenade(edge,bank,shore){
       floor(x,z){
         if(!here(z))return null
         if(Math.abs(x-edge(z))<1.19)return .064
-        if(north)return null
+        if(north)return bankLevel(x-bank(z),z)
         const d=Math.abs(z-raftZ),u=x-raftX
         if(d<1.398&&Math.abs(u)<1.55||d<.46&&u>1.5&&u<=3.87)return deck
-        return lookout.floor(x,z)
+        return lookout.floor(x,z)??bankLevel(x-bank(z),z)
       }
     })
     if(north){
