@@ -87,7 +87,8 @@ export function tripView(scene,skin){
   }
   // Load the frame with the ropes so they are never seen hanging in air
   // while the other places are streaming in after a map jump.
-  let own=null,clock=0
+  const boat=()=>hills.ready?.boats.view({part,scene,Group,hull,rider,oars,rise,host:hills.host})
+  let own=null,clock=0,hire
   const swings=new Group(),[sx,sz]=swingFrame.at
   scene.add(swings)
   swings.position.set(sx,rise(sx,sz),sz)
@@ -109,6 +110,13 @@ export function tripView(scene,skin){
       swings.updateMatrixWorld(true)
     }
     own??=hills.ready?.rigs({part,scene,Group})
+    if(r?.craft){
+      root.visible=false
+      hire??=boat()
+      hire.update(r,hide,dt)
+      return
+    }
+    hire?.hide()
     if(own?.update(r,hide)||own?.mine(r)){root.visible=false;return}
     root.visible=!!r&&!hide&&!seated
     if(r?.kind==='raft')moor(r.pos)
@@ -132,6 +140,7 @@ export function tripView(scene,skin){
     if(r.kind==='raft')wash(...r.pos,r.heading,r.v,0,0)
   }
   function chase(camera,r,yaw,pitch,inside){
+    if(r.craft)return hills.ready.boats.chase(camera,r,yaw,pitch,inside)
     if(own?.mine(r))return own.chase(camera,r,yaw,pitch,inside)
     const [x,z]=r.pos,fly=r.kind==='tandem',boat=r.kind==='doonga'||r.kind==='raft'
     if(r.kind==='swing'){
@@ -147,5 +156,5 @@ export function tripView(scene,skin){
     const lead=inside?8:fly?6:3
     camera.lookAt(x+lead*Math.sin(yaw),r.y+(inside?1.5-pitch*8:fly?3.15:1),z-lead*Math.cos(yaw))
   }
-  return {update,chase,rival}
+  return {update,chase,rival,boat}
 }

@@ -92,16 +92,32 @@ export const docks=[
   // Where the footpath to the Peace Pagoda meets the water. New ones go to the end.
   {name:'Anadu',water:[-2021,170],ashore:[-2022.5,175.2]}
 ]
-export function boardBoat(y=0,from=0){
-  const pos=docks[from].water.slice()
-  return {kind:'doonga',pos,y,heading:bearing(pos,docks[from?0:1].water),v:0,turn:0,stroke:0,pull:0,roll:0,phase:'rowing',from}
+export function boardBoat(y=0,from=0,craft){
+  const pos=(craft?.slip??docks[from]).water.slice()
+  return {kind:craft?.kind??'doonga',craft,pos,y,heading:craft?.heading??bearing(pos,docks[from?0:1].water),
+    v:0,turn:0,stroke:0,pull:0,helm:0,roll:0,phase:'rowing',from}
+}
+export function dockAt(r,reach=5.6){
+  const slip=r.craft?.slip
+  return slip&&dist(slip.water,r.pos)<reach?slip:docks.find(d=>dist(d.water,r.pos)<reach)
 }
 export function ashore(r,w){
   if(r.phase!=='rowing'||Math.abs(r.v)>.8)return null
-  const dock=docks.find(d=>dist(d.water,r.pos)<5.6)
+  const dock=dockAt(r)
   if(!dock||w.blocked?.(...dock.ashore))return null
   r.phase='moored';r.v=r.turn=0
   return dock.ashore.slice()
+}
+// Half-beams at stations from stern to bow. The small hires bring their own
+// sections and propulsion in the after-Play pack. One collision rule for all.
+const doonga=[-3,-1.5,0,1.5,3].map(l=>[l,.65*(1-Math.abs(l/3)**2.8)])
+export function afloat(r,w,x=r.pos[0],z=r.pos[1],heading=r.heading){
+  const c=Math.cos(heading),s=Math.sin(heading)
+  for(const [l,b] of r.craft?.hull??doonga)for(let sign=-1;sign<=1;sign+=2){
+    const p=x+l*s+sign*b*c,q=z-l*c+sign*b*s
+    if(!w.water(p,q)||w.blocked?.(p,q))return false
+  }
+  return true
 }
 export function row(r,dt,input,w){
   if(r.phase!=='rowing')return r
@@ -109,30 +125,30 @@ export function row(r,dt,input,w){
     const steer=clamp(input.steer??0,-1,1),pull=clamp(input.pull??0,-1,1)
     // The ferryman checks the last few metres so a held stroke doesn't
     // bounce a first-time visitor off the landing. Reverse to back away.
-    let berth=false
-    if(pull>=0&&Math.abs(steer)<.1)for(let i=0;i<docks.length;i++)if(i!==r.from&&dist(r.pos,docks[i].water)<4.5)berth=true
-    r.pull=relax(r.pull,berth?0:pull,5,t)
-    r.stroke=(r.stroke+t*4.15*Math.max(Math.abs(r.pull),Math.abs(steer)))%(2*Math.PI)
-    const drive=Math.max(0,Math.sin(r.stroke))
-    r.v+=t*(r.pull*(.42+2.24*drive)-r.v*(.15+.084*Math.abs(r.v)+(input.brake||berth?1.8:0)))
-    r.turn=relax(r.turn,steer*(.78-.06*Math.abs(r.v)),2.6,t)
+    const landing=dockAt(r,4.5)
+    if(r.craft&&!landing)r.departed=true
+    const berth=landing&&pull>=0&&Math.abs(steer)<.1&&(r.craft?r.departed:landing!==docks[r.from])
+    const brake=!!(input.brake||berth)
+    r.pull=relax(r.pull,berth||r.craft&&brake?0:pull,5,t)
+    if(r.craft){
+      r.helm=relax(r.helm,brake?0:steer,7,t)
+      r.craft.drive(r,t,brake)
+    }else{
+      r.stroke=(r.stroke+t*4.15*Math.max(Math.abs(r.pull),Math.abs(steer)))%(2*Math.PI)
+      const drive=Math.max(0,Math.sin(r.stroke))
+      r.v+=t*(r.pull*(.42+2.24*drive)-r.v*(.15+.084*Math.abs(r.v)+(brake?1.8:0)))
+      r.turn=relax(r.turn,steer*(.78-.06*Math.abs(r.v)),2.6,t)
+      r.roll=.025*Math.sin(r.stroke)-r.turn*r.v*.027
+    }
     const h=r.heading+r.turn*t,[x,z]=r.pos,[u,v]=w.current?.(x,z)??[0,0]
     const X=x+(r.v*Math.sin(h)+u)*t,Z=z+(v-r.v*Math.cos(h))*t
-    // Test bow, beam and stern, including the swept tips when turning in place.
-    const clear=(a,b,angle)=>{
-      for(const l of [-3,-1.5,0,1.5,3])for(const s of [-1,1]){
-        const side=s*.65*(1-Math.abs(l/3)**2.8)
-        const p=a+l*Math.sin(angle)+side*Math.cos(angle),q=b-l*Math.cos(angle)+side*Math.sin(angle)
-        if(!w.water(p,q)||w.blocked?.(p,q))return false
-      }
-      return true
-    }
-    if(clear(X,Z,h)){r.pos=[X,Z];r.heading=h}
+    if(afloat(r,w,X,Z,h)){r.pos=[X,Z];r.heading=h}
     else{
-      if(clear(x,z,h))r.heading=h
+      // Against a piling, allow backing straight off even while the helm unwinds.
+      if(afloat(r,w,x,z,h))r.heading=h
+      else if(r.craft&&afloat(r,w,X,Z)){r.pos=[X,Z];r.turn=0;return}
       r.v*=.5
     }
-    r.roll=.025*Math.sin(r.stroke)-r.turn*r.v*.027
   })
   return r
 }

@@ -31,7 +31,7 @@ export function berth(pos,to){
 }
 // The point to head for in a straight line, or null while the streets lead there.
 export function crossing(s,to){
-  if(s.excursion?.kind==='doonga')return berth(s.pos,(onIsle(to)?isle:far(to,anadu.ashore)<far(to,ghat.ashore)?anadu:ghat).water)
+  if(s.excursion?.phase==='rowing')return berth(s.pos,(onIsle(to)?isle:far(to,anadu.ashore)<far(to,ghat.ashore)?anadu:ghat).water)
   if(onIsle(s.pos))return onIsle(to)?to:isle.ashore
   if(!s.ride){
     const up=onHill(to)

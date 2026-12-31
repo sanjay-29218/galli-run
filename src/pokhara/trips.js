@@ -1,5 +1,5 @@
 import {rise} from '../terrain.js'
-import {tandem,glide,boardBoat,row,ashore,zipline,slide,docks,launch,field,zipEnd,landings,boardRaft,haul} from './activities.js'
+import {tandem,glide,boardBoat,row,ashore,afloat,dockAt,zipline,slide,docks,launch,field,zipEnd,landings,boardRaft,haul} from './activities.js'
 import {seats,sitDown,swing,stepOff} from './swings.js'
 import {tripWorld} from './trip-world.js'
 import {zip as station} from './places/zip.js'
@@ -65,7 +65,7 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
         active.leaving=true
         return true
       }
-      if(active.kind==='doonga'){
+      if(active.phase==='rowing'){
         const landed=ashore(active,w)
         if(landed)finish(landed,'Back on shore')
         else notify('Stop beside a jetty to step ashore',1900)
@@ -76,8 +76,10 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
     const start=available(s)
     if(!start)return false
     if(start.act){start.act(s);refresh();return true}
+    const next=start.make(w)
+    if(next.craft&&!afloat(next,w)){notify('Wait for the boat to pass',1600);return true}
     session.stop();release()
-    active=start.make(w);auto=true
+    active=next;auto=true
     session.step(0,null,{excursion:active})
     stage.classList.add('excursion')
     world.recenter(active.heading)
@@ -87,7 +89,7 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
   action.onclick=interact
   function available(s){
     if(s.ride||s.water||s.auto||s.airborne||!canPlay())return null
-    let start=starts.find(p=>distance(s.pos,p.point)<=p.radius)
+    let start=hills.ready?.boats.offer(s.pos)??starts.find(p=>distance(s.pos,p.point)<=p.radius)
     // The two reach circles overlap. Offer the plank the player is beside.
     for(const seat of swings){
       const d=distance(s.pos,seat.point)
@@ -101,9 +103,10 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
     near=available(s)
     ui.hidden=!!hills.ready?.sports.hud(active,s,touch,dt)&&!!active||!active&&!near
     if(ui.hidden)return
-    const r=active,fly=r?.kind==='tandem',boat=r?.kind==='doonga',raft=r?.kind==='raft'
+    const r=active,fly=r?.kind==='tandem',boat=r?.phase==='rowing',raft=r?.kind==='raft'
     const entry=r?null:near
-    const dock=boat&&docks.find(d=>distance(r.pos,d.water)<5.6)
+    hills.ready?.boats.layout(ui,r??entry)
+    const dock=boat&&dockAt(r)
     const seated=r?.kind==='swing'
     action.hidden=!!r&&!fly&&!dock&&(!seated||r.leaving)
     const label=(touch?'':'<kbd>E</kbd>')+(entry?.label??(seated?'Step off':boat?'Step ashore':auto?'Fly freely':'Guide me'))
@@ -120,11 +123,11 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
     }
     const speed=Math.round(Math.abs(r.v)*3.6)+' km/h'
     meter.textContent=fly?Math.round(r.agl)+' m AGL · '+speed+' · Lift '+r.lift.toFixed(1)+' m/s':
-      boat?speed+' · '+(dock?dock.name:docks.map(d=>Math.round(distance(d.water,r.pos))+' m to '+d.name).join(' · ')):
+      boat?speed+' · '+(dock?dock.name:r.craft&&touch?hills.ready.boats.nearest(r.pos):docks.map(d=>Math.round(distance(d.water,r.pos))+' m to '+d.name).join(' · ')):
       raft?Math.round(Math.abs(landings[1-r.from].u-r.u))+' m to '+landings[1-r.from].name:
       speed+' · '+Math.round(r.y-rise(...r.pos))+' m high · '+Math.ceil(r.length-r.travel)+' m left'
     help.textContent=fly?(touch?'Stick to turn · Pull back to brake':'A/D turn · S brake · Shift spiral · Space flare')+(auto?' · Assisted landing':' · Free flight'):
-      boat?(touch?'Push to row · Steer with stick':'W/S row · A/D steer · Space brake'):
+      r.craft?r.craft.help(touch):boat?(touch?'Push to row · Steer with stick':'W/S row · A/D steer · Space brake'):
       raft?(touch?'Push up to help pull the rope':'W to help pull the rope · Space to stop'):(touch?'Hold Brake to slow down':'S to slow down · Automatic landing')
   }
   function tick(dt,input){
@@ -149,7 +152,7 @@ export function excursions({data,index,session,stage,notify,world,canPlay,releas
         const unsafe=wet||index.inside(...r.pos,.4)||index.roof(...r.pos)>1
         finish(unsafe?field:r.pos,wet?'Splash! Rescued at Phewa landing':r.result.field?'Landed at Phewa':'Back on the ground')
       }
-    }else if(r.kind==='doonga'){
+    }else if(r.phase==='rowing'){
       row(r,dt,{pull:input.throttle,steer:input.steer,brake:stop},w)
     }else if(r.kind==='raft'){
       haul(r,dt,{pull:input.throttle,brake:stop||input.throttle<0})

@@ -154,10 +154,12 @@ export const things={
 // Worn or held by someone: it clears the view of the player together with them (material() in troupe.js).
 const worn=new Set(['vest','shoreVest','plate','paddle','net','harness','helmet','pack','doko','guitar','apron','fan','beads'])
 // One material for all of them: the city's shader, placed by the instance and not bent by the hill.
-export function kit(group,skin,small){
+export function kit(group,skin,small,inView){
+  // The zero normal on flat planks selects the fragment's face normal.
+  // Normalising that sentinel in the vertex shader can turn a whole ferry black.
   const vertexShader=skin.vertexShader.replace('vP=drape(vP);',`
     #ifdef USE_INSTANCING
-      vP=(instanceMatrix*vec4(vP,1.)).xyz;vN=normalize(mat3(instanceMatrix)*vN);vTint*=dye.xyz;held=dye.w;
+      vP=(instanceMatrix*vec4(vP,1.)).xyz;vN=mat3(instanceMatrix)*vN;vTint*=dye.xyz;held=dye.w;
     #endif
     groundRise=elevation(vP.xz);`).replace('attribute vec3 shade;','attribute vec3 shade;\nattribute vec4 dye;\nvarying float held;')
   const start='vP=cameraPosition+vRelative;',fragmentShader=skin.fragmentShader.replace('void main(){','varying float held;\n'+LENS+'\nvoid main(){')
@@ -174,6 +176,7 @@ export function kit(group,skin,small){
     draw(b)
     const {length,buffer}=b.data,data=new InterleavedBuffer(buffer.slice(0,length),10)
     for(const [key,size,at] of [['position',3,0],['shade',3,3],['tile',1,6],['uv',2,7],['bend',1,9]])g.setAttribute(key,new InterleavedBufferAttribute(data,size,at))
+    g.computeBoundingSphere()
     g.setAttribute('dye',new InstancedBufferAttribute(new Float32Array(n*4).fill(1),4).setUsage(DynamicDrawUsage))
     const m=new InstancedMesh(g,name==='flame'?burning:material,n)
     m.name='pokhara-'+name;m.count=0;m.visible=false;m.frustumCulled=false;m.matrixAutoUpdate=false
@@ -184,7 +187,10 @@ export function kit(group,skin,small){
     begin(){for(const m of made.values())m.count=0},
     put(name,matrix,r=1,g=1,b=1){
       const m=made.get(name),i=m?.count
-      if(!m||i>=m.instanceMatrix.count)return false
+      if(!m)return false
+      // The ferry's passengers can be visible even if its hull is not.
+      if(!inView(m.geometry.boundingSphere,matrix))return true
+      if(i>=m.instanceMatrix.count)return false
       m.count++;m.setMatrixAt(i,matrix);m.geometry.attributes.dye.setXYZW(i,r,g,b,+worn.has(name));return true
     },
     end(){for(const m of made.values()){m.visible=m.count>0;if(m.visible)m.instanceMatrix.needsUpdate=m.geometry.attributes.dye.needsUpdate=true}}

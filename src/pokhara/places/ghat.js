@@ -471,7 +471,8 @@ const parked=[['taxi',-1262.37,175.81,2.97,2],['taxi',-1259.42,175.35,2.88,4],['
 const lamp=(x,z,y,look=2,wide=36)=>({x,z,y,look,street:true,seed:.10,wide,spill:.66})
 const pathLights=[...[-3.68,0,3.68].map(u=>lamp(...coping(u,.21),H+4.46)),
   lamp(...tower(0,1.88),H+5.45),lamp(...booth(0,.45),H+2.3,1,24),lamp(...porch(0,.32),H+3.1,1,27)]
-export const ghat={trees,solids,visitors,parked,pathLights}
+// `painted`: Medium has a floor of its own (src/places.js).
+export const ghat={painted:true,trees,solids,visitors,parked,pathLights}
 export function* landing(b,near){
   paving(b,near)
   edge(b,near)

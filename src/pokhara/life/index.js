@@ -1,7 +1,7 @@
 // The life that is only in Pokhara, drawn from the rules in src/pokhara/life/rules.js. A pack of its
 // own after Play. Every kind belongs to a scene with a middle and a radius: far from it, a scene costs
 // one comparison a picture. Places follow from the clock, so nothing has to be carried on out of sight.
-import {Group,Matrix4,Quaternion,Vector3,Euler} from 'three'
+import {Group,Matrix4,Quaternion,Vector3,Euler,Frustum,Sphere} from 'three'
 import {rise} from '../../terrain.js'
 import {tripWorld} from '../trip-world.js'
 import {ways} from '../../../data/pokhara/life-ways.js'
@@ -21,9 +21,13 @@ const shirt=i=>shirts[floor(hash(i*3.3)*shirts.length)],sari=i=>saris[floor(hash
 export async function pokharaLife({scene,models,lit,skin,index,data,small,camera,pace,warm}){
   const group=new Group();group.name='pokhara-life';group.matrixAutoUpdate=group.matrixWorldAutoUpdate=false
   const uniforms=skin.uniforms,trip=tripWorld(data,index),{water}=trip
-  const things=kit(group,skin,small);await pace()
+  // An instance across the lake shares a draw with the one beside us.
+  // Cull each one as it goes into the batch, never out of the simulation.
+  const shot=new Frustum(),clip=new Matrix4(),bounds=new Sphere()
+  const inView=(sphere,matrix)=>shot.intersectsSphere(bounds.copy(sphere).applyMatrix4(matrix))
+  const things=kit(group,skin,small,inView);await pace()
   for(const n of things.names){things.make(n);await pace()}
-  const cast=await troupe(group,models,lit,small,pace),spots3=shade(group,small?40:90)
+  const cast=await troupe(group,models,lit,small,pace,inView),spots3=shade(group,small?40:90)
   // ---- What stays the same all day: lines, flights, banks of mist.
   const lane=R.track(R.lane,{closed:true,soft:true}),rounds=R.rounds.map(r=>R.track(r,{closed:true,soft:true})),walk=R.track(promenade)
   const hills=Object.entries(ways).map(([name,w])=>({name,line:R.track(w),box:w.reduce((b,[x,z])=>[min(b[0],x),min(b[1],z),max(b[2],x),max(b[3],z)],[1e9,1e9,-1e9,-1e9])}))
@@ -444,6 +448,7 @@ export async function pokharaLife({scene,models,lit,skin,index,data,small,camera
     dt=min(dt,.25);T+=dt;player=focus
     thunder(lighting,alone);look(dt)
     eye.copy(camera.position);camera.getWorldDirection(ahead)
+    shot.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     things.begin();cast.begin();spots3.begin();bodies.length=boats.length=0
     const {lie,lift}=R.morning(hour,sky),lake=eye.x>-4300&&eye.x<500&&eye.z>-2900&&eye.z<1700
     veil.set(lake?lie:0,lift);glow(day)

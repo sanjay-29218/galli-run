@@ -12,6 +12,28 @@ const {dress}=await import('../src/skin.js')
 const {closet}=await import('../src/economy/clothes.js')
 const {pack,unpack}=await import('../src/economy/look.js')
 
+// The player is dressed from the save long before the shop pack comes. For any save, broken ones too,
+// that must be what the shop's own rules (ledger.js, jobs-story.js, dress() in index.js) put on later.
+const {bought}=await import('../src/characters/panel.js'),{read}=await import('../src/economy/ledger.js')
+const {clothes}=await import('../src/economy/catalogue.js'),{stock}=await import('../src/jobs-story.js')
+function shop(save){
+  const m={},w=save.wardrobe
+  for(const [key,,,slot] of stock)if(Array.isArray(w?.owned)&&w.owned.includes(key)&&w.wear?.[slot]===key)m[slot]=key
+  const s=read(save.economy),{top,hat,shoes}=s.wear
+  return pack({top:m.coat?m.coat==='teal'?5:6:top?clothes[top].look:0,dye:top&&!m.coat?s.dye[top]??0:0,hat:m.hat?2:hat?1:0,shoes:shoes?clothes[shoes].look:0})
+}
+let seed=7;const looks=new Set(),any=list=>list[Math.floor((seed=seed*16807%2147483647)/2147483647*list.length)]
+const some=list=>any([list,list,list,list.filter(()=>any([0,1])),undefined,null,'kurta'])
+for(let i=0;i<40000;i++){
+  const save={money:300}
+  if(any([0,1,1]))save.economy={owned:some(Object.keys(clothes)),dye:any([undefined,{},{kurta:any([0,1,2,3,4,-1,'1',null]),down:any([0,1,2,3,.5])}]),
+    wear:any([undefined,null,...Array(6).fill({top:any(['kurta','down','hoodie','daura','topi','toString',undefined]),hat:any(['topi','helmet','kurta',null]),shoes:any(['black','brown','topi',undefined])})])}
+  if(any([0,1]))save.wardrobe={owned:some(['teal','saffron','shell','sun','scooter']),wear:any([undefined,null,{coat:any(['teal','saffron','shell',null]),hat:any(['shell','teal',null])}])}
+  assert.equal(bought(save),shop(save),'dressed as the shop would: '+JSON.stringify(save));looks.add(bought(save))
+}
+for(const save of [undefined,null,{},[],'x',{economy:null,wardrobe:null}])assert.equal(bought(save),0)
+assert.ok(looks.size>90,'many looks');console.log('Dressed from the save as the shop would, 40000 saves,',looks.size,'looks')
+
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 async function model(file){
   const glb=readFileSync('assets/runtime/'+file),end=20+glb.readUInt32LE(12),json=JSON.parse(glb.subarray(20,end))

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import {index,rise,data,places} from './real.mjs'
 import {tripWorld} from '../../src/pokhara/trip-world.js'
-import {field,glide,tandem,zipline,cable,slide,docks,boardBoat,row,ashore,landings,boardRaft,haul} from '../../src/pokhara/activities.js'
+import {field,glide,tandem,zipline,cable,slide,docks,boardBoat,row,ashore,landings,boardRaft,haul,afloat,dockAt} from '../../src/pokhara/activities.js'
+import {hires,hire} from '../../src/pokhara/boats/rules.js'
+import {track,lane} from '../../src/pokhara/life/rules.js'
 const w=tripWorld(data,index),failures=[]
 for(const p of places)for(const [x,z] of p.stops){
   const q=index.push(x,z,.4)
@@ -14,6 +16,68 @@ for(let i=0;i<2;i++){
   const landing=ashore(r,w)
   console.log('Doonga',i,r.pos,landing)
   if(!landing||Math.hypot(landing[0]-d.ashore[0],landing[1]-d.ashore[1])>.1)failures.push('No access to '+d.name)
+}
+// The pilgrim ferry can be waiting as we push off. Even a straight
+// departure has to pass the hanging bows, the piles and this hull.
+const path=track(lane,{closed:true,soft:true})
+const traffic=([fx,fz,fh])=>({...w,blocked(x,z){
+  const p=x-fx,q=z-fz
+  return w.blocked(x,z)||Math.abs(p*Math.sin(fh)-q*Math.cos(fh))<3.2&&Math.abs(p*Math.cos(fh)+q*Math.sin(fh))<.84
+}})
+const waiting=traffic(path.at(0))
+for(const craft of hires){
+  const {kind,slip}=craft,boat=hire(craft)
+  const dry=p=>!index.inside(...p,.31)&&!index.wet(...p)
+  assert.ok(afloat(boat,waiting)&&dry(slip.ashore),kind+' can board and leave immediately')
+  assert.deepEqual(ashore({...boat},waiting),slip.ashore)
+  // Check the returning ferry too. Its approach bends toward the end of
+  // the jetty a few metres before it comes to a stop.
+  for(let s=0;s<path.length;s+=.25){
+    const ferry=path.at(s)
+    if(Math.hypot(ferry[0]-boat.pos[0],ferry[1]-boat.pos[1])>10)continue
+    for(const d of [0,1,2,3])assert.ok(afloat(boat,traffic(ferry),
+      boat.pos[0]+d*Math.sin(boat.heading),boat.pos[1]-d*Math.cos(boat.heading)),kind+' in path of ferry at '+s)
+  }
+  // Also make one unbroken crossing with just throttle and steering.
+  const [gx,gz]=docks[1].water
+  for(let n=0;n<1650;n++){
+    const [x,z]=boat.pos,delta=Math.atan2(gx-x,z-gz)-boat.heading
+    const metres=Math.hypot(x-slip.water[0],z-slip.water[1])
+    const steer=metres<16?0:1.36*Math.atan2(Math.sin(delta),Math.cos(delta))-.35*boat.turn
+    row(boat,.1,{pull:1,steer},waiting)
+    assert.ok(afloat(boat,waiting),kind+' crossing')
+    if(dockAt(boat)===docks[1]&&Math.abs(boat.v)<.75)break
+  }
+  assert.deepEqual(ashore(boat,w),docks[1].ashore,kind+' from the south jetty to Tal Barahi')
+  for(const [i,d] of docks.entries()){
+    const r=hire(craft),[x,z]=d.water
+    r.pos=[x+(i?20:-39),z];r.heading=i?-Math.PI/2:Math.PI/2
+    assert.ok(dry(d.ashore)&&afloat(r,w),kind+' approach to '+d.name)
+    // Hold forward all the way. Assistance must slow the boat in reach
+    // of the right dock, with the whole hull still on water.
+    for(let n=0;n<900&&(!dockAt(r)||Math.abs(r.v)>.8);n++)row(r,.05,{pull:1},w)
+    assert.ok(afloat(r,w),kind+' grounded at '+d.name)
+    assert.deepEqual(ashore(r,w),d.ashore,kind+' disembark at '+d.name)
+  }
+  // Deliberately ram a moored boat, the south jetty, Tal Barahi's bank
+  // and the far shore, away from the automatic check at each landing.
+  for(const [x,z,h,limit] of [[-1313,184.9,0,12.4],[-1327,198.6,Math.PI/2,5.5],
+    [-1417,244,-Math.PI/2,35],[-1996,186,-Math.PI/2,16]]){
+    const r=Object.assign(hire(craft),{pos:[x,z],heading:h})
+    assert.ok(afloat(r,w),kind+' bad collision setup at '+[x,z])
+    // Measure first contact. Pushing against a corner for long enough
+    // can pivot the bow around the end of an obstruction.
+    let moving=false
+    for(let n=0;n<600;n++){
+      row(r,.05,{pull:1},w)
+      assert.ok(afloat(r,w),kind+' hull overlap near '+[x,z])
+      if(moving&&r.v<.2)break
+      if(r.v>.7)moving=true
+    }
+    const d=Math.hypot(r.pos[0]-x,r.pos[1]-z)
+    assert.ok(moving&&d>1&&d<limit&&Math.abs(r.v)<.2,kind+' collision at '+[x,z]+' ended at '+r.pos)
+  }
+  console.log(kind,'launch, three approaches, moorings, jetty, island and shore')
 }
 // The rope ferry: both ways, by the ferryman alone and with help, and it stops when asked.
 for(const i of [0,1])for(const pull of [0,1]){

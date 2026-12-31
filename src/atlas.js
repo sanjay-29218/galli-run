@@ -293,7 +293,7 @@ export function atlas(canvas,mini,data,index,session,{invalidate,notify,travel,t
       const next=airport&&(runway||length(airport.at,s.pos)<295)?airport:length(p.at,s.pos)<96||p.stop&&length(p.stop,s.pos)<65?p:area
       if(zone!==next){zone=next;announce(zone)}
     }
-    /*city*/if(s.excursion?.kind==='doonga')return 'Phewa Lake'+(/Barahi/.test(zone.name)?' · '+zone.name:'')
+    /*city*/if(s.excursion?.phase==='rowing')return 'Phewa Lake'+(/Barahi/.test(zone.name)?' · '+zone.name:'')
     /*end*/return high||!s.street||s.street==='Old Kathmandu'||/*city*/globalThis.POKHARA&&!/[^\d\s]/.test(s.street.replace('Pokhara',''))||/*end*/s.street===zone.name?zone.name:s.street+' · '+zone.name
   }
   function draw(s,world){

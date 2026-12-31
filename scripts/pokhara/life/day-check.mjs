@@ -10,6 +10,7 @@ import {cast} from './cast.mjs'
 const T=await import('three')
 const {ways}=await import('../../../data/pokhara/life-ways.js'),{spots:fixed}=await import('../../../data/pokhara/life-spots.js')
 const {pokharaLife}=await import('../../../src/pokhara/life/index.js')
+const {actorBounds}=await import('../../../src/pokhara/life/troupe.js')
 Date.now=()=>41234567 // the same boats in every run
 const began=performance.now()
 await pack(o=>build({...o,plugins:[...o.plugins,cityModules],define:{'globalThis.POKHARA':'true'}}))
@@ -23,6 +24,18 @@ for(const small of [false,true]){
   const life=await pokharaLife({scene,models,lit,skin,index,data,small,camera,pace:async()=>{},warm:async()=>{}})
   let tris=0,most=0,slowest=0,sum=0,n=0;const kinds=new Set(),at={}
   const meshes=[];life.group.traverse(o=>{if(o.isInstancedMesh&&/^(pokhara|troupe)-/.test(o.name))meshes.push(o)})
+  // The same texture serves all detail levels. Test every pose against
+  // the culling sphere, including between the catch and finish of a stroke.
+  const checked=new Set(),v=new T.Vector3()
+  for(const m of meshes){
+    const pose=m.userData.baked?.poses.image.data
+    if(!pose||checked.has(pose))continue
+    checked.add(pose)
+    for(let j=0;j<pose.length;j+=4){
+      if(!actorBounds.containsPoint(v.fromArray(pose,j)))assert.fail(m.name+' outside actor bounds at '+v.toArray())
+    }
+  }
+  assert.ok(checked.size>0)
   // Every text the troupe puts into the crowd's shader finds its place, and nobody ends 155 m from the player.
   for(const m of meshes)if(m.userData.baked){const s={uniforms:{},...T.ShaderLib.lambert};s.uniforms={};m.material.onBeforeCompile(s);assert.ok(!s.fragmentShader.includes('tooClose(actualWorld')&&s.vertexShader.includes('poseB=')&&s.vertexShader.includes('mix(poseA.xyz')&&!s.vertexShader.includes('actualWorld=drape'),m.name+' lost a piece of its shader')}
   for(const m of meshes){const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++)assert.ok(Number.isFinite(p.getX(i)+p.getY(i)+p.getZ(i)),m.name+' has a broken corner');assert.ok(p.count>5,m.name+' is empty')}
@@ -51,6 +64,32 @@ for(const small of [false,true]){
   for(const w of Object.values(ways)){let left=0;for(let i=1;i<w.length;i++){left-=Math.hypot(w[i][0]-w[i-1][0],w[i][1]-w[i-1][1]);if(left<=0){look(w[i],10.5);left=90}}}
   for(let k=0;k<24;k++){for(let j=0;j<20;j++)life.update([-1380,190],.25,lighting,true);look([-1340-9*(k%12),200],10)}
   for(let k=0;k<40;k++){for(let j=0;j<20;j++)life.update([-1668,-3760],.25,lighting,true);look([-1668,-3760],11.5);look([-1740,-1290],12)}
+  // From the middle of the ferry lane, turn through a full circle at one
+  // instant. A hull broadside to the camera still blocks a player even
+  // when it no longer takes a place in the draw.
+  const p=[-1375,235],hulls=meshes.filter(m=>m.name.startsWith('pokhara-hull'))
+  Object.assign(clock,{hour:12,rain:0,cloud:.13});life.jump()
+  camera.position.set(p[0],2,p[1])
+  let crossing
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6
+    camera.lookAt(p[0]+Math.sin(a),1.95,p[1]+Math.cos(a));camera.updateMatrixWorld()
+    life.update(p,0,lighting,true)
+    for(const m of hulls)if(m.visible){
+      kinds.add(m.name)
+      const [x,z]=[m.instanceMatrix.array[12],m.instanceMatrix.array[14]]
+      if(Math.hypot(x-p[0],z-p[1])>12)crossing=[x,z]
+    }
+  }
+  assert.ok(crossing,'look across the ferry lane')
+  const [x,z]=crossing
+  camera.lookAt(p[0]+z-p[1],2,p[1]-x+p[0]);camera.updateMatrixWorld()
+  life.update(p,0,lighting,true)
+  assert.ok(life.afloat(x,z),'off-screen boat still occupies the water')
+  for(const m of hulls)for(let i=0;i<m.count;i++){
+    const a=m.instanceMatrix.array
+    assert.ok(Math.hypot(x-a[i*16+12],z-a[i*16+14])>1,'off-screen hull took a draw')
+  }
   const never=meshes.map(m=>m.name).filter(m=>!kinds.has(m));assert.deepEqual(never.filter(n=>!/^troupe/.test(n)),[],'never seen in the whole tour')
   // From an empty morning straight to noon: the wings are up at once.
   clock.hour=5;life.update([-1668,-3000],.1,lighting,true);clock.hour=12;let up=0

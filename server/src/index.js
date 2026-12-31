@@ -1,7 +1,7 @@
 import {fromWire,wireRig} from '../../src/characters/profile.js'
 import {DurableObject} from 'cloudflare:workers'
 import {gameOrigin} from '../game-origins.js'
-import {CAPACITY,MAX_BYTES,VERSION,decode,legacyFrame,validRoom,validName,validLook,validSay,validSky,validWear} from '../../src/net/wire.js'
+import {CAPACITY,MAX_BYTES,VERSION,decode,legacyFrame,BOATS,shoreFrame,validRoom,validName,validLook,validSay,validSky,validWear} from '../../src/net/wire.js'
 
 const silence=40000, utf8=new TextEncoder()
 
@@ -50,6 +50,7 @@ export class Room extends DurableObject{
       while(used.has(id))id++
       const params=new URL(request.url).searchParams,fleet=params.get('fleet')==='1'
       const member={id,fleet,style:params.get('style')==='1',pokhara:new URL(request.url).pathname.slice(6).length===13,clothes:params.get('wear')==='1',swim:fleet&&params.get('swim')==='1',last:Date.now(),times:[],player:null,frame:null,sky:this.sky}
+      member.boats=member.pokhara&&member.swim&&params.get('boats')==='1'
       this.members.set(ws,member)
       ws.serializeAttachment(member)
       if(this.members.size===1)this.ctx.storage.setAlarm(member.last+silence)
@@ -58,10 +59,10 @@ export class Room extends DurableObject{
   }
 
   broadcast(except,data){
-    let legacy,gestures
+    let legacy,gestures,swimmers
     for(const [ws,m] of this.members)if(ws!==except&&m.player){
       // A socket that is just closing throws; its own close event removes it.
-      try{ws.send(m.swim?data:m.fleet?gestures??=legacyFrame(data,true):legacy??=legacyFrame(data))}catch{}
+      try{ws.send(m.boats?data:m.swim?swimmers??=shoreFrame(data):m.fleet?gestures??=legacyFrame(data,true):legacy??=legacyFrame(data))}catch{}
     }
   }
 
@@ -102,7 +103,8 @@ export class Room extends DurableObject{
     const drop=m.times.length>15
     let message
     if(typeof data!=='string'){
-      if(!m.player||!decode(data,false,!!m.pokhara))return bad()
+      const pose=decode(data,false,!!m.pokhara)
+      if(!m.player||!pose||!m.boats&&BOATS.includes(pose.ride))return bad()
       if(!drop){
         const bytes=new Uint8Array(data.byteLength+1)
         bytes[0]=id
@@ -119,8 +121,8 @@ export class Room extends DurableObject{
         if(t!=='hi'||keys!==4||!Number.isInteger(v)||!validName(name)||!validLook(look))return bad()
         if(v!==VERSION)return this.remove(ws,4003)
         const others=[...this.members.values()].filter(p=>p.player)
-        ws.send(JSON.stringify({t:'you',id,...m.fleet&&{fleet:1},...m.swim&&{swim:1},...m.clothes&&{wear:1},...m.style&&{style:1},players:others.map(p=>p.player),sky:this.sky}))
-        for(const p of others)if(p.frame)ws.send(m.swim?p.frame:legacyFrame(p.frame,m.fleet))
+        ws.send(JSON.stringify({t:'you',id,...m.fleet&&{fleet:1},...m.swim&&{swim:1},...m.boats&&{boats:1},...m.clothes&&{wear:1},...m.style&&{style:1},players:others.map(p=>p.player),sky:this.sky}))
+        for(const p of others)if(p.frame)ws.send(m.boats?p.frame:m.swim?shoreFrame(p.frame):legacyFrame(p.frame,m.fleet))
         m.player={id,name,look}
         message=JSON.stringify({t:'in',...m.player})
       }else if(t==='say'&&keys===2&&validSay(n)){

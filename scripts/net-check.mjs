@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url'
 import {setTimeout as wait} from 'node:timers/promises'
 import WS from '../server/node_modules/ws/wrapper.mjs'
 import {createNet} from '../src/net/client.js'
-import {ACTIONS,legacyFrame,encode,decode,RIDES,validRoom} from '../src/net/wire.js'
+import {ACTIONS,BOATS,legacyFrame,encode,decode,RIDES,validRoom} from '../src/net/wire.js'
 import {BIKES} from '../src/ride.js'
 import {CARS} from '../src/car.js'
 import {CRAFT} from '../src/flight.js'
@@ -105,7 +105,8 @@ async function silent(){
 async function rules(){
   assert.deepEqual(RIDES.slice(1,18),['cycle','scooter','cargo','moto','taxi','hatch','jeep','micro','bus',
     'private','tempo','tipper','pickup','van','police','heli','plane'])
-  assert.deepEqual(RIDES.slice(1).sort(),Object.keys({...BIKES,...CARS,...CRAFT}).sort())
+  assert.deepEqual(RIDES.slice(1,38).sort(),Object.keys({...BIKES,...CARS,...CRAFT}).sort())
+  assert.deepEqual(RIDES.slice(38),BOATS)
   // Rooms of before know the first fifteen actions and close the line on any other.
   for(const a of ACTIONS){const f=decode(legacyFrame(encode({...pose,action:a,ride:'classic'})));assert.equal(f.action,ACTIONS.indexOf(a)<15?a:'idle');assert.equal(f.ride,'moto')}
   const hd=await enter('freer22222?fleet=1'),old=await enter('freer22222')
@@ -243,6 +244,42 @@ async function malformed(){
   console.log('Names, version, message types, bounds, sizes and flood passed (hi + 14 relayed, closed at 40)')
 }
 
+async function boats(){
+  const room='pkrjetty22222',swim='?fleet=1&swim=1',all=swim+'&boats=1'
+  const viewer=await enter(room+all),earlier=await enter(room+swim),original=await enter(room)
+  assert.equal(viewer.you.boats,1);assert.equal(earlier.you.boats,undefined)
+  let time=0
+  const net=createNet({server,name:'Maya',look:1,now:()=>time})
+  assert.ok(await net.join(room))
+  for(const [i,peer] of [viewer,earlier,original].entries())for(let j=i;j<3;j++)await peer.next('in')
+  for(const ride of BOATS){
+    time+=150
+    assert.ok(net.send({...pose,action:'idle',ride}))
+    assert.equal((await viewer.next()).ride,ride)
+    for(const [peer,action] of [[earlier,'sit'],[original,'idle']]){
+      const seen=await peer.next()
+      assert.equal(seen.ride,null);assert.equal(seen.action,action)
+      assert.equal(seen.x,pose.x);assert.equal(seen.pitch,0);assert.equal(seen.roll,0)
+    }
+  }
+  // Sending a downgraded copy must never alter the room's saved movement.
+  const old=await enter(room+swim),late=await enter(room+all)
+  assert.equal((await old.next()).ride,null)
+  assert.equal((await late.next()).ride,BOATS.at(-1))
+  net.dispose()
+  for(const p of [viewer,earlier,original,old,late])p.close()
+  // A room that doesn't acknowledge boats still accepts a new player's movement.
+  const town='pkrwater22222',friend=await enter(town+all)
+  globalThis.WebSocket=class extends Local{constructor(url){super(url.replace('&boats=1',''))}}
+  const fresh=createNet({server,name:'Maya',look:1})
+  try{
+    assert.ok(await fresh.join(town));await friend.next('in')
+    assert.ok(fresh.send({...pose,ride:'kayak'}))
+    assert.equal((await friend.next()).ride,null)
+  }finally{fresh.dispose();friend.close();globalThis.WebSocket=Local}
+  console.log('Phewa boats, mixed rooms, old-server fallback and unchanged join replay passed')
+}
+
 async function connection(){
   const room='resume2222',a=await enter(room)
   let ws,time=0,count=0,measure=false
@@ -351,7 +388,7 @@ try{
   await until(async()=>{
     try{return (await fetch(local+'/health')).ok}catch{return false}
   },'local Wrangler',12000)
-  await Promise.all([silent(),(async()=>{await rules();await malformed();await connection();await smooth()})()])
+  await Promise.all([silent(),(async()=>{await rules();await malformed();await boats();await connection();await smooth()})()])
   console.log('Network checks passed in',((performance.now()-start)/1000).toFixed(1),'s')
 }catch(e){
   if(log)console.error(log)

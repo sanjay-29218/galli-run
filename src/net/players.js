@@ -5,11 +5,15 @@ import {limbs} from '../life-pose.js'
 import {fighter,strikes} from '../fight.js'
 import {spec,typeOf} from '../vehicles.js'
 import {sprung} from '../crash.js'
-import {ACTIONS,LOOKS,waterAction} from './wire.js'
+import {ACTIONS,LOOKS,/*city*/BOATS,/*end*/waterAction} from './wire.js'
 
 const smooth=MathUtils.smoothstep
 export function movement(s,fight,waving){
-  const r=sprung(s.ride),bike=r?.type==='bike',a=fight?.action
+/*city*/  const trip=s.excursion
+  // Boats use the otherwise unused pitch channel for signed effort.
+  if(trip?.phase==='rowing')return {x:s.pos[0],z:s.pos[1],y:s.y,heading:s.heading,
+    speed:trip.v,ride:trip.kind,action:'idle',pitch:trip.pull,roll:trip.roll}
+/*end*/  const r=sprung(s.ride),bike=r?.type==='bike',a=fight?.action
   const action=r?'idle':s.water?s.water.action:a==='left'?'punch':a&&ACTIONS.includes(a)?a:
     fight?.guard?'block':s.airborne?'jump':waving?'wave':local&&!local.fade?local.name:s.speed>2?'run':s.speed>.1?'walk':'idle'
   return {x:s.pos[0],z:s.pos[1],y:s.y,heading:s.heading,speed:r?.v??s.speed,action,ride:r?.kind??null,
@@ -157,7 +161,8 @@ export function players(net,world,map){
     for(const r of resources)r.dispose()
   }
   function remove(f){
-    list.delete(f.id);f.tag.remove();f.bubble.remove()
+/*city*/    f.boat?.dispose()
+/*end*/    list.delete(f.id);f.tag.remove();f.bubble.remove()
     for(const [key,actor] of Object.entries(f.models))release(actor,key==='person')
   }
   function sync(now){
@@ -189,7 +194,8 @@ export function players(net,world,map){
     for(const f of list.values()){
       const s=f.state
       if(f.shown)f.shown.visible=false
-      if(!s){f.tag.hidden=f.bubble.hidden=true;continue}
+/*city*/      f.boat?.hide()
+/*end*/      if(!s){f.tag.hidden=f.bubble.hidden=true;continue}
       const {x,z,y,heading,ride:sent,action,pitch,roll}=s,type=typeOf(sent)
       const kind=type==='bike'&&!env.models[sent]?(spec(sent).family??(sent==='rickshaw'?'cycle':sent)):sent
       const d=Math.hypot(x-eye.x,z-eye.z),speed=s.stale?0:s.speed
@@ -216,7 +222,16 @@ export function players(net,world,map){
       if(key==='person'&&f.player.style!=null&&actor.pose.kit.style!==f.player.style)actor.pose.kit.customise(f.player.style)
       if(key==='person'&&actor.pose.kit.tailored!==f.player.wear)actor.pose.kit.wear(f.player.wear,true)
       f.shown=root;root.visible=true
-      if(type==='air'){
+/*city*/      if(BOATS.includes(sent)){
+        f.boat??=env.boat?.()
+        const excursion=f.boat?.peer(s,dt)
+        if(excursion?.mount){
+          actor.pose(f.at,y,heading,0,dt,null,heading,null,false,null,null,null,{excursion})
+          root.updateMatrixWorld()
+        }else root.visible=false
+        continue
+      }
+/*end*/      if(type==='air'){
         root.position.set(x,y,z);root.rotation.set(-pitch,Math.PI-heading,roll,'YXZ')
         actor.spin(dt,1)
       }else{

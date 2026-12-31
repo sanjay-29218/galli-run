@@ -5,7 +5,7 @@ import {metres} from './atlas-places.js'
 import {paintSymbol} from './symbols.js'
 
 const $=id=>document.getElementById(id)
-const HUD=['minigroup','mission','taskHUD','modes','money','speed','actions','speech','toast','streetMoment','jumpBtn','stick','jobFinish','airCue','handBtns','gestureBtn','chatBtn','horn','radioBtn','where','stamps','perf']
+const HUD=[/*city*/'work','excursions',/*end*/'minigroup','mission','taskHUD','modes','money','speed','actions','speech','toast','streetMoment','jumpBtn','stick','jobFinish','airCue','handBtns','gestureBtn','chatBtn','horn','radioBtn','where','stamps','perf']
 // Roof lines the board has to clear; the rest sit above an ordinary doorway.
 const TALL={Dharahara:34,Swayambhunath:12,Boudhanath:26,Taleju:30,'Nyatapola Temple':27,'Basantapur Tower':24,Ghantaghar:24,
   Pashupatinath:20,'Maju Dega':19,Kasthamandap:14,'Kumbheshwar':20,'Rani Pokhari':14}
@@ -14,7 +14,8 @@ const MAX=5
 export function placeSigns({data,session,places,sign,enabled}){
   const sprites=new Map(),shown=new Map()
   let pool=[],poolAt,poolTime=-Infinity,hud=[],hudTime=-Infinity,width=0,height=0,ratio=1,small=false,last=0
-  let spent=0,frames=0
+/*city*/  let afloat=false
+/*end*/  let spent=0,frames=0
   const drawn=[],taken=[],seen=new Set()
 
   function board(p,far){
@@ -54,7 +55,9 @@ export function placeSigns({data,session,places,sign,enabled}){
     hud=[[0,0,width,small?62:70]]
     for(const id of HUD){
       const q=$(id)?.getBoundingClientRect()
-      if(q?.width&&q.height&&q.height<height*.6)hud.push([q.left,q.top,q.right,q.bottom])
+/*city*/      // The ring lives on ::before, so the stick's own box is a point.
+      if(id==='stick'&&q?.left&&q.top)hud.push([q.left-62,q.top-62,q.left+62,q.top+62])
+/*end*/      if(q?.width&&q.height&&q.height<height*.6)hud.push([q.left,q.top,q.right,q.bottom])
     }
   }
   const hits=(a,list)=>list.some(b=>a[0]<b[2]+4&&a[2]>b[0]-4&&a[1]<b[3]+4&&a[3]>b[1]-4)
@@ -65,7 +68,10 @@ export function placeSigns({data,session,places,sign,enabled}){
     if(!world||!enabled()||s.ride?.type==='air'&&s.ride.agl>12){shown.clear();return false}
     const t0=performance.now(),dt=Math.min(100,t0-last);last=t0
     if(!poolAt||t0-poolTime>700||Math.hypot(s.pos[0]-poolAt[0],s.pos[1]-poolAt[1])>8){poolAt=s.pos.slice();poolTime=t0;gather(s.pos)}
-    if(t0-hudTime>1000){hudTime=t0;controls()}
+/*city*/    // Hire taxi returns immediately when stepping ashore at the island.
+    const onBoat=s.excursion?.phase==='rowing'
+    if(afloat!==onBoat){afloat=onBoat;hudTime=-Infinity}
+/*end*/    if(t0-hudTime>1000){hudTime=t0;controls()}
     const marked=s.waypoint&&!s.taskTarget&&s.label?s.waypoint:null
     let mine=null
     if(marked){

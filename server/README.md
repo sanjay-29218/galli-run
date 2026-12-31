@@ -8,6 +8,12 @@ With Node 22.19 or newer, run `npm ci --prefix server` from the repository root,
 
 For manual QA, the game accepts `?net=ws://127.0.0.1:PORT#qa` with a local server running. Ordinary room links cannot select a server.
 
+## Pokhara boats
+
+Release the room Worker before the Pokhara page. New Pokhara clients request `boats=1` alongside `fleet=1` and `swim=1`. They only send a boat after the server echoes `boats: 1` in the welcome message. An older server still works, with a seated or idle player in place of the boat.
+
+The v1 movement payload remains 22 bytes. Boat rides append to the ride table beginning at 38. Pitch carries signed effort, roll carries heel and speed retains its sign. Older clients receive a converted copy on both live delivery and late join. The room keeps the original for other boat clients. Kathmandu does not negotiate this extension.
+
 ## Deploy
 
 Online since 28 December 2026 at `galli-run-rooms.kurakani.workers.dev`, with the owner's approval, on the free plan. The free daily limits are shared with the owner's other Worker on that account. Right after the very first deployment, rooms answered 500 for about a minute. To update it, run these from this directory.

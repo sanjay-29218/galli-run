@@ -247,12 +247,15 @@ if(sounds.includes('voices.mp3')&&sounds.includes('voices.json')){
 const [early,...later]=scenes.slice(1).map(s=>lobbyPack('scene-'+s.id+'-small'))
 tier2.push(early,...later)
 const first=picture('scene-first')
+// The icon travels inside the page: no second request, and nothing asks for /favicon.ico.
+const icon='<link rel="icon" href="data:image/svg+xml,'+read('src/icon.svg').trim().replaceAll('"',"'").replaceAll('#','%23')+'">'
 const page=(code,body)=>(lake?read('src/index.html').replaceAll('Kathmandu','Pokhara').replaceAll('KATHMANDU','POKHARA')
   .replaceAll('Basantapur','Lakeside').replace(/<tr><th>Games<.*?<\/tr>/,'').replaceAll('काठमाडौँ','पोखरा')
   .replaceAll('Indra Chowk','Prithvi Chowk').replaceAll('Asan','Mahendra Pul')
   .replace('स्वयम्भू',scenes[0].ne).replace('Swayambhu in the afternoon',scenes[0].en)
   .replace('object-position:49% 50%','object-position:'+scenes[0].focus):read('src/index.html'))
   .replace('__FIRST__',()=>'data:image/'+(lake?'webp':'avif')+';base64,'+first.toString('base64'))
+  .replace('<!--ICON-->',()=>icon)
   .replace('/*STYLE*/',()=>css)
   .replace('<!--SYMBOLS-->',()=>symbols)
   .replace('/*APP*/',()=>code)
@@ -294,7 +297,7 @@ if(!process.env.GALLI_OUT||process.env.GALLI_SITE){
   writeFileSync(folder+(lake?'/pokhara.html':'/index.html'),index)
   // Without this page Cloudflare answers for a missing pack or city with 200 and the title page,
   // and an open older game never learns that a new version has replaced its packs.
-  writeFileSync(folder+'/404.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Galli Run</title><p>This page is not here. <a href="/">Play Galli Run</a></p></html>\n')
+  writeFileSync(folder+'/404.html','<!doctype html><html lang="en"><meta charset="utf-8">'+icon+'<title>Galli Run</title><p>This page is not here. <a href="/">Play Galli Run</a></p></html>\n')
   console.log('Site',Buffer.byteLength(index),'bytes of page,',tier1.length+online.length,'packs,',size([...tier1,...online]),'bytes')
 }
 

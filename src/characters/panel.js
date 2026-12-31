@@ -25,15 +25,24 @@ const swatches={skin:'855139 a26649 c38a65 d8a27a eab997',eyes:'422818 774529 9c
   coat:'983041 2b3a34 216968 b27232 425d86 724363',trousers:'303f58 282932 5b6250 866a56',shoes:'e1d9ca 353338 853633'}
 const $=id=>document.getElementById(id)
 
+const stored=()=>{try{return JSON.parse(localStorage.getItem('galli-run-1'))}catch{}}
+const has=(list,k)=>Array.isArray(list)&&list.includes(k)
+// What was bought and is worn, straight from the save: the shop pack comes last of all, and nobody
+// should stand in the street without their clothes till then. The rules are its own (economy/ledger.js
+// and dress() in economy/index.js), so it finds nothing to change.
+export function bought(s=stored()){
+  const e=s?.economy,m=s?.wardrobe,mine=k=>k&&has(m?.owned,k)
+  const slot=k=>{const c=e?.wear?.[k];return c!=='helmet'&&has(e?.owned,c)&&Object.hasOwn(clothes,c)&&clothes[c].slot===k?c:null}
+  const coat=['teal','saffron'].indexOf(mine(m?.wear?.coat)&&m.wear.coat)+1,top=coat?null:slot('top')
+  const dye=['kurta','down'].includes(top)?e.dye?.[top]:0,look=k=>k?clothes[k].look:0
+  return pack({top:coat?4+coat:look(top),dye:[1,2,3].includes(dye)?dye:0,hat:m?.wear?.hat==='shell'&&mine('shell')?2:look(slot('hat')),shoes:look(slot('shoes'))})
+}
+
 // The tailor owns these slots, even if the shop pack is still on its way.
 // Opening the mirror never edits the wallet or unlocks an item.
 function tailor(kit){
-  let save
-  try{save=JSON.parse(localStorage.getItem('galli-run-1'))}catch{}
-  const e=save?.economy,m=save?.wardrobe,owns=k=>k==='helmet'?m?.owned?.includes?.('shell'):e?.owned?.includes?.(k)
-  const slot=k=>owns(e?.wear?.[k])?clothes[e.wear[k]]?.look:0
-  const paid=kit.tailored??pack({top:m?.wear?.coat?m.wear.coat==='teal'?5:6:slot('top'),dye:e?.dye?.[e?.wear?.top]??0,
-    hat:m?.wear?.hat?2:slot('hat'),shoes:slot('shoes')})
+  const s=stored(),owns=k=>k==='helmet'?has(s?.wardrobe?.owned,'shell'):has(s?.economy?.owned,k)
+  const paid=kit.tailored??bought(s)
   const {top,hat,shoes}=unpack(paid)
   const list=$('tailorList')
   list.replaceChildren()

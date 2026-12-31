@@ -136,7 +136,7 @@ export function boat(b,p,a=0,index=0,near=true,y=0,o={}){
     b.quad(r,deck,rim,.5,.5)
     if(near)b.wall(r[0][0],r[1][0],r[0][1]-.13,r[0][1],dim(deck,.7),50)
   }
-  const seats=moored?[-.56,-.28,0,.28,.56]:near?[-.5,-.18,.16,.48]:[-.45,0,.45]
+  const seats=o.seats??(moored?[-.56,-.28,0,.28,.56]:near?[-.5,-.18,.16,.48]:[-.45,0,.45])
   for(const [i,t] of seats.entries()){
     const w=W*body(t)-.01
     if(near)b.box(...f(0,t*L),2*w,.24,y+.2,.045,dim(paint,.92+.12*hash(i+index)),a,side,side)
@@ -225,26 +225,35 @@ export function vest(b,f,x,z,y,turn=0,i=0,fold=1,c=[0xe8692c,0xe8a22a,0xd9532f][
     b.quad([[g(-.215,v),y+h],[g(.215,v),y+h],[g(.21,v),y+h+.035],[g(-.21,v),y+h+.035]],0x2f3136,50)
   b.quad([[g(-.15,.07*fold),y+.4],[g(.15,.07*fold),y+.4],[g(.15,.066*fold),y+.43],[g(-.15,.066*fold),y+.43]],0xd9dcd8,50)
 }
-export function pedalo(b,p,a,i,near=true,y=0){
+export function pedalo(b,p,a,i,near=true,y=0,driven=false){
   const f=frame(...p,a),{box}=craft(b,f),c=[0xe2b83a,0x3f8fc4,0xc9513f,0x4aa07c][i%4],white=0xe4e3dc,n=near?8:4
   for(const s of signs){
     // Moulded float with a raised prow.
     const at=(j,k)=>{const t=2*j/n-1,w=.27*(1-Math.abs(t)**4)+.03,g=k*tau/6;return [f(s*.52+w*Math.cos(g),t*1.45),y+.08+.13*Math.abs(t)**3+.2*Math.sin(g)*(1-.4*Math.abs(t)**3)]}
     for(let j=0;j<n;j++)for(let k=0;k<6;k++)b.quad([at(j,k),at(j+1,k),at(j+1,k+1),at(j,k+1)],k<3?c:white,50,.5,.3)
+    if(driven)for(const j of [0,n]){
+      b.quad([0,1,2,3].map(k=>at(j,k)),c,50)
+      b.quad([3,4,5,6].map(k=>at(j,k)),white,50)
+    }
   }
-  box(0,0,1.15,2.1,y+.24,.09,white,50)
+  // Leave a footwell for the moving cranks. The parked boats keep their
+  // one-piece deck and fixed controls.
+  if(driven)box(0,-.32,1.15,1.46,y+.24,.09,white,50)
+  else box(0,0,1.15,2.1,y+.24,.09,white,50)
   for(const z of [-.72,.12]){box(0,z,1.08,.42,y+.33,.17,c,50,.94);b.quad([[f(-.52,z-.2),y+.45],[f(.52,z-.2),y+.45],[f(.5,z-.32),y+.85],[f(-.5,z-.32),y+.85]],dim(c,.9),50)}
-  if(!near)return
+  if(!near||driven)return
   box(0,.86,.8,.2,y+.33,.3,white,50,.8);rod(b,f(.2,.86),y+.6,f(.2,.66),y+.76,.02,iron,56);b.drum(...f(.2,.64),y+.75,.11,.02,iron,50,.11,8)
   for(const s of signs)for(const z of [-.98,.8])rod(b,f(s*.54,z),y+.32,f(s*.52,z*.95),y+1.72,.016,0xb9bcbc,56,.016,4)
   const at=(u,v)=>[f(u*.66,-.08+v*1.05),y+1.86-.14*u*u]
   for(let j=0;j<6;j++){const u=j/3-1,U=u+1/3;b.quad([at(u,-1),at(U,-1),at(U,1),at(u,1)],j%2?c:white,50)}
 }
 // Light sailing dinghy, sail set or rolled along the boom.
-export function dinghy(b,p,a,i,near=true,y=0,set=true){
+export function dinghy(b,p,a,i,near=true,y=0,set=true,driven=false){
   const f=frame(...p,a),c=[0xe5e4dd,0xc9503f,0x3a7ab2][i%3]
-  boat(b,p,a,i,near,y,{length:2.1,width:.7,paint:[6,5,0][i%3],number:i+3,cushions:false,paddle:false})
+  boat(b,p,a,i,near,y,{length:2.1,width:.7,paint:[6,5,0][i%3],number:i+3,cushions:false,paddle:false,
+    seats:driven?[-.5,.16,.48]:undefined})
   rod(b,f(0,.55),y+.1,f(0,.5),y+5.1,.045,0xb8bbbb,56,.03,6)
+  if(driven)return
   rod(b,f(0,.5),y+.85,f(.15,-1.75),y+.95,.03,0xb8bbbb,56,.025,5)
   if(set){
     // A full sail: three panels with a belly.

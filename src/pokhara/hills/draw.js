@@ -6,6 +6,7 @@ import {rigs} from './rigs.js'
 import {sports} from './sports.js'
 import {words} from './words.js'
 import {hallan} from './hallan.js'
+import {boats} from '../boats/view.js'
 const OCHRE=0xc27a45,WHITE=0xf4efe2,STONE=0xb8b0a2,SLATE=0x7d8388,WOOD=0x6b4a33,DARK=0x3a2c24,SILK=[0x2f63b5,0xf4f1e8,0xc8372e,0x3d9152,0xf0bd2e]
 const shade=(c,k)=>(min(244,(c>>16)*k)<<16)|(min(244,(c>>8&255)*k)<<8)|min(244,(c&255)*k)
 const mix=(p,q,t)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]
@@ -356,7 +357,7 @@ export default function hills(game){
     const wide=Math.max(.35,...list.map(m=>abs(m.off)))
     list.forEach((m,i)=>{m.u=m.off/wide*1.38;m.row=[.9,.79,.68][i%3]});return list
   }
-  const api={village,bungee,rapids:rapidsPart,gate,view,marks,water,rigs:tools=>rigs({...tools,rise,site:game.site,water,game}),words}
+  const api={village,bungee,rapids:rapidsPart,gate,view,marks,water,boats,rigs:tools=>rigs({...tools,rise,site:game.site,water,game}),words}
   api.street=hallan({rise,plumb,letters,words,flags})
   api.sports=sports(Object.assign(Object.create(game),{marks,water}))
   return api

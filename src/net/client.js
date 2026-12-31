@@ -1,5 +1,5 @@
 import {fromWire,toWire,wireRig} from '../characters/profile.js'
-import {VERSION,encode,decode,legacyFrame,validRoom,validName,validLook,validSay,validSky,validWear} from './wire.js'
+import {VERSION,encode,decode,legacyFrame,/*city*/shoreFrame,/*end*/validRoom,validName,validLook,validSay,validSky,validWear} from './wire.js'
 
 const delay=150,lead=250,beat=10000
 const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
@@ -54,7 +54,7 @@ function track(info){
 export function createNet({server,name,look,now=()=>performance.now()}){
   const players=new Map(),listeners=new Map()
   let status='off',socket,room,retry,deadline,attempt=0,finish,disposed=false
-  let lastSent=-Infinity,previous,seq=0,fleet=false,swim=false,styles=false,shared,clothes=false,worn=0,shown=0
+  let lastSent=-Infinity,previous,seq=0,fleet=false,swim=false,/*city*/boats=false,/*end*/styles=false,shared,clothes=false,worn=0,shown=0
 
   function on(event,fn){
     if(!listeners.has(event))listeners.set(event,new Set())
@@ -101,7 +101,8 @@ export function createNet({server,name,look,now=()=>performance.now()}){
       clearTimeout(deadline)
       styles=e.style===1;shared=undefined
       fleet=e.fleet===1;swim=fleet&&e.swim===1;clothes=e.wear===1;shown=0
-      attempt=0
+/*city*/      boats=swim&&e.boats===1
+/*end*/      attempt=0
       for(const p of e.players)add(p)
       if(e.sky)emit('sky',e.sky)
       settle(true)
@@ -116,7 +117,7 @@ export function createNet({server,name,look,now=()=>performance.now()}){
   }
   function connect(){
     let ws
-    try{ws=new WebSocket(server.replace(/\/$/,'')+'/room/'+room+'?fleet=1&swim=1&wear=1&style=1')}
+    try{ws=new WebSocket(server.replace(/\/$/,'')+'/room/'+room+'?fleet=1&swim=1&wear=1&style=1'/*city*/+(room.startsWith('pkr')?'&boats=1':'')/*end*/)}
     catch{settle(false);state('failed');return}
     socket=ws
     ws.binaryType='arraybuffer'
@@ -172,7 +173,7 @@ export function createNet({server,name,look,now=()=>performance.now()}){
     if(!frame)return false
     const bytes=new Uint8Array(frame)
     if(elapsed<beat&&previous&&bytes.every((v,i)=>i<2||v===previous[i]))return false
-    socket.send(swim?frame:legacyFrame(frame,fleet))
+    socket.send(swim?/*city*/!boats?shoreFrame(frame):/*end*/frame:legacyFrame(frame,fleet))
     previous=bytes
     seq=(seq+1)&65535
     lastSent=time

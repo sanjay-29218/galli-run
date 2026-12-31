@@ -34,6 +34,10 @@ const rescue=frame(-1280.88,155.52,.13)
 const repair=frame(-1283.5,168.3,W+.035)
 const racks=[frame(-1296.61,178.96,.13),frame(-1283.65,187.32,pi)]
 const kayaks=frame(-1294.6,199.6,.2)
+// Keep the six cormorant perches in step with life/index.js. A boat can
+// now leave by the narrow south channel, between individual posts.
+const posts=[[-1306.2,175.6],[-1306.2,192.4],[-1314,161],[-1321.6,161],[-1312.6,175.8],[-1319.4,175.9],
+  [-1326.2,175.4],[-1322.6,192],[-1329.4,171.6],[-1329.4,164.4],[-1318,204.4],[-1308,204.6]]
 
 // Inflatable at the rescue post. Twin red tubes, white rub rail, outboard.
 function launch(b,near){
@@ -89,7 +93,7 @@ export const dock=site('Barahi Ghat','बाराही घाट',[-1292,179],
   for(const _ of draw(b,near)){}
 },{
   ...ghat,near:58,floor,flood:[0,0],
-  solids:[...ghat.solids,...berths,rect(repair(0,0),1.5,6,repair.a),
+  solids:[...ghat.solids,...berths,...posts.map(p=>rect(p,.24,.24)),rect(repair(0,0),1.5,6,repair.a),
     ...racks.map(f=>rect(f(0,0),2.95,.51,f.a)),rect(kayaks(0,0),4,1.4,.2)],
   visitors:[...ghat.visitors,
     ...Array.from({length:7},(_,i)=>someone(queue,.14*Math.sin(i*2.7),i*.91,
@@ -130,9 +134,7 @@ function* ties(b){
     slack(b,q,y+.23,frame(...p,a)(0,2.85),.57,.11,4)
   }
   yield
-  // Keep the six cormorant perches in step with life/index.js.
-  for(const [x,z] of [[-1306.2,175.6],[-1306.2,192.4],[-1314,161],[-1321.6,161],[-1312.6,175.8],[-1319.4,175.9],
-    [-1326.2,175.4],[-1322.6,192],[-1329.4,171.6],[-1329.4,164.4],[-1318,204.4],[-1308,204.6]])mooring(b,[x,z],-.8,.95+.25*hash(x))
+  for(const [x,z] of posts)mooring(b,[x,z],-.8,.95+.25*hash(x))
   yield
   for(const [i,[x,z,r]] of [[-1303.4,205.6,1.6],[-1301.6,211,1.5],[-1279.6,155.6,1.2],[-1279.4,150.6,1.2]].entries())
     reeds(b,[x,z],-.05,r,24,i*17,1.7)
@@ -159,9 +161,11 @@ function* equipment(b){
   }
   const f=kayaks,{box}=craft(b,f)
   for(const s of signs)for(const h of [0,.62])box(s*.9,0,.08,1.2,.35+h,.06,0x8a6a48,30)
-  for(const s of signs)for(const t of signs)box(s*.9,t*.55,.08,.08,0,1.4,0x8a6a48,30)
+  // Raise the lake-side uprights to carry the hire sign. The walk from
+  // the ticket booth and the return from the jetty see opposite faces.
+  for(const s of signs)for(const t of signs)box(s*.9,t*.55,.08,.08,0,t>0?2.02:1.4,0x8a6a48,30)
   for(let i=0;i<4;i++)kayak(b,f(0,-.32+.64*(i%2)),.2+W,.34+.62*(i>1),[0xe0a030,0xc9402f,0x2f8a9a,0x7aa84a][i])
-  board(b,f,'KAYAK',0,.75,1.5,1.2,0xe8dfc6,0x2c5f7d,{legs:1.4})
+  board(b,f,'KAYAK',0,.55,2.05,1.98,0xe8dfc6,0x2c5f7d,{both:true})
   // Paddles against the repair stands, clear of the ferry passengers.
   const h=frame(...repair(-.86,0),repair.a+W)
   for(let i=0;i<6;i++){

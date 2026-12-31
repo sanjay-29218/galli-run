@@ -193,7 +193,10 @@ function material(baked,lit,kind){
   return mat
 }
 const REACH=[15,46]
-export async function troupe(group,models,lit,small,pace){
+// Includes all frames in the pose texture, even the outstretched rower's
+// arms. The position attribute alone only holds one frame.
+export const actorBounds=new T.Sphere(new T.Vector3(0,.85,0),1.65)
+export async function troupe(group,models,lit,small,pace,inView){
   const list={},most=small?10:22
   for(const kind in people){
     if(!models[kind])continue
@@ -214,6 +217,7 @@ export async function troupe(group,models,lit,small,pace){
     put(kind,act,phase,matrix,shirt,d){
       const p=list[kind],a=p?.first[act]
       if(!a)return false
+      if(!inView(actorBounds,matrix))return true
       let l=small?1:0;while(l<2&&d>REACH[l])l++
       while(l<2&&p.levels[l].count>=p.levels[l].instanceMatrix.count)l++
       const m=p.levels[l],i=m.count

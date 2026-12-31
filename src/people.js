@@ -386,11 +386,13 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
   const swing=new T.Quaternion(),frame=new T.Quaternion(),torso=new T.Quaternion()
   let combat,stroke,below=false
   const update=(p,level,heading,speed,dt,ride,cameraYaw=heading,ground,airborne,fight,shoulder,gesture=local,bath)=>{
-/*city*/    const seated=bath?.excursion?.kind==='swing'
+/*city*/    const boat=bath?.excursion?.mount,seated=boat||bath?.excursion?.kind==='swing'
     if(seated){
       yaw=heading;speed=0;blend=fast=rush=turnStep=strapWeight=0
-      gesture={name:'swing',weight:1,t:clock,angle:bath.excursion.a}
+      gesture=boat?null:{name:'swing',weight:1,t:clock,angle:bath.excursion.a}
+      if(boat){fight=shoulder=ground=null;airborne=false}
     }
+    if(friend||boat)holder.visible=straps.visible=!!profile.bag&&!boat
 /*end*/    if(bath?.water){ground=null;gesture=null}
     if(typeof level==='function'){ground=level;level=ground(...p)}
     const detail=!friend&&cameraRange<(Q.name==='ultra'?13:7)&&Q.hd&&models[detailKey]
@@ -508,8 +510,9 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
     extras.hat(!!profile.cap&&!covered)
     cut.z=covered||profile.cap?1:0
     hair(profile.hair,lod,bath?.water||bath?.pull,cut.z||mount.inside)
-    mount(bike,dt,move)
-    if(bath?.water&&poseInWater&&!stroke)stroke=poseInWater(model,bone,meshes)
+    mount(/*city*/boat??/*end*/bike,dt,move)
+/*city*/    if(boat){boat.fit(female,model.scale);solve(null,level,dt,yaw,true,0);return}
+/*end*/    if(bath?.water&&poseInWater&&!stroke)stroke=poseInWater(model,bone,meshes)
     if(stroke){
       const visible=!!bath?.water&&bath.below!==false
       if(visible!==below){
@@ -553,12 +556,13 @@ export function hero(scene,models,uniforms,animations='male',choice=animations==
       shadows(shoes,level)
     }
   }
-  update.show=(on,ride,range=0)=>{
+  update.show=(on,ride,range=0/*city*/,boatEye/*end*/)=>{
     cameraRange=range
     const own=!on&&mount.close?.(ride)
     mount.inside=!!own
     root.visible=on||!!own;head.scale.setScalar(own?.001:1);holder.visible=straps.visible=!!profile.bag&&!own
-    return !!own
+/*city*/    if(boatEye){root.visible=true;head.scale.setScalar(.001)}
+/*end*/    return !!own
   }
   update.kit={customise,get style(){return style},jacketDye,head,neck,bag:holder,machine:mount.machine,rack:model.parent,undress:dressed.dispose,wear(n,remote){dressed.wear(n,remote);topi=!!(n&96);this.tailored=n}}
   update.eye=mount.eye;update.close=mount.close

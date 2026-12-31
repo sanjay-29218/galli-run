@@ -1,5 +1,5 @@
 import {migrate} from './characters/profile.js'
-import {panel} from './characters/panel.js'
+import {bought,panel} from './characters/panel.js'
 import {heroes} from './people.js'
 import {Q,unfinished} from './quality.js'
 const $=id=>document.getElementById(id)
@@ -41,13 +41,19 @@ export function preferences(world,audio,setMute,picture){
     $('outfit').classList.add('error')
     $('outfit').textContent='Could not load. Try again.'
   }
+  // The clothes bought in the shops go on with the free ones, before the first picture.
+  function clothe(id){
+    const kit=world.courier,paid=bought()
+    kit.customise(avatars[id])
+    if(paid&&kit.tailored==null)kit.wear(paid)
+  }
   function ready(){
     if(!world||world.character===requested&&world.courier)return
     const id=requested
     if(!world.hasHero(id))return world.ensureHero(id).then(ready)
     mark(id)
     world.setHero(id)
-    world.courier.customise(avatars[id])
+    clothe(id)
   }
   function select(id){
     mark(id);save()
@@ -62,7 +68,7 @@ export function preferences(world,audio,setMute,picture){
       btn.onclick=()=>select(h.id)
     }
     mark(character)
-    if(world.courier)world.courier.customise(avatars[character])
+    if(world.courier)clothe(character)
     if(stored?.character&&!stored.avatars)save()
     panel(world,avatars,save,ready,picture,unavailable)
   }else $('chooser').hidden=true

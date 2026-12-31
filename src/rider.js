@@ -184,7 +184,7 @@ export function rider(root,model,models,uniforms,fitting){
   const point=new T.Vector3(),pole=new T.Vector3(),foot=new T.Quaternion(),want=new T.Quaternion()
   let shown=null,crank=0,flat=null,lastSpeed=0,impact=0
   const pose=(r,dt,move)=>{
-    const visible=move?.out||r?.fleet&&!models?.[r.kind]?.ridden?null:drawnAs(r?.kind)
+    const visible=/*city*/r?.seat||/*end*/move?.out||r?.fleet&&!models?.[r.kind]?.ridden?null:drawnAs(r?.kind)
     if(visible){
       ensureBike(visible);lamps?.update(r)
       if(bikes[visible])bikes[visible].gauge.value=Math.abs(r.v)*3.6
@@ -198,7 +198,7 @@ export function rider(root,model,models,uniforms,fitting){
     if(!r){tilt.position.set(0,0,0);tilt.rotation.set(0,0,0);model.position.set(0,0,0);return}
     const t=move?.t??1,through=T.MathUtils.smoothstep(t,.1,.9)
     const handle=T.MathUtils.smoothstep(t,.04,.61)
-    const seat=fitting??SEATS[drawnAs(r.kind)],parts=bikes[drawnAs(r.kind)]?.parts,zr=parts?.wheel_R.z??REARWHEEL[r.kind]??0
+    const seat=/*city*/r.seat??/*end*/fitting??SEATS[drawnAs(r.kind)],parts=bikes[drawnAs(r.kind)]?.parts,zr=parts?.wheel_R.z??REARWHEEL[r.kind]??0
     // Close the four fingers around each grip in local Biped axes.
     for(const {o,held,fist,loose} of fingers)seat.grip?o.quaternion.slerp(swing.setFromAxisAngle(Z,seat.guard?fist:held),handle):o.rotateZ(handle*loose)
     // Lean from the tyres, lift from the back wheel.
@@ -224,7 +224,7 @@ export function rider(root,model,models,uniforms,fitting){
     }
     const bump=Math.min(.012,Math.abs(r.v)*.0009)*Math.sin(r.roll*5.3)
     // At a light, slide off the tall bicycle saddle to put a sole down.
-    const stop=fitting?0:1-T.MathUtils.smoothstep(Math.abs(r.v),0,1.35)
+    const stop=/*city*/r.seat||/*end*/fitting?0:1-T.MathUtils.smoothstep(Math.abs(r.v),0,1.35)
     const footDown=(r.family??r.kind)==='cycle'?stop:0
     model.position.set(0,seat.hip[0]-rest+bump-.137*footDown,seat.hip[1]+.182*footDown)
     if(move){
@@ -244,8 +244,14 @@ export function rider(root,model,models,uniforms,fitting){
     const crouch=handle*((pose.inside?Math.min(.5,seat.lean):seat.lean)+jolt+(fitting?0:((r.family??r.kind)==='moto'?Math.min(.12,Math.abs(r.v)*.005):(r.family??r.kind)==='cycle'?r.throttle*.12:0)))
     lean(pelvis,crouch*.4);for(const s of spine)lean(s,crouch*.2)
     lean(neck,-crouch*.42);lean(head,-crouch*.36+jolt*.82)
-    limbs.forEach((l,i)=>{
-      if(seat.foot)point.set(seat.foot[0]*l.side,seat.foot[1],seat.foot[2])
+/*city*/    if(seat.twist){
+      const axis=side.copy(Y).applyQuaternion(body)
+      turn(spine[0],swing.setFromAxisAngle(axis,seat.twist))
+      turn(neck,swing.setFromAxisAngle(axis,-seat.twist*.82))
+    }
+/*end*/    limbs.forEach((l,i)=>{
+/*city*/      if(seat.feet)point.fromArray(seat.feet[i])
+      else /*end*/      if(seat.foot)point.set(seat.foot[0]*l.side,seat.foot[1],seat.foot[2])
       else{
         // Ankle above the ball of the foot, which rests on the turning pedal.
         const p=crank+(i?Math.PI:0)
@@ -268,11 +274,13 @@ export function rider(root,model,models,uniforms,fitting){
       // Hands follow the bars as they turn about the steering head.
       if(seat.grip){
         // The palm lies on the rubber, knuckles ahead; the wrist follows from that.
-        const [x,y,z,u,v,w]=seat.grip
-        across.set(u-x,(v-y)*l.side,(w-z)*l.side).normalize().applyQuaternion(gripTurn)
+        const [x,y,z,u,v,w]=/*city*/seat.hands?.[i]??/*end*/seat.grip
+/*city*/        if(seat.hands)across.set(u,v,w)
+        else /*end*/        across.set(u-x,(v-y)*l.side,(w-z)*l.side).normalize().applyQuaternion(gripTurn)
         along.set(0,-.17,1).applyQuaternion(gripTurn);along.addScaledVector(across,-along.dot(across)).normalize()
         palm.crossVectors(across,along)
-        point.set((x+u)/2*l.side,(y+v)/2,(z+w)/2)
+/*city*/        if(seat.hands)point.set(x,y,z)
+        else /*end*/        point.set((x+u)/2*l.side,(y+v)/2,(z+w)/2)
       }else point.set(seat.hand[0]*l.side,seat.hand[1],seat.hand[2])
       if(fork){
         const pivot=fork.o.position

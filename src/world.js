@@ -711,7 +711,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     cockpit?.update(inside&&!runner.pose.close?.(ride),ride,dt,hold?.eye??photo?.eye??null,p)
     if(photo){
       if(photo.changed){load=true;photo.changed=false}
-    }else if(inside&&ride){
+    }else if(/*city*/state.excursion?.craft||/*end*/inside&&ride){
       base=heading
       if(elapsed-looked>1.3&&!steady){
         orbit=deltaAngle(orbit,0)*Math.exp(-dt*3);pitch*=Math.exp(-dt*2)
@@ -761,7 +761,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       }
     }else aim(combat.entry?.focus??p,first?1:dt,ride,state)
 /*city*/    if(excursions){
-      excursions.update(state.excursion,photo?.hide||inside,hold?.eye??photo?.eye??p,dt);excursions.rival(jobs?.state()?.rival,dt)
+      excursions.update(state.excursion,photo?.hide||inside&&!state.excursion?.craft,hold?.eye??photo?.eye??p,dt);excursions.rival(jobs?.state()?.rival,dt)
       if(state.excursion&&!photo&&!hold?.eye)excursions.chase(camera,state.excursion,yaw,pitch,inside)
     }
 /*end*/    const batting=!photo&&!hold?.eye&&!combat.hero&&match?.batting(state)
@@ -811,8 +811,8 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     const m3=mine(3)&&wares?.(focus,hold?.eye?6:1.6,first&&!initialDraw&&Boolean(hold?.eye))
     const moved=Boolean(m0||m1||m2||m3||dirtyBuildings)
     dirtyBuildings=false
-    const hero=runner.pose,aboard=/*city*/state.excursion&&state.excursion.kind!=='swing'||/*end*/batting||!!viewing&&!photo||!!state.lift||photo?.hide||ride&&ride.type!=='bike'&&ride.kind!=='taxi'
-    const own=hero.show?.(!aboard&&!inside,aboard?null:ride,Math.hypot(camera.position.x-p[0],camera.position.y-uniforms.lens.value.y,camera.position.z-p[1]))
+    const hero=runner.pose,aboard=/*city*/state.excursion&&!state.excursion.mount&&state.excursion.kind!=='swing'||/*end*/batting||!!viewing&&!photo||!!state.lift||photo?.hide||ride&&ride.type!=='bike'&&ride.kind!=='taxi'
+    const own=hero.show?.(!aboard&&!inside,aboard?null:ride,Math.hypot(camera.position.x-p[0],camera.position.y-uniforms.lens.value.y,camera.position.z-p[1])/*city*/,!aboard&&inside&&state.excursion?.mount/*end*/)
     if(tower&&aboard)runner.root.visible=false
     // From his own eyes the collar and shoulders are left out, arms and hands are not.
     const nearest=panorama>0?Math.max(.34,nearClip):own&&inside?.3:nearClip
@@ -821,7 +821,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       const entry=ride?null:combat.entry,at=entry?.pos??p
       runner.root.userData.tyreLevel=index.tyreLevel
       const ground=tower?(x,z)=>index.level(x,z,state.y):index.level
-      hero(at,state.water||state.pull?state.y:Math.max(state.y,ground(...at)),entry?.yaw??heading,speed,dt,sprung(ride),yaw,ground,state.airborne,ride?null:entry??combat.hero,combat.shoulder,undefined,state)
+      hero(at,/*city*/state.excursion?.mount||/*end*/state.water||state.pull?state.y:Math.max(state.y,ground(...at)),entry?.yaw??heading,speed,dt,sprung(ride),yaw,ground,state.airborne,ride?null:entry??combat.hero,combat.shoulder,undefined,state)
       friends?.gesture(runner.root)
       games?.hero?.(runner.root) // games: a racket, a kick
       runner.root.updateMatrixWorld()
@@ -901,7 +901,7 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
     gear:{warm:mesh=>warmSubtree(renderer,scene,camera,mesh,null,warmup.known),T:three,AnimationMixer:T.AnimationMixer,clone,dress,wardrobe,expressivePose,rider,models,lit,people,Mesh:T.Mesh,Sphere:T.SphereGeometry,Plane:T.PlaneGeometry,material:options=>receiveCityShadows(new T.MeshStandardMaterial(options),lit),Texture:T.CanvasTexture,Vector:T.Vector3},
     setFriends(view){
       friends=view
-      view?.attach({people,models,lit,camera,level:index.level,project,plane:kind=>air?.model(kind),
+      view?.attach({people,models,lit,camera,/*city*/boat:excursions?.boat,/*end*/level:index.level,project,plane:kind=>air?.model(kind),
         warm:root=>warmSubtree(renderer,scene,camera,root,g=>shadow.warm(null,g),new Set(warmup.known))})
     },
     // games: what src/games shows and asks for. `view` has cars, near and hero, each only while needed.
@@ -915,7 +915,8 @@ export async function createWorld(canvas,data,index,graph,profiles,art,initial){
       const next=recipe(name)
       if(next.post&&!Q.post)await post.warm(false)
       if(next.shader!==mat.defines.LEVEL)await citySurface(renderer,scene,camera,next.shader,next)
-      choose(name);globalThis.galliLevel=Q.shader
+/*city*/      if(globalThis.POKHARA)await famous?.ready(next.shader)
+/*end*/      choose(name);globalThis.galliLevel=Q.shader
       shadow.resize();post.resize(inner);contact.renew();view();load=true
       const calmly=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))
       finer(calmly)
